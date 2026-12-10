@@ -1,0 +1,205 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronRight, DoorOpen, FileSignature, Gauge, ReceiptText, User } from "lucide-react";
+import { can, CONTRACT_STATUS, formatDate, formatPeriod, formatVND, INVOICE_STATUS, ROOM_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Avatar } from "@/components/ui/avatar";
+import { VerifiedBadge } from "@/components/ui/seal";
+import { StatusBadge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/states";
+import { RoomStatusControl } from "@/components/forms/room-forms";
+import { BackLink } from "@/components/owner/back-link";
+import { ContactButtons } from "@/components/owner/contact-buttons";
+import { InfoList } from "@/components/owner/info-list";
+import { AnimatedStatusBadge } from "@/components/motion/animated-status-badge";
+import { SharedElement } from "@/components/motion/shared-element";
+import { ownerContext } from "@/lib/page";
+
+export default async function RoomDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { user, ds, ownerId } = await ownerContext("room.view");
+  const room = await ds.getRoom(ownerId, id);
+  if (!room) notFound();
+  const c = room.activeContract;
+  const signed = c && c.status === "active" && c.signed_at;
+
+  return (
+    <>
+      <BackLink href="/dashboard/rooms">Phòng</BackLink>
+      {/* Same name as the room's map tile / list card: the tile morphs into this header on navigation. */}
+      <SharedElement name={`room-${room.id}`}>
+        <header className="mb-5 flex flex-wrap items-center gap-3">
+          <IconTile icon={DoorOpen} tone="blue" size="lg" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Phòng {room.code}</h1>
+              <AnimatedStatusBadge status={room.status} map={ROOM_STATUS} />
+            </div>
+            <p className="text-[15px] text-muted-foreground-subtle">
+              {room.buildingName} · {room.floorName ?? "Chưa xếp tầng"}
+            </p>
+          </div>
+        </header>
+      </SharedElement>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        {/* Current tenant + contract */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>
+              <IconTile icon={User} tone="navy" size="sm" /> Khách đang ở
+            </CardTitle>
+            {signed ? (
+              <VerifiedBadge tone="primary" label={`Hợp đồng ${c.contract_no} đã ký, hiệu lực đến ${formatDate(c.end_date)}`}>
+                Đã ký · hiệu lực đến {formatDate(c.end_date)}
+              </VerifiedBadge>
+            ) : c ? (
+              <StatusBadge status={c.status} map={CONTRACT_STATUS} />
+            ) : null}
+          </CardHeader>
+          {c ? (
+            <div className="px-5 pb-5 pt-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar name={c.primaryTenantName} className="size-12 text-[15px]" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[17px] font-semibold">{c.primaryTenantName}</p>
+                    <p className="text-[15px] tabular-nums text-muted-foreground-subtle">
+                      {c.primaryTenantPhone} · {c.occupantCount} người
+                    </p>
+                  </div>
+                </div>
+                <ContactButtons phone={c.primaryTenantPhone} name={c.primaryTenantName} />
+              </div>
+              <div className="mt-4 grid gap-x-8 sm:grid-cols-2">
+                <InfoList
+                  rows={[
+                    { label: "Hợp đồng", value: c.contract_no },
+                    { label: "Tiền thuê", value: formatVND(c.rent_amount), strong: true },
+                  ]}
+                />
+                <InfoList
+                  rows={[
+                    { label: "Từ ngày", value: formatDate(c.start_date) },
+                    { label: "Đến ngày", value: formatDate(c.end_date) },
+                  ]}
+                />
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              icon={FileSignature}
+              title="Phòng chưa có khách"
+              action={
+                <Link href="/dashboard/contracts" className="inline-flex min-h-11 items-center rounded-lg bg-secondary px-4 text-[15px] font-semibold text-secondary-foreground hover:bg-secondary-hover">
+                  Tạo hợp đồng
+                </Link>
+              }
+            />
+          )}
+        </Card>
+
+        {/* Room info */}
+        <Card className="lg:row-span-2 lg:self-start">
+          <CardHeader>
+            <CardTitle>
+              <IconTile icon={DoorOpen} tone="blue" size="sm" /> Thông tin phòng
+            </CardTitle>
+          </CardHeader>
+          <div className="space-y-4 px-5 pb-5 pt-2">
+            <InfoList
+              rows={[
+                { label: "Giá thuê", value: formatVND(room.base_rent_amount), strong: true },
+                { label: "Tiền cọc", value: formatVND(room.deposit_amount) },
+                { label: "Còn nợ", value: formatVND(room.outstandingAmount), tone: room.outstandingAmount > 0 ? "danger" : undefined },
+                ...(room.area_m2 ? [{ label: "Diện tích", value: `${room.area_m2} m²` }] : []),
+                { label: "Tối đa", value: `${room.max_occupants} người` },
+              ]}
+            />
+            {room.amenities.length ? (
+              <div className="flex flex-wrap gap-1.5">
+                {room.amenities.map((a) => (
+                  <span key={a} className="rounded-full bg-surface-muted px-3 py-1 text-[13px] font-medium">
+                    {a}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {room.services.length ? (
+              <div>
+                <p className="mb-1 text-[15px] font-semibold">Dịch vụ</p>
+                <InfoList rows={room.services.map((s) => ({ label: s.service.name, value: `${formatVND(s.unitPriceAmount)}/${s.service.unit}` }))} />
+              </div>
+            ) : null}
+            {can(user.roles, "room.manage") ? <RoomStatusControl roomId={room.id} current={room.status} /> : null}
+          </div>
+        </Card>
+
+        {/* Recent invoices */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>
+              <IconTile icon={ReceiptText} tone="blue" size="sm" /> Hóa đơn gần đây
+            </CardTitle>
+          </CardHeader>
+          {room.recentInvoices.length ? (
+            <ul className="divide-y divide-border px-2 pb-2">
+              {room.recentInvoices.map((i) => (
+                <li key={i.id}>
+                  <Link href={`/dashboard/invoices/${i.id}`} aria-label={`${i.invoice_no}, ${formatPeriod(i.period)}, ${formatVND(i.total_amount)}, ${INVOICE_STATUS[i.status].label}`} className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-muted">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{formatPeriod(i.period)}</span>
+                      <span className="block text-[13px] text-muted-foreground-subtle">{i.invoice_no}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block font-semibold tabular-nums">{formatVND(i.total_amount)}</span>
+                      <StatusBadge status={i.status} map={INVOICE_STATUS} />
+                    </span>
+                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={ReceiptText} title="Chưa có hóa đơn" />
+          )}
+        </Card>
+
+        {/* Recent readings */}
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle>
+              <IconTile icon={Gauge} tone="amber" size="sm" /> Chỉ số gần đây
+            </CardTitle>
+            <Link href="/dashboard/utilities" className="inline-flex min-h-11 items-center text-sm font-semibold text-secondary hover:underline">
+              Ghi điện nước <ChevronRight className="size-4" aria-hidden />
+            </Link>
+          </CardHeader>
+          {room.recentReadings.length ? (
+            <ul className="grid gap-2 px-5 pb-5 pt-2 sm:grid-cols-2 lg:grid-cols-3">
+              {room.recentReadings.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-4 py-3 text-[15px]">
+                  <span>
+                    <span className="block font-semibold">{UTILITY_LABEL[r.utility_type].label}</span>
+                    <span className="block text-[13px] text-muted-foreground-subtle">{formatPeriod(r.period)}</span>
+                  </span>
+                  <span className="text-right tabular-nums">
+                    <span className="block font-semibold">
+                      {(r.meter_reset ? r.current_value : r.current_value - r.previous_value).toLocaleString("vi-VN")} {UTILITY_LABEL[r.utility_type].unit}
+                    </span>
+                    <span className="block text-[13px] text-muted-foreground-subtle">
+                      {r.previous_value.toLocaleString("vi-VN")} → {r.current_value.toLocaleString("vi-VN")}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={Gauge} title="Chưa có chỉ số" />
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,574 @@
+/**
+ * DemoDataSource — in-memory implementation of SmartHostDataSource over the SAMPLE dataset.
+ * Enabled only by DATA_MODE=demo. Read-only: writes must return DEMO_READ_ONLY.
+ */
+import type {
+  ActivityItem,
+  AuditLogListItem,
+  BuildingWithStats,
+  ContractListItem,
+  EmployeeListItem,
+  InvoiceDetail,
+  InvoiceFilters,
+  InvoiceListItem,
+  MaintenanceListItem,
+  Notification,
+  OwnerAccountListItem,
+  OwnerOverview,
+  OwnerVerificationListItem,
+  PaymentListItem,
+  PlatformOverview,
+  PropertyWithStats,
+  RevenuePoint,
+  RoomDetail,
+  RoomFilters,
+  RoomListItem,
+  Service,
+  SmartHostDataSource,
+  SubscriptionPlan,
+  SubscriptionWithPlan,
+  TenantHome,
+  TenantListItem,
+  UtilityReading,
+  UtilityReadingListItem,
+  BankAccount,
+  Invoice,
+  ContractStatus,
+  MaintenanceStatus,
+  TenantStatus,
+  UtilityType,
+} from "@smarthost/types";
+import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, outstandingOf, todayVN } from "@smarthost/shared";
+import { buildDemoDataset, DEMO_IDS, type DemoDataset } from "./dataset";
+
+const OPEN_INVOICE = new Set(["issued", "partially_paid", "overdue"]);
+const OPEN_MAINTENANCE = new Set(["open", "assigned", "in_progress"]);
+
+function normalize(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
+}
+
+export class DemoDataSource implements SmartHostDataSource {
+  readonly mode = "demo" as const;
+  private readonly d: DemoDataset;
+
+  constructor(now: Date = new Date()) {
+    this.d = buildDemoDataset(now);
+  }
+
+  // ── helpers ──────────────────────────────────────────────────────────────
+  private today() {
+    return todayVN(this.d.now);
+  }
+  private room(id: string) {
+    return this.d.rooms.find((r) => r.id === id);
+  }
+  private building(id: string) {
+    return this.d.buildings.find((b) => b.id === id);
+  }
+  private property(id: string) {
+    return this.d.properties.find((p) => p.id === id);
+  }
+  private tenant(id: string) {
+    return this.d.tenants.find((t) => t.id === id);
+  }
+  private activeContractFor(roomId: string) {
+    return this.d.contracts.find((c) => c.room_id === roomId && c.status === "active");
+  }
+
+  private toRoomItem(roomId: string): RoomListItem {
+    const room = this.room(roomId);
+    if (!room) throw new Error("room not found");
+    const contract = this.activeContractFor(room.id);
+    const occupants = contract ? this.d.contractTenants.filter((ct) => ct.contract_id === contract.id && !ct.left_at).length : 0;
+    const floor = this.d.floors.find((f) => f.id === room.floor_id);
+    return {
+      ...room,
+      propertyName: this.property(room.property_id)?.name ?? "",
+      buildingName: this.building(room.building_id)?.name ?? "",
+      floorName: floor?.name ?? null,
+      currentTenantName: contract ? (this.tenant(contract.primary_tenant_id)?.full_name ?? null) : null,
+      occupantCount: occupants,
+      activeContractId: contract?.id ?? null,
+      contractEndDate: contract?.end_date ?? null,
+      outstandingAmount: this.d.invoices.filter((i) => i.room_id === room.id).reduce((s, i) => s + outstandingOf(i), 0),
+    };
+  }
+
+  private toContractItem(contractId: string): ContractListItem {
+    const c = this.d.contracts.find((x) => x.id === contractId);
+    if (!c) throw new Error("contract not found");
+    const room = this.room(c.room_id);
+    const tenant = this.tenant(c.primary_tenant_id);
+    return {
+      ...c,
+      roomCode: room?.code ?? "",
+      propertyName: room ? (this.property(room.property_id)?.name ?? "") : "",
+      buildingName: room ? (this.building(room.building_id)?.name ?? "") : "",
+      primaryTenantName: tenant?.full_name ?? "",
+      primaryTenantPhone: tenant?.phone ?? "",
+      occupantCount: this.d.contractTenants.filter((ct) => ct.contract_id === c.id && !ct.left_at).length,
+      daysUntilEnd: daysBetween(this.today(), c.end_date),
+    };
+  }
+
+  private toInvoiceItem(inv: Invoice): InvoiceListItem {
+    const room = this.room(inv.room_id);
+    return {
+      ...inv,
+      roomCode: room?.code ?? "",
+      propertyName: room ? (this.property(room.property_id)?.name ?? "") : "",
+      tenantName: this.tenant(inv.tenant_id)?.full_name ?? "",
+      outstandingAmount: outstandingOf(inv),
+    };
+  }
+
+  private toInvoiceDetail(inv: Invoice): InvoiceDetail {
+    const room = this.room(inv.room_id);
+    return {
+      ...this.toInvoiceItem(inv),
+      items: this.d.invoiceItems.filter((i) => i.invoice_id === inv.id).sort((a, b) => a.sort_order - b.sort_order),
+      payments: this.d.payments.filter((p) => p.invoice_id === inv.id),
+      tenantPhone: this.tenant(inv.tenant_id)?.phone ?? "",
+      buildingName: room ? (this.building(room.building_id)?.name ?? "") : "",
+      bankAccount: this.d.bankAccounts.find((b) => b.owner_id === inv.owner_id && b.is_default) ?? null,
+    };
+  }
+
+  private toPaymentItem(paymentId: string): PaymentListItem {
+    const p = this.d.payments.find((x) => x.id === paymentId);
+    if (!p) throw new Error("payment not found");
+    const inv = this.d.invoices.find((i) => i.id === p.invoice_id);
+    return {
+      ...p,
+      invoiceNo: inv?.invoice_no ?? "",
+      roomCode: inv ? (this.room(inv.room_id)?.code ?? "") : "",
+      tenantName: inv ? (this.tenant(inv.tenant_id)?.full_name ?? "") : "",
+      ownerName: this.d.profiles.find((x) => x.id === p.owner_id)?.full_name,
+    };
+  }
+
+  private toMaintenanceItem(id: string): MaintenanceListItem {
+    const m = this.d.maintenance.find((x) => x.id === id);
+    if (!m) throw new Error("maintenance not found");
+    const room = this.room(m.room_id);
+    return {
+      ...m,
+      roomCode: room?.code ?? "",
+      propertyName: room ? (this.property(room.property_id)?.name ?? "") : "",
+      tenantName: m.tenant_id ? (this.tenant(m.tenant_id)?.full_name ?? null) : null,
+      assigneeName: this.d.employees.find((e) => e.id === m.assigned_employee_id)?.full_name ?? null,
+    };
+  }
+
+  private revenueSeries(ownerId: string, months: number): RevenuePoint[] {
+    const out: RevenuePoint[] = [];
+    for (let m = months - 1; m >= 0; m--) {
+      const period = addMonthsToPeriod(this.d.currentPeriod, -m);
+      const next = addMonthsToPeriod(period, 1);
+      const invoiced = this.d.invoices
+        .filter((i) => i.owner_id === ownerId && i.period === period && i.status !== "void")
+        .reduce((s, i) => s + i.total_amount, 0);
+      const collected = this.d.payments
+        .filter((p) => p.owner_id === ownerId && p.status === "confirmed" && p.paid_at.slice(0, 10) >= period && p.paid_at.slice(0, 10) < next)
+        .reduce((s, p) => s + p.amount, 0);
+      out.push({ period, invoicedAmount: invoiced, collectedAmount: collected });
+    }
+    return out;
+  }
+
+  private tenantFor(userId: string) {
+    return this.d.tenants.find((t) => t.user_id === userId);
+  }
+  private tenantContracts(userId: string) {
+    const t = this.tenantFor(userId);
+    if (!t) return [];
+    const ids = new Set(this.d.contractTenants.filter((ct) => ct.tenant_id === t.id).map((ct) => ct.contract_id));
+    return this.d.contracts.filter((c) => ids.has(c.id));
+  }
+
+  // ── owner side ───────────────────────────────────────────────────────────
+  async getOwnerOverview(ownerId: string): Promise<OwnerOverview> {
+    const rooms = this.d.rooms.filter((r) => r.owner_id === ownerId);
+    const occupied = rooms.filter((r) => r.status === "occupied").length;
+    const revenue = this.revenueSeries(ownerId, 12);
+    const cur = revenue.at(-1)?.collectedAmount ?? 0;
+    const prev = revenue.at(-2)?.collectedAmount ?? 0;
+    const openInvoices = this.d.invoices.filter((i) => i.owner_id === ownerId && OPEN_INVOICE.has(i.status));
+    const today = this.today();
+
+    const activity: ActivityItem[] = [
+      ...this.d.payments.filter((p) => p.owner_id === ownerId).map((p) => {
+        const item = this.toPaymentItem(p.id);
+        return { id: `pay-${p.id}`, type: "payment_received" as const, title: `Phòng ${item.roomCode} đã thanh toán`, description: `${item.tenantName} · ${item.invoiceNo}`, occurredAt: p.paid_at, amount: p.amount };
+      }),
+      ...this.d.maintenance.filter((m) => m.owner_id === ownerId).map((m) => {
+        const item = this.toMaintenanceItem(m.id);
+        const resolved = m.status === "resolved" || m.status === "closed";
+        return { id: `mnt-${m.id}`, type: resolved ? ("maintenance_resolved" as const) : ("maintenance_reported" as const), title: resolved ? `Đã xử lý: ${m.title}` : `Yêu cầu sửa chữa: ${m.title}`, description: `Phòng ${item.roomCode} · ${item.propertyName}`, occurredAt: resolved && m.resolved_at ? m.resolved_at : m.created_at };
+      }),
+    ]
+      .filter((a) => a.occurredAt.slice(0, 10) <= today)
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+      .slice(0, 8);
+
+    return {
+      totalRooms: rooms.length,
+      occupiedRooms: occupied,
+      vacantRooms: rooms.filter((r) => r.status === "vacant").length,
+      maintenanceRooms: rooms.filter((r) => r.status === "maintenance").length,
+      occupancyRate: rooms.length ? occupied / rooms.length : 0,
+      monthRevenue: { value: cur, change: prev ? (cur - prev) / prev : null },
+      outstandingAmount: openInvoices.reduce((s, i) => s + outstandingOf(i), 0),
+      unpaidInvoices: openInvoices.length,
+      overdueInvoices: openInvoices.filter((i) => i.status === "overdue").length,
+      expiringContracts: this.d.contracts.filter((c) => c.owner_id === ownerId && c.status === "active" && c.end_date <= addDays(today, 30)).length,
+      openMaintenance: this.d.maintenance.filter((m) => m.owner_id === ownerId && OPEN_MAINTENANCE.has(m.status)).length,
+      revenueSeries: revenue.slice(-6),
+      occupancySeries: revenue.slice(-6).map((p, i, arr) => ({
+        period: p.period,
+        // sample trend: ramps toward today's real occupancy
+        occupancyRate: Math.max(0, Math.min(1, (rooms.length ? occupied / rooms.length : 0) - (arr.length - 1 - i) * 0.025)),
+      })),
+      recentActivity: activity,
+    };
+  }
+
+  async listProperties(ownerId: string): Promise<PropertyWithStats[]> {
+    return this.d.properties
+      .filter((p) => p.owner_id === ownerId)
+      .map((p) => {
+        const rooms = this.d.rooms.filter((r) => r.property_id === p.id);
+        return {
+          ...p,
+          buildingCount: this.d.buildings.filter((b) => b.property_id === p.id).length,
+          roomCount: rooms.length,
+          occupiedCount: rooms.filter((r) => r.status === "occupied").length,
+        };
+      });
+  }
+
+  async listBuildings(ownerId: string, filters?: { propertyId?: string }): Promise<BuildingWithStats[]> {
+    return this.d.buildings
+      .filter((b) => b.owner_id === ownerId && (!filters?.propertyId || b.property_id === filters.propertyId))
+      .map((b) => {
+        const rooms = this.d.rooms.filter((r) => r.building_id === b.id);
+        return {
+          ...b,
+          propertyName: this.property(b.property_id)?.name ?? "",
+          roomCount: rooms.length,
+          occupiedCount: rooms.filter((r) => r.status === "occupied").length,
+          floors: this.d.floors.filter((f) => f.building_id === b.id).sort((a, c) => a.level - c.level),
+        };
+      });
+  }
+
+  async listRooms(ownerId: string, filters?: RoomFilters): Promise<RoomListItem[]> {
+    const q = filters?.search ? normalize(filters.search) : null;
+    return this.d.rooms
+      .filter(
+        (r) =>
+          r.owner_id === ownerId &&
+          (!filters?.propertyId || r.property_id === filters.propertyId) &&
+          (!filters?.buildingId || r.building_id === filters.buildingId) &&
+          (!filters?.status || r.status === filters.status),
+      )
+      .map((r) => this.toRoomItem(r.id))
+      .filter((r) => !q || normalize(`${r.code} ${r.currentTenantName ?? ""} ${r.buildingName}`).includes(q));
+  }
+
+  async getRoom(ownerId: string, roomId: string): Promise<RoomDetail | null> {
+    const room = this.room(roomId);
+    if (!room || room.owner_id !== ownerId) return null;
+    const item = this.toRoomItem(roomId);
+    const contract = this.activeContractFor(roomId);
+    return {
+      ...item,
+      services: this.d.roomServices
+        .filter((rs) => rs.room_id === roomId && rs.is_active)
+        .map((rs) => {
+          const service = this.d.services.find((s) => s.id === rs.service_id) as Service;
+          return { service, unitPriceAmount: rs.unit_price_amount ?? service.unit_price_amount, quantity: rs.quantity };
+        }),
+      activeContract: contract ? this.toContractItem(contract.id) : null,
+      recentInvoices: this.d.invoices.filter((i) => i.room_id === roomId).sort((a, b) => b.period.localeCompare(a.period)).slice(0, 6).map((i) => this.toInvoiceItem(i)),
+      recentReadings: this.d.readings.filter((r) => r.room_id === roomId).sort((a, b) => b.period.localeCompare(a.period)).slice(0, 6),
+    };
+  }
+
+  async listTenants(ownerId: string, filters?: { search?: string; status?: TenantStatus }): Promise<TenantListItem[]> {
+    const q = filters?.search ? normalize(filters.search) : null;
+    return this.d.tenants
+      .filter((t) => t.owner_id === ownerId && (!filters?.status || t.status === filters.status))
+      .filter((t) => !q || normalize(`${t.full_name} ${t.phone}`).includes(q))
+      .map((t) => {
+        const link = this.d.contractTenants.find((ct) => ct.tenant_id === t.id && !ct.left_at);
+        const contract = link ? this.d.contracts.find((c) => c.id === link.contract_id && c.status === "active") : undefined;
+        const room = contract ? this.room(contract.room_id) : undefined;
+        return {
+          ...t,
+          roomCode: room?.code ?? null,
+          propertyName: room ? (this.property(room.property_id)?.name ?? null) : null,
+          activeContractId: contract?.id ?? null,
+          outstandingAmount: this.d.invoices.filter((i) => i.tenant_id === t.id).reduce((s, i) => s + outstandingOf(i), 0),
+        };
+      });
+  }
+
+  async listContracts(ownerId: string, filters?: { status?: ContractStatus }): Promise<ContractListItem[]> {
+    return this.d.contracts
+      .filter((c) => c.owner_id === ownerId && (!filters?.status || c.status === filters.status))
+      .map((c) => this.toContractItem(c.id))
+      .sort((a, b) => a.daysUntilEnd - b.daysUntilEnd);
+  }
+
+  async listUtilityReadings(ownerId: string, filters: { period: string; utilityType?: UtilityType }): Promise<UtilityReadingListItem[]> {
+    return this.d.readings
+      .filter((r) => r.owner_id === ownerId && r.period === filters.period && (!filters.utilityType || r.utility_type === filters.utilityType))
+      .map((r) => {
+        const room = this.room(r.room_id);
+        return { ...r, roomCode: room?.code ?? "", buildingName: room ? (this.building(room.building_id)?.name ?? "") : "", consumption: calcConsumption(r) };
+      })
+      .sort((a, b) => a.roomCode.localeCompare(b.roomCode));
+  }
+
+  async listInvoices(ownerId: string, filters?: InvoiceFilters): Promise<InvoiceListItem[]> {
+    const q = filters?.search ? normalize(filters.search) : null;
+    return this.d.invoices
+      .filter((i) => i.owner_id === ownerId && (!filters?.status || i.status === filters.status) && (!filters?.period || i.period === filters.period))
+      .map((i) => this.toInvoiceItem(i))
+      .filter((i) => !q || normalize(`${i.invoice_no} ${i.roomCode} ${i.tenantName} ${i.payment_code}`).includes(q))
+      .sort((a, b) => b.period.localeCompare(a.period) || a.roomCode.localeCompare(b.roomCode));
+  }
+
+  async getInvoice(ownerId: string, invoiceId: string): Promise<InvoiceDetail | null> {
+    const inv = this.d.invoices.find((i) => i.id === invoiceId && i.owner_id === ownerId);
+    return inv ? this.toInvoiceDetail(inv) : null;
+  }
+
+  async listPayments(ownerId: string, filters?: { from?: string; to?: string }): Promise<PaymentListItem[]> {
+    return this.d.payments
+      .filter((p) => p.owner_id === ownerId && (!filters?.from || p.paid_at.slice(0, 10) >= filters.from) && (!filters?.to || p.paid_at.slice(0, 10) <= filters.to))
+      .sort((a, b) => b.paid_at.localeCompare(a.paid_at))
+      .map((p) => this.toPaymentItem(p.id));
+  }
+
+  async listMaintenanceRequests(ownerId: string, filters?: { status?: MaintenanceStatus }): Promise<MaintenanceListItem[]> {
+    return this.d.maintenance
+      .filter((m) => m.owner_id === ownerId && (!filters?.status || m.status === filters.status))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((m) => this.toMaintenanceItem(m.id));
+  }
+
+  async listEmployees(ownerId: string): Promise<EmployeeListItem[]> {
+    return this.d.employees
+      .filter((e) => e.owner_id === ownerId)
+      .map((e) => ({
+        ...e,
+        assignments: this.d.employeeAssignments
+          .filter((a) => a.employee_id === e.id)
+          .map((a) => ({ propertyId: a.property_id, propertyName: this.property(a.property_id)?.name ?? "", buildingName: a.building_id ? (this.building(a.building_id)?.name ?? null) : null })),
+      }));
+  }
+
+  async listServices(ownerId: string): Promise<Service[]> {
+    return this.d.services.filter((s) => s.owner_id === ownerId);
+  }
+
+  async listBankAccounts(ownerId: string): Promise<BankAccount[]> {
+    return this.d.bankAccounts.filter((b) => b.owner_id === ownerId);
+  }
+
+  async getRevenueReport(ownerId: string, filters: { months: number }): Promise<RevenuePoint[]> {
+    return this.revenueSeries(ownerId, Math.min(Math.max(filters.months, 1), 24));
+  }
+
+  async getOwnerSubscription(ownerId: string): Promise<SubscriptionWithPlan | null> {
+    const sub = this.d.subscriptions.find((s) => s.owner_id === ownerId);
+    const plan = sub && this.d.plans.find((p) => p.id === sub.plan_id);
+    if (!sub || !plan) return null;
+    return {
+      ...sub,
+      plan,
+      usage: {
+        properties: this.d.properties.filter((p) => p.owner_id === ownerId).length,
+        rooms: this.d.rooms.filter((r) => r.owner_id === ownerId).length,
+        employees: this.d.employees.filter((e) => e.owner_id === ownerId && e.status !== "disabled").length,
+        aiRequests: 37,
+      },
+    };
+  }
+
+  // ── shared ───────────────────────────────────────────────────────────────
+  async listSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    return [...this.d.plans].sort((a, b) => a.sort_order - b.sort_order);
+  }
+
+  async listNotifications(userId: string): Promise<Notification[]> {
+    return this.d.notifications.filter((n) => n.recipient_user_id === userId).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  // ── tenant portal ────────────────────────────────────────────────────────
+  async getTenantHome(userId: string): Promise<TenantHome | null> {
+    const tenant = this.tenantFor(userId);
+    if (!tenant) return null;
+    const contract = this.tenantContracts(userId).find((c) => c.status === "active");
+    const invoices = await this.listTenantInvoices(userId);
+    const readings = contract ? this.d.readings.filter((r) => r.room_id === contract.room_id) : [];
+    const latest = (t: UtilityType) => readings.filter((r) => r.utility_type === t).sort((a, b) => b.period.localeCompare(a.period))[0];
+    const latestReadings: TenantHome["latestReadings"] = {};
+    const e = latest("electricity");
+    const w = latest("water");
+    if (e) latestReadings.electricity = e;
+    if (w) latestReadings.water = w;
+    return {
+      tenant,
+      room: contract ? this.toRoomItem(contract.room_id) : null,
+      contract: contract ? this.toContractItem(contract.id) : null,
+      currentInvoice: invoices.find((i) => OPEN_INVOICE.has(i.status)) ?? invoices[0] ?? null,
+      outstandingAmount: invoices.reduce((s, i) => s + i.outstandingAmount, 0),
+      openMaintenance: (await this.listTenantMaintenance(userId)).filter((m) => OPEN_MAINTENANCE.has(m.status)).length,
+      unreadNotifications: this.d.notifications.filter((n) => n.recipient_user_id === userId && !n.read_at).length,
+      latestReadings,
+    };
+  }
+
+  async getTenantContract(userId: string): Promise<ContractListItem | null> {
+    const c = this.tenantContracts(userId).find((x) => x.status === "active") ?? this.tenantContracts(userId)[0];
+    return c ? this.toContractItem(c.id) : null;
+  }
+
+  async listTenantInvoices(userId: string): Promise<InvoiceListItem[]> {
+    const ids = new Set(this.tenantContracts(userId).map((c) => c.id));
+    return this.d.invoices
+      .filter((i) => ids.has(i.contract_id) && i.status !== "draft")
+      .sort((a, b) => b.period.localeCompare(a.period))
+      .map((i) => this.toInvoiceItem(i));
+  }
+
+  async getTenantInvoice(userId: string, invoiceId: string): Promise<InvoiceDetail | null> {
+    const ids = new Set(this.tenantContracts(userId).map((c) => c.id));
+    const inv = this.d.invoices.find((i) => i.id === invoiceId && ids.has(i.contract_id) && i.status !== "draft");
+    return inv ? this.toInvoiceDetail(inv) : null;
+  }
+
+  async listTenantPayments(userId: string): Promise<PaymentListItem[]> {
+    const invoiceIds = new Set((await this.listTenantInvoices(userId)).map((i) => i.id));
+    return this.d.payments
+      .filter((p) => invoiceIds.has(p.invoice_id))
+      .sort((a, b) => b.paid_at.localeCompare(a.paid_at))
+      .map((p) => this.toPaymentItem(p.id));
+  }
+
+  async listTenantUtilityReadings(userId: string): Promise<UtilityReading[]> {
+    const roomIds = new Set(this.tenantContracts(userId).map((c) => c.room_id));
+    return this.d.readings.filter((r) => roomIds.has(r.room_id)).sort((a, b) => b.period.localeCompare(a.period));
+  }
+
+  async listTenantMaintenance(userId: string): Promise<MaintenanceListItem[]> {
+    const tenant = this.tenantFor(userId);
+    if (!tenant) return [];
+    return this.d.maintenance
+      .filter((m) => m.tenant_id === tenant.id || m.reported_by === userId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((m) => this.toMaintenanceItem(m.id));
+  }
+
+  // ── admin ────────────────────────────────────────────────────────────────
+  private sampleOwners(): OwnerAccountListItem[] {
+    const demoOwner = this.d.profiles.find((p) => p.id === DEMO_IDS.owner);
+    const others: Array<[string, string, string, OwnerAccountListItem["verificationStatus"], number, number]> = [
+      ["Phạm Thị Lan", "lan.pham@example.com", "free", "pending", 1, 8],
+      ["Đỗ Hoàng Long", "long.do@example.com", "business", "approved", 6, 142],
+      ["Bùi Ngọc Trang", "trang.bui@example.com", "pro", "approved", 2, 36],
+      ["Võ Đức Nam", "nam.vo@example.com", "free", "none", 1, 5],
+      ["Huỳnh Gia Bảo", "bao.huynh@example.com", "pro", "rejected", 3, 54],
+    ];
+    return [
+      {
+        ownerId: DEMO_IDS.owner,
+        fullName: demoOwner?.full_name ?? "",
+        email: demoOwner?.email ?? null,
+        phone: demoOwner?.phone ?? null,
+        planCode: "pro",
+        verificationStatus: "approved",
+        propertyCount: this.d.properties.length,
+        roomCount: this.d.rooms.length,
+        createdAt: demoOwner?.created_at ?? this.d.now.toISOString(),
+      },
+      ...others.map(([fullName, email, planCode, verificationStatus, propertyCount, roomCount], i) => ({
+        ownerId: `00000000-0000-4000-8f00-${String(i + 1).padStart(12, "0")}`,
+        fullName,
+        email,
+        phone: null,
+        planCode,
+        verificationStatus,
+        propertyCount,
+        roomCount,
+        createdAt: `${addMonthsToPeriod(this.d.currentPeriod, -(i + 2))}T09:00:00+07:00`,
+      })),
+    ];
+  }
+
+  async getPlatformOverview(): Promise<PlatformOverview> {
+    const owners = this.sampleOwners();
+    const month = this.d.currentPeriod;
+    return {
+      totalOwners: owners.length,
+      activeOwners: owners.filter((o) => o.planCode).length,
+      pendingVerifications: owners.filter((o) => o.verificationStatus === "pending").length,
+      totalProperties: owners.reduce((s, o) => s + o.propertyCount, 0),
+      totalRooms: owners.reduce((s, o) => s + o.roomCount, 0),
+      totalTenants: this.d.tenants.length + 180,
+      monthGmvAmount: this.d.payments.filter((p) => p.paid_at.slice(0, 10) >= month).reduce((s, p) => s + p.amount, 0),
+      activeSubscriptions: owners.reduce<Record<string, number>>((acc, o) => {
+        if (o.planCode) acc[o.planCode] = (acc[o.planCode] ?? 0) + 1;
+        return acc;
+      }, {}),
+      ownerGrowth: Array.from({ length: 6 }, (_, i) => ({ period: addMonthsToPeriod(month, i - 5), owners: Math.max(1, i + 1) })),
+    };
+  }
+
+  async listOwners(): Promise<OwnerAccountListItem[]> {
+    return this.sampleOwners();
+  }
+
+  async listOwnerVerifications(): Promise<OwnerVerificationListItem[]> {
+    const owners = this.sampleOwners();
+    const real = this.d.verifications.map((v) => {
+      const p = this.d.profiles.find((x) => x.id === v.owner_id);
+      return { ...v, ownerName: p?.full_name ?? "", ownerEmail: p?.email ?? null };
+    });
+    const pending = owners
+      .filter((o) => o.verificationStatus === "pending" || o.verificationStatus === "rejected")
+      .map((o, i) => ({
+        id: `00000000-0000-4000-8e00-${String(i + 1).padStart(12, "0")}`,
+        owner_id: o.ownerId,
+        status: o.verificationStatus === "pending" ? ("pending" as const) : ("rejected" as const),
+        business_name: `Nhà trọ ${o.fullName.split(" ").at(-1)}`,
+        tax_code: null,
+        id_number_last4: String(3000 + i * 111),
+        document_paths: [],
+        submitted_at: o.createdAt,
+        reviewed_by: o.verificationStatus === "rejected" ? DEMO_IDS.admin : null,
+        reviewed_at: o.verificationStatus === "rejected" ? o.createdAt : null,
+        rejection_reason: o.verificationStatus === "rejected" ? "Ảnh giấy tờ bị mờ, vui lòng tải lại." : null,
+        created_at: o.createdAt,
+        updated_at: o.createdAt,
+        ownerName: o.fullName,
+        ownerEmail: o.email,
+      }));
+    return [...pending, ...real];
+  }
+
+  async listPlatformPayments(): Promise<PaymentListItem[]> {
+    return [...this.d.payments].sort((a, b) => b.paid_at.localeCompare(a.paid_at)).slice(0, 50).map((p) => this.toPaymentItem(p.id));
+  }
+
+  async listAuditLogs(filters?: { limit?: number }): Promise<AuditLogListItem[]> {
+    return this.d.auditLogs
+      .slice(-(filters?.limit ?? 50))
+      .reverse()
+      .map((l) => ({ ...l, actorName: this.d.profiles.find((p) => p.id === l.actor_id)?.full_name ?? null }));
+  }
+}

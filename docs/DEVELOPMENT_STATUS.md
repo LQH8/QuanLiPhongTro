@@ -1,0 +1,103 @@
+# DEVELOPMENT_STATUS — SmartHost AI
+
+> Nguồn theo dõi tiến độ chính thức (quy tắc: [AGENTS.md](../AGENTS.md)). Mọi AI cập nhật file này sau mỗi task.
+> Cập nhật: **2026-12-08** · bởi Claude Code (Lead) · Kết quả kiểm thử chi tiết: [QA_REPORT.md](QA_REPORT.md) · Lộ trình: [ROADMAP.md](ROADMAP.md)
+
+## 1. Tóm tắt
+
+| Hạng mục | Trạng thái | Bằng chứng |
+|---|---|---|
+| Monorepo (npm workspaces) | ✅ Tested | 5 package typecheck strict · 44 unit test |
+| Website (Next.js 16.5) | ✅ UI Verified (demo) · 🟡 Supabase chưa chạy thật | build 47 trang · 59 e2e · 59 unit |
+| Mobile (Expo SDK 58) | ✅ UI Verified (demo, bản build) · 🟡 chưa test thiết bị thật | tsc · bundle Android · QA web export |
+| Database (Supabase/Postgres) | 🟡 Tested trên PGlite · ⬜ chưa áp lên Supabase | 14 migration · 40/40 assertion |
+| Backend (mutations, DB functions, webhook) | 🟡 Implemented + unit test | chạy thật cần Supabase |
+| Design System & Brand | ✅ UI v3 "quen như app Việt" (web + mobile, demo) — chờ chủ dự án duyệt | `brand:check` 0 vi phạm · test drift token · review ảnh chụp `.impeccable/review/` |
+| Bảo mật (red team) | ✅ 21 finding, toàn bộ HIGH/MED đã sửa + retest (local/demo) | [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md) |
+| Hiệu năng / tải cao | 🟡 Implemented (logging, rate limit, telemetry batch, RLS InitPlan) · ⬜ **chưa chạy k6 trên staging** — chưa được tuyên bố chịu 1.000 người dùng đồng thời | [LOAD_TEST_PLAN.md](LOAD_TEST_PLAN.md) |
+| AI Assistant / OCR | ⬜ Chưa triển khai (trang AI báo "chưa cấu hình" trung thực) | — |
+| Deployment | ⬜ Chưa | cần Supabase project + Vercel |
+
+**Lỗi đang mở:** không có lỗi CRITICAL/HIGH. 5 lỗi đã ghi nhận: 4 FIXED (đã xác minh lại), 1 WONTFIX (hành vi framework, không lộ dữ liệu).
+
+**Blocker chính:** chưa có Supabase (máy không có Docker; chưa có project cloud). Mọi luồng **ghi** đang trả
+`DEMO_READ_ONLY` (chế độ demo) hoặc chưa kiểm được. → cần chủ dự án tạo Supabase project và cung cấp khóa qua `.env.local`.
+
+## 2. Task đã hoàn thành
+
+| Task | Module | AI | Kết quả | Kiểm thử |
+|---|---|---|---|---|
+| SETUP-001 | Monorepo, scaffold web/mobile (create-next-app, create-expo-app) | Claude Code | Done | install, typecheck |
+| CONTRACT-001 | `packages/{config,types,schemas,shared,api-client}` — hợp đồng dữ liệu, Zod, nghiệp vụ tính tiền, VietQR, demo data | Claude Code | Done | 44 unit test |
+| DB-001…005 | Migrations 29 bảng + RLS + DB functions + storage, seed, pgTAP (chưa chạy), PGlite validator, SupabaseDataSource, mutations, SePay webhook | Claude Code | Implemented | db:validate 34/34, unit test |
+| WEB-001 | Design system, landing, auth, owner dashboard (15 mục), tenant portal (9), admin (9), API webhook/cron | Claude Code (bootstrap UI thay Antigravity) | Done (demo) | build, 59 e2e, 59 unit |
+| MOB-001 | App người thuê 14 màn hình, VietQR, quét QR, sửa chữa | Claude Code (bootstrap thay Antigravity) | Done (demo) | tsc, bundle, QA web export |
+| DOCS-001 | SRS, ARCHITECTURE, API_SPECIFICATION, SECURITY, UI_UX, ROADMAP, ADR 0001–0003, README, đồng bộ 22 skills | Claude Code | Done | skill validator |
+| BRAND-001 | Bảng màu chính thức, Inter, BRAND_GUIDELINE, `brand:check`, test drift | Claude Code | Done | brand:check pass |
+| QA-001 | Bộ QA Playwright theo vai trò + bảo mật + responsive; sửa BUG-001/002/004/005 | Claude Code | Done | xem QA_REPORT |
+| PERF-001 | Request id, logger + redact, rate limit Postgres, auth_events, telemetry batching, RLS performance migration, bộ k6 `tests/load/` | Claude Code | Implemented | unit test, db:validate; k6 **chưa chạy** |
+| SEC-001 | Red team / pentest local: 21 finding, sửa HIGH/MED (CSP, safe redirect, invite flow, health `?deep=1` cần CRON_SECRET, hardening migration) | Claude Code | Done (retested local) | tests/security, e2e |
+| UX-002 | Redesign web + mobile ("trang tạp chí thiết kế"): Be Vietnam Pro + JetBrains Mono, plate/hairline, radius 0–2, trang "Cuối tháng" theo 4 việc chính, dấu xác nhận (Seal) chỉ cho dữ kiện hệ thống xác minh | Claude Code | Done (demo) — chủ dự án vẫn thấy "quá AI" → thay bằng UX-004 | tsc, eslint, brand:check, e2e qa 6/6, review ảnh chụp |
+
+## 3. Task tiếp theo
+
+| Task | Module | AI đề xuất | Dependency | Tiêu chí hoàn thành / Test bắt buộc |
+|---|---|---|---|---|
+| UX-004 | **Thiết kế lại web + app mobile lần 3 — "Quen như app Việt"** (brief: [design/UI_V3_BRIEF.md](design/UI_V3_BRIEF.md)) | **Claude Code** dựng (chủ dự án đổi từ Antigravity) | — | Chủ dự án duyệt ảnh chụp giai đoạn 1; checklist cấm §2.3 = 0; typecheck/lint/test/brand:check/build:web/e2e pass |
+| UX-005 | **Đổi tên Homi + logo "H" + màu teal; lớp chuyển động (Motion) web + app** — token `packages/config/src/motion-tokens.ts`, quy tắc BRAND_GUIDELINE §10, playground `/design/motion` | **Claude Code** (3 agent con: owner web, public/portal web, mobile) | REVIEW (chờ chủ dự án xem) | typecheck/lint/brand:check/unit/e2e (gồm test giảm chuyển động) pass; quay video 8 hiệu ứng; chủ dự án duyệt |
+| INFRA-001 | Tạo Supabase project (hoặc cài Docker), điền `.env.local` | **Chủ dự án** | — | `supabase db push` lên môi trường dev (cần phê duyệt) |
+| DB-006 | Chạy `supabase test db` (pgTAP) + `supabase gen types`, đối chiếu `packages/types` | Claude Code | INFRA-001 | pgTAP pass; diff types = 0 |
+| QA-002 | Chạy lại bộ QA ở `DATA_MODE=supabase`: tạo khu nhà → phòng (kể cả trùng mã) → người thuê → hợp đồng → chỉ số → hóa đơn → thanh toán | Claude Code + ChatGPT/Codex (review) | DB-006 | dữ liệu lưu đúng; cách ly chủ nhà trên DB thật |
+| QA-003 | Thêm danh tính STAFF vào demo, test phân quyền theo tòa nhà trên UI | Antigravity | — | e2e STAFF pass |
+| PAY-002 | Webhook SePay sandbox: xác minh header/payload theo tài liệu SePay | Claude Code | INFRA-001 | test webhook trùng/thiếu/thừa tiền |
+| MOB-002 | Test thiết bị thật (Expo Go/dev build): camera QR, ảnh, `Intl` trên Hermes; icon & splash thương hiệu | Antigravity | — | checklist thiết bị pass |
+| AI-001 | AI Assistant (adapter Anthropic, tool calling theo RLS) | Claude Code | INFRA-001, `ANTHROPIC_API_KEY` | eval + test cách ly |
+| OCR-001 | OCR chỉ số điện nước (gợi ý + xác nhận người dùng) | Claude Code | AI-001 | bộ ảnh đánh giá ≥ 85% |
+| A11Y-001 | axe (@axe-core/playwright) + Lighthouse | ChatGPT/Codex | — | 0 vi phạm serious |
+| PERF-002 | Chạy k6 trên **staging** (không phải production), viết PERFORMANCE_ARCHITECTURE.md + LOAD_TEST_REPORT.md (ghi cả lần fail) | Claude Code | INFRA-001, staging | báo cáo số liệu thật |
+| UX-003 | UI cho luồng mời: chấp nhận lời mời người thuê/nhân viên, nút xác nhận chỉ số cho STAFF | Antigravity / Claude Code | INFRA-001 | e2e luồng mời |
+| PERF-003 | Next 16 báo "uncached data during prerendering or a navigation" (blocking-prerender-dynamic) ở route con như `/dashboard/rooms/[id]`, `/portal/contract`, `/portal/invoices/[id]`: chỉ có `loading.tsx` ở cấp `/dashboard`, `/portal`, `/admin` → thêm `loading.tsx`/`<Suspense>` cho segment con | Claude Code | — | dev log không còn cảnh báo; điều hướng hiện fallback ngay |
+| MKT-001 | Quyết định có làm module Marketplace (tìm phòng công khai) — chưa có trong schema | **Chủ dự án quyết định** | — | — |
+| GIT-001 | `git init` + đẩy lên GitHub; xóa repo lồng `frontend/mobile/.git` do create-expo-app tạo | **Chủ dự án phê duyệt** | — | repo sạch, CI chạy |
+
+### TASK UX-004: Thiết kế lại giao diện web + app mobile — "Quen như app Việt"
+**Module:** Web UI (`frontend/web`) + Mobile UI (`frontend/mobile`)  **AI phụ trách:** Claude Code (chủ dự án đổi từ Antigravity, 2026-12-08)
+**Trạng thái:** REVIEW (chờ chủ dự án xem)   **Priority:** P1
+**Dependency:** —
+#### Mô tả
+Chủ dự án thấy giao diện hiện tại "quá AI": chữ in hoa giãn cách, trang trí lạ (con dấu, dấu góc), trống trải xám nhạt,
+bố cục như template. Làm lại theo hướng app quản lý quen thuộc với người Việt (icon có chữ, màu ấm từ bảng màu đã duyệt,
+chữ to, nút rõ; web có sơ đồ phòng theo tầng; app người thuê thấy ngay tiền tháng này và nút trả bằng QR). Chi tiết đầy đủ: [design/UI_V3_BRIEF.md](design/UI_V3_BRIEF.md).
+#### File được phép chỉnh sửa
+Theo brief §4 (= AGENTS.md §2.2). Không sửa `lib/server/**`, `lib/data.ts`, `lib/page.ts`, `lib/payments.ts`, `proxy.ts`,
+`app/api/**`, `packages/{types,schemas,shared}`, `backend/api`, `backend/supabase/**`, mobile `src/{services,providers,lib}/**`.
+#### Tiêu chí hoàn thành
+Brief §6. Giai đoạn 1 (nền tảng + trang chủ chủ nhà trên web; theme + trang chủ người thuê + màn Thanh toán trên mobile) dừng chờ chủ dự án duyệt ảnh chụp trước khi làm tiếp. Giai đoạn 2–4: brief §5.
+#### Test bắt buộc
+`npm run typecheck` · `npm run lint -w frontend/web` · `npm test` (PowerShell) · `npm run brand:check` · `npm run build:web` ·
+Playwright `frontend/web/tests/e2e` · `npx expo export -p android` (frontend/mobile) · ảnh chụp web 1440×900 + 390×844 vào `frontend/web/.impeccable/review/v3/`, mobile 390×844 vào `frontend/mobile/.impeccable/review/v3/` · thử Expo Go trên máy thật ở giai đoạn 4.
+
+## 4. Lock table (file đang được xử lý)
+
+| File / thư mục | AI | Task | Từ |
+|---|---|---|---|
+| _(trống — không có task đang chạy)_ | | | |
+
+## 5. Ghi chú bàn giao
+
+- **Antigravity:** UI web/mobile đã được Claude Code dựng sẵn để khởi động dự án; từ nay Antigravity sở hữu `frontend/web` (pages/components)
+  và `frontend/mobile` theo AGENTS.md. Màu chỉ lấy từ token — chạy `npm run brand:check` trước khi bàn giao.
+- **ChatGPT/Codex:** ưu tiên review `backend/supabase/migrations` (RLS, hàm `security definer`) và `backend/api/src/server/sepay.ts`.
+- **Vitest trên Windows:** chạy từ PowerShell (Git Bash làm hỏng runner). Không chạy `npm run lint` ở root: lint mobile (`expo lint`) sẽ tự cài
+  `eslint-config-expo` — cần cài có chủ đích trước.
+
+## 6. Lịch sử cập nhật
+
+| Ngày | Người cập nhật | Thay đổi |
+|---|---|---|
+| 2026-12-07 | Claude Code | Khởi tạo monorepo, web, mobile, DB, tài liệu, brand, QA lượt #1 |
+| 2026-12-08 | Claude Code | Hiệu năng/quan sát (PERF-001), red team (SEC-001), redesign giao diện web + mobile (UX-002) |
+| 2026-12-08 | Claude Code | Tạo TASK UX-004 (thiết kế lại web + app mobile lần 3, giao Antigravity) + brief docs/design/UI_V3_BRIEF.md |
+| 2026-12-08 | Claude Code | UX-004 dựng xong web + mobile (UI v3): typecheck 0 lỗi, 150 unit test, 120/120 e2e (bản build), lint, brand:check, build:web, bundle Android; ảnh chụp ở `frontend/web/.impeccable/review/v3/`, `frontend/mobile/.impeccable/review/v3/` |
+| 2026-12-09 | Claude Code | Tách cấu trúc thư mục: `frontend/` (web, mobile) · `backend/` (api, supabase) · `packages/` dùng chung; cập nhật đường dẫn trong code, script, tài liệu, skill. typecheck 0 lỗi, 150 unit test, db:validate 40/40, brand:check, build:web, bundle iOS, 120/120 e2e |
+| 2026-12-09 | Claude Code | UX-005: đổi tên Homi (logo "H", teal), lớp chuyển động web + app, playground `/design/motion`, công tắc "Giảm hiệu ứng chuyển động". typecheck 0 lỗi, 180 unit test, db:validate 40/40, brand:check, lint web, build:web, bundle iOS/Android, e2e 135/135 (+1 skip) gồm 8 test chuyển động + 5 ảnh chụp đối chiếu; video 8 hiệu ứng ở `frontend/web/.impeccable/review/motion/` |

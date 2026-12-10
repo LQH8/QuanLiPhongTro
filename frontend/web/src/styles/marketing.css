@@ -1,0 +1,119 @@
+/*
+ * Landing-page motion (components/marketing/*). Imported only by app/(marketing)/page.tsx.
+ * Timing comes from the motion tokens mirrored in globals.css (--dur-*, --ease-*, --stagger-step);
+ * --reveal-distance is set inline from packages/config `distance.reveal` on the landing <main>.
+ * Lives under styles/** because the cursor glow needs a gradient (brand-check allows token files here).
+ *
+ * Reduced motion (OS or html[data-motion="reduce"]): globals.css already collapses every animation/transition;
+ * the rules at the bottom also remove the "armed" hidden state, the cursor glow and the parallax offset.
+ */
+
+/* ── Hero headline: each line slides up from behind a mask (overflow-hidden wrapper) ─────────────────── */
+.hero-line {
+  display: block;
+  overflow: hidden;
+  /* room for Vietnamese stacked diacritics (Ả, Ễ) and descenders inside the mask */
+  padding-block: 0.14em;
+  margin-block: -0.14em;
+}
+.hero-line-inner {
+  display: block;
+  animation: hero-line-in var(--dur-hero) var(--ease-emphasized) both;
+  animation-delay: calc(var(--stagger-step) * var(--line, 0));
+}
+@keyframes hero-line-in {
+  from { transform: translateY(calc(100% + 0.2em)); }
+  to { transform: translateY(0); }
+}
+
+/* ── Hero product mockup: fades + rises in after the headline ─────────────────────────────────────────── */
+.hero-rise {
+  animation: reveal-up var(--dur-hero) var(--ease-emphasized) both;
+  animation-delay: calc(var(--stagger-step) * 3);
+}
+
+/* ── Cursor glow behind the hero (desktop, fine pointer). Moved with transform only. ─────────────────── */
+.hero-glow {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  width: 40rem;
+  height: 40rem;
+  margin: -20rem 0 0 -20rem;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 16%, transparent), transparent);
+  transform: translate3d(var(--glow-x, 0px), var(--glow-y, 0px), 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-slow) var(--ease-standard),
+    transform var(--dur-slow) var(--ease-standard);
+  will-change: transform;
+}
+.hero-glow[data-active] {
+  opacity: 1;
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .hero-glow { display: block; }
+}
+
+/* ── Scroll reveal (<Reveal>): fade + rise once, when the block first enters the viewport ─────────────── */
+[data-reveal="armed"]:not([data-reveal-group]) {
+  opacity: 0;
+  transform: translateY(var(--reveal-distance));
+}
+[data-reveal="shown"]:not([data-reveal-group]) {
+  animation: reveal-up var(--dur-slow) var(--ease-enter) both;
+}
+[data-reveal-group][data-reveal="armed"] > * {
+  opacity: 0;
+  transform: translateY(var(--reveal-distance));
+}
+[data-reveal-group][data-reveal="shown"] > * {
+  animation: reveal-up var(--dur-slow) var(--ease-enter) both;
+  animation-delay: calc(var(--stagger-step) * var(--i, 0));
+}
+/* motion-tokens stagger.max = 12: only the first 12 children are staggered, the rest appear at once */
+[data-reveal-group] > :nth-child(2) { --i: 1; }
+[data-reveal-group] > :nth-child(3) { --i: 2; }
+[data-reveal-group] > :nth-child(4) { --i: 3; }
+[data-reveal-group] > :nth-child(5) { --i: 4; }
+[data-reveal-group] > :nth-child(6) { --i: 5; }
+[data-reveal-group] > :nth-child(7) { --i: 6; }
+[data-reveal-group] > :nth-child(8) { --i: 7; }
+[data-reveal-group] > :nth-child(9) { --i: 8; }
+[data-reveal-group] > :nth-child(10) { --i: 9; }
+[data-reveal-group] > :nth-child(11) { --i: 10; }
+[data-reveal-group] > :nth-child(12) { --i: 11; }
+[data-reveal-group][data-reveal] > :nth-child(n + 13) {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(var(--reveal-distance)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Reduced motion: nothing waits hidden, no glow ────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) [data-reveal="armed"],
+  html:not([data-motion="full"]) [data-reveal="armed"] > * {
+    opacity: 1;
+    transform: none;
+  }
+  html:not([data-motion="full"]) .hero-glow {
+    display: none;
+  }
+}
+html[data-motion="reduce"] [data-reveal="armed"],
+html[data-motion="reduce"] [data-reveal="armed"] > * {
+  opacity: 1;
+  transform: none;
+}
+html[data-motion="reduce"] .hero-glow {
+  display: none;
+}

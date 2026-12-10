@@ -1,0 +1,41 @@
+{
+  "name": "smarthost-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SmartHost AI — Smart Rental Management System (web + mobile monorepo)",
+  "workspaces": [
+    "frontend/*",
+    "backend/api",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @smarthost/web",
+    "dev:mobile": "npm run start -w @smarthost/mobile",
+    "build:web": "npm run build -w @smarthost/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:validate": "node scripts/validate-migrations.mjs",
+    "supabase": "npx supabase --workdir backend",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "brand:check": "node scripts/brand-check.mjs",
+    "load:smoke": "node tests/load/tools/run-k6.mjs 01-smoke",
+    "load:normal": "node tests/load/tools/run-k6.mjs 02-normal",
+    "load:target": "node tests/load/tools/run-k6.mjs 03-target",
+    "load:login-burst": "node tests/load/tools/run-k6.mjs 04-login-burst",
+    "load:ingestion": "node tests/load/tools/run-k6.mjs 05-log-ingestion",
+    "load:stress": "node tests/load/tools/run-k6.mjs 06-stress",
+    "load:soak": "node tests/load/tools/run-k6.mjs 07-soak",
+    "load:timeline": "node tests/load/tools/analyze-timeline.mjs"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "prettier": "^3",
+    "vitest": "^5.1.2",
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}

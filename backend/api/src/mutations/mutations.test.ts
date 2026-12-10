@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import type { RoomService, Service, UtilityRate, UtilityReading } from "@smarthost/types";
+import { FakeDb } from "../testing/fake-supabase";
+import { fromPostgrestError } from "../errors";
+import { buildInvoiceDraftItems, createProperty, createTenant, recordCashPayment } from "./index";
+
+const uuid = "8b3c1c56-8f4e-4f0e-9d3e-1a2b3c4d5e6f";
+
+describe("fromPostgrestError", () => {
+  it("maps stable DB codes to Vietnamese messages", () => {
+    expect(fromPostgrestError({ code: "P0001", message: "ROOM_NOT_AVAILABLE" }).error.code).toBe("CONFLICT");
+    expect(fromPostgrestError({ code: "42501", message: "FORBIDDEN" }).error.code).toBe("FORBIDDEN");
+    expect(fromPostgrestError({ code: "P0001", message: "PLAN_LIMIT_REACHED" }).error.code).toBe("PLAN_LIMIT_REACHED");
+    expect(fromPostgrestError({ code: "23505", message: "duplicate key value" }).error.code).toBe("CONFLICT");
+  });
+  it("never leaks raw database messages", () => {
+    const r = fromPostgrestError({ code: "XX000", message: 'relation "secret_table" does not exist' });
+    expect(r.error.message).not.toContain("secret_table");
+  });
+});
+
+describe("mutations", () => {
+  it("validates before touching the database", async () => {
+    const db = new FakeDb();
+    const r = await createProperty(db.client(), "owner-a", { name: "", address: "", province: "" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.code).toBe("VALIDATION_ERROR");
+      expect(r.error.fieldErrors?.name?.[0]).toMatch(/không được để trống/);
+    }
+    expect(db.rows("properties")).toHaveLength(0);
+  });
+
+  it("forces owner_id from the session, not from input", async () => {
+    const db = new FakeDb();
+    const input = { name: "Khu A", address: "1 Xuân Thủy", province: "Hà Nội", owner_id: "attacker" } as never;
+    const r = await createProperty(db.client(), "owner-a", input);
+    expect(r.ok).toBe(true);
+    expect(db.rows("properties")[0]).toMatchObject({ owner_id: "owner-a", name: "Khu A" });
+  });
+
+  it("stores only the CCCD hash and last 4 digits", async () => {
+    const db = new FakeDb();
+    const r = await createTenant(
+      db.client(),
+      "owner-a",
+      { fullName: "Trần Thu Hà", phone: "0987000201", idNumber: "001099012345", idConsent: true },
+      { hashIdNumber: async () => "a".repeat(64) },
+    );
+    expect(r.ok).toBe(true);
+    const row = db.rows("tenants")[0]!;
+    expect(row).toMatchObject({ id_number_hash: "a".repeat(64), id_number_last4: "2345" });
+    expect(JSON.stringify(row)).not.toContain("001099012345");
+  });
+
+  it("maps a null apply_payment result to CONFLICT", async () => {
+    const db = new FakeDb();
+    db.rpcHandlers.apply_payment = () => ({ data: null });
+    const r = await recordCashPayment(db.client(), "owner-a", {
+      invoiceId: uuid, amount: 100000, paidAt: "2026-12-07T10:00:00+07:00", idempotencyKey: uuid,
+    });
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("buildInvoiceDraftItems", () => {
+  const base = { owner_id: "o", created_at: "", updated_at: "" };
+  const readings: UtilityReading[] = [
+    { ...base, id: "r-e", room_id: "room", utility_type: "electricity", period: "2026-11-01", previous_value: 1000, current_value: 1120,
+      meter_reset: false, photo_path: null, source: "manual", ocr_confidence: null, recorded_by: null, confirmed_by: null, confirmed_at: null },
+  ];
+  const rates: UtilityRate[] = [
+    { ...base, id: "rate-default", property_id: null, utility_type: "electricity", pricing_model: "flat", unit_price_amount: 3500, tiers: null, effective_from: "2025-01-01", effective_to: null },
+    { ...base, id: "rate-prop", property_id: "prop", utility_type: "electricity", pricing_model: "flat", unit_price_amount: 3800, tiers: null, effective_from: "2025-06-01", effective_to: null },
+  ];
+  const services: Service[] = [
+    { ...base, id: "wifi", name: "Wi-Fi", code: "wifi", unit: "tháng", pricing_type: "fixed", unit_price_amount: 100000, is_active: true },
+    { ...base, id: "trash", name: "Rác", code: "trash", unit: "người", pricing_type: "per_person", unit_price_amount: 30000, is_active: true },
+  ];
+  const roomServices: RoomService[] = services.map((s) => ({
+    ...base, id: `rs-${s.id}`, room_id: "room", service_id: s.id, unit_price_amount: null, quantity: 1, is_active: true,
+  }));
+
+  it("prorates rent, prefers the property rate and counts per-person services", () => {
+    const items = buildInvoiceDraftItems({
+      contract: { rent_amount: 3_000_000, start_date: "2026-11-16", end_date: "2027-11-15" },
+      period: "2026-11-01",
+      occupants: 2,
+      readings,
+      rates,
+      propertyId: "prop",
+      roomServices,
+      services,
+    });
+    expect(items.find((i) => i.item_type === "rent")?.amount).toBe(1_500_000);
+    expect(items.find((i) => i.item_type === "electricity")?.amount).toBe(120 * 3800);
+    expect(items.find((i) => i.service_id === "trash")).toMatchObject({ quantity: 2, amount: 60000 });
+    for (const i of items) expect(Number.isInteger(i.amount)).toBe(true);
+  });
+});

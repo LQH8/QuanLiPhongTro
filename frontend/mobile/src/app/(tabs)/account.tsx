@@ -1,0 +1,134 @@
+import { router, type Href } from "expo-router";
+import { Bell, FileText, History, House, LogOut, UserRound, Zap } from "lucide-react-native";
+import { StyleSheet, View } from "react-native";
+import {
+  AppText,
+  Button,
+  haptics,
+  IconTile,
+  ListItem,
+  Plate,
+  PressableScale,
+  Screen,
+  SectionHeader,
+  useMotion,
+  type MotionPreference,
+  type TileTone,
+} from "@/components";
+import { isDemoMode } from "@/lib/env";
+import { useAuth } from "@/providers/auth-provider";
+import { useTheme } from "@/theme";
+
+const ITEMS: Array<{ title: string; icon: typeof Zap; tone: TileTone; href: Href }> = [
+  { title: "Hồ sơ cá nhân", icon: UserRound, tone: "blue", href: "/profile" },
+  { title: "Phòng đang thuê", icon: House, tone: "navy", href: "/room" },
+  { title: "Hợp đồng", icon: FileText, tone: "navy", href: "/contract" },
+  { title: "Lịch sử trả tiền", icon: History, tone: "green", href: "/transactions" },
+  { title: "Điện nước", icon: Zap, tone: "amber", href: "/utilities" },
+  { title: "Thông báo", icon: Bell, tone: "blue", href: "/notifications" },
+];
+
+const MOTION_OPTIONS: { value: MotionPreference; label: string }[] = [
+  { value: "system", label: "Theo máy" },
+  { value: "reduce", label: "Bật" },
+  { value: "full", label: "Tắt" },
+];
+
+/** "Giảm hiệu ứng chuyển động": follow the phone setting, always reduce, or never reduce. */
+function MotionSetting() {
+  const { colors, radius } = useTheme();
+  const { preference, setPreference, systemReduced } = useMotion();
+  return (
+    <Plate style={styles.setting}>
+      <View style={{ gap: 2 }}>
+        <AppText variant="bodyStrong">Giảm hiệu ứng chuyển động</AppText>
+        <AppText variant="caption" tone="muted">
+          {preference === "system"
+            ? `Theo cài đặt máy (đang ${systemReduced ? "bật" : "tắt"})`
+            : preference === "reduce"
+              ? "Chỉ mờ dần, không chuyển động"
+              : "Hiện đầy đủ hiệu ứng"}
+        </AppText>
+      </View>
+      <View style={[styles.segment, { backgroundColor: colors.surfaceMuted, borderRadius: radius.md }]} accessibilityRole="radiogroup">
+        {MOTION_OPTIONS.map((o) => {
+          const selected = preference === o.value;
+          return (
+            <PressableScale
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityLabel={`Giảm hiệu ứng chuyển động: ${o.label}`}
+              accessibilityState={{ selected, checked: selected }}
+              onPress={() => {
+                if (selected) return;
+                haptics.light();
+                setPreference(o.value);
+              }}
+              style={[
+                styles.option,
+                { borderRadius: radius.sm, backgroundColor: selected ? colors.surface : "transparent", borderColor: selected ? colors.rule : "transparent" },
+              ]}>
+              <AppText variant={selected ? "bodyStrong" : "body"} style={{ color: selected ? colors.text : colors.textMutedSubtle }}>
+                {o.label}
+              </AppText>
+            </PressableScale>
+          );
+        })}
+      </View>
+    </Plate>
+  );
+}
+
+export default function Account() {
+  const { user, signOut } = useAuth();
+  const { colors, radius } = useTheme();
+  const initial = (user?.fullName ?? "?").trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase() ?? "?";
+  return (
+    <Screen>
+      <Plate style={styles.profile}>
+        <View style={[styles.avatar, { borderRadius: radius.full, backgroundColor: colors.infoSoft }]}>
+          <AppText variant="title" style={{ color: colors.infoStrong }}>
+            {initial}
+          </AppText>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="heading" numberOfLines={1}>
+            {user?.fullName}
+          </AppText>
+          <AppText variant="caption" tone="muted" numberOfLines={1}>
+            {user?.email ?? user?.phone ?? ""}
+            {isDemoMode ? " · tài khoản mẫu" : ""}
+          </AppText>
+        </View>
+      </Plate>
+      <Plate flush>
+        {ITEMS.map((it, i) => (
+          <ListItem
+            key={it.title}
+            divider={i > 0}
+            title={it.title}
+            leading={<IconTile icon={it.icon} tone={it.tone} size={44} />}
+            onPress={() => router.push(it.href)}
+          />
+        ))}
+      </Plate>
+      <SectionHeader title="Giao diện" />
+      <MotionSetting />
+      <Button
+        title="Đăng xuất"
+        variant="danger"
+        size="lg"
+        icon={<LogOut size={20} strokeWidth={2} color={colors.dangerStrong} />}
+        onPress={() => void signOut()}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  setting: { gap: 12 },
+  segment: { flexDirection: "row", padding: 4, gap: 4 },
+  option: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  profile: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avatar: { width: 56, height: 56, alignItems: "center", justifyContent: "center" },
+});

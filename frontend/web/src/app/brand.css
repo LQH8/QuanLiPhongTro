@@ -1,0 +1,141 @@
+/*
+ * Homi brand variables — the ONLY file in frontend/web that contains color values.
+ * Every value mirrors packages/config/src/design-tokens.ts (brand / palette / semanticColors).
+ * Components use Tailwind token classes (bg-primary, text-muted-foreground, …) mapped in globals.css.
+ * Change a color in design-tokens.ts first, then mirror it here.
+ *
+ * Usage rules (docs/BRAND_GUIDELINE.md):
+ *   primary (navy)        = identity: sidebar, headings, logo, charts, neutral emphasis
+ *   secondary / accent    = blue: actions, links, focus, selected controls ONLY
+ *   brand (teal)          = Homi identity: logo window, brand moments, positive thresholds (never for buttons)
+ *   *-strong              = semantic text on *-soft backgrounds (AA contrast), from the same token scales
+ */
+
+:root {
+  /* surfaces & text — brand.background / surface / textPrimary / textSecondary / border */
+  --background: #f5f7fa;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9; /* palette.gray.100 */
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1; /* palette.gray.300 */
+  --foreground: #1e293b;
+  --muted-foreground: #64748b;
+  --muted-foreground-subtle: #475569; /* palette.gray.600 — secondary text on grey surfaces (AA) */
+
+  /* identity — brand.navy (palette.navy) */
+  --primary: #142b4a;
+  --primary-hover: #1e3a5f; /* navy.600 */
+  --primary-active: #0f223b; /* navy.800 */
+  --primary-foreground: #ffffff;
+  --primary-soft: #eef2f7; /* navy.50 */
+
+  /* actions — brand.blue (palette.royal) */
+  --secondary: #2563eb;
+  --secondary-hover: #1d4ed8; /* royal.700 */
+  --secondary-active: #1e40af; /* royal.800 */
+  --secondary-foreground: #ffffff;
+  --secondary-soft: #eff6ff; /* royal.50 */
+  --accent: #2563eb;
+  --accent-foreground: #ffffff;
+  --ring: #2563eb;
+
+  /* Homi identity — brand.teal (palette.teal): logo window, brand highlights, "good" thresholds */
+  --brand: #0d9488;
+  --brand-soft: #f0fdfa;
+  --brand-strong: #0f766e; /* teal.700 — text on brand-soft (AA) */
+  --brand-foreground: #ffffff;
+
+  /* semantic — brand.success / warning / error / info */
+  --success: #16a34a;
+  --success-soft: #f0fdf4;
+  --success-strong: #15803d; /* green.700 */
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --warning-strong: #b45309; /* amber.700 */
+  --danger: #dc2626;
+  --danger-hover: #b91c1c; /* red.600 */
+  --danger-active: #991b1b; /* red.700 */
+  --danger-soft: #fef2f2;
+  --danger-strong: #b91c1c;
+  --danger-foreground: #ffffff;
+  --info: #2563eb;
+  --info-soft: #eff6ff;
+  --info-strong: #1d4ed8;
+  --on-strong: #ffffff; /* text on *-strong fills */
+
+  /* navy shell (sidebar, brand panels) */
+  --sidebar: #142b4a;
+  --sidebar-strong: #ffffff;
+  --sidebar-foreground: #d6dfea; /* navy.100 */
+  --sidebar-muted: #7c95b3; /* navy.300 */
+  --sidebar-hover: #1e3a5f; /* navy.600 */
+  --sidebar-active: #2d4c72; /* navy.500 */
+
+  /* data viz — navy only, no extra hues */
+  --chart-1: #142b4a;
+  --chart-2: #7c95b3; /* navy.300 */
+
+  --overlay: rgb(10 24 43 / 0.5); /* navy.900 */
+  --shadow-color: 20 43 74; /* brand.navy as RGB triplet */
+}
+
+.dark {
+  --background: #0f172a;
+  --surface: #16213a;
+  --surface-muted: #0f223b;
+  --border: #334155;
+  --border-strong: #475569;
+  --foreground: #f1f5f9;
+  --muted-foreground: #94a3b8;
+  --muted-foreground-subtle: #94a3b8;
+
+  --primary: #d6dfea;
+  --primary-hover: #adbed3;
+  --primary-active: #7c95b3;
+  --primary-foreground: #0a182b;
+  --primary-soft: #142b4a;
+
+  --secondary: #3b82f6;
+  --secondary-hover: #60a5fa;
+  --secondary-active: #93c5fd;
+  --secondary-foreground: #ffffff;
+  --secondary-soft: #14264a;
+  --accent: #60a5fa;
+  --accent-foreground: #0a182b;
+  --ring: #60a5fa;
+
+  --brand: #2dd4bf;
+  --brand-soft: #0b2e2b;
+  --brand-strong: #5eead4;
+  --brand-foreground: #0a182b;
+
+  --success: #4ade80;
+  --success-soft: #0f2e1c;
+  --success-strong: #4ade80;
+  --warning: #fbbf24;
+  --warning-soft: #33260a;
+  --warning-strong: #fbbf24;
+  --danger: #f87171;
+  --danger-hover: #fca5a5;
+  --danger-active: #fecaca;
+  --danger-soft: #3a1212;
+  --danger-strong: #f87171;
+  --danger-foreground: #0a182b;
+  --info: #60a5fa;
+  --info-soft: #14264a;
+  --info-strong: #60a5fa;
+  --on-strong: #0a182b;
+
+  --sidebar: #0a182b;
+  --sidebar-strong: #ffffff;
+  --sidebar-foreground: #d6dfea;
+  --sidebar-muted: #7c95b3;
+  --sidebar-hover: #0f223b;
+  --sidebar-active: #142b4a;
+
+  --chart-1: #d6dfea;
+  --chart-2: #4d6c91;
+
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow-color: 0 0 0;
+}

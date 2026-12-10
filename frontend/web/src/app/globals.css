@@ -1,0 +1,378 @@
+@import "tailwindcss";
+@import "./brand.css";
+
+/*
+ * Tailwind token mapping. NO color values here — they live only in ./brand.css
+ * (mirrors packages/config/src/design-tokens.ts). Use these classes, never raw palette
+ * classes (blue-500, white, …) or arbitrary hex.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted-foreground-subtle: var(--muted-foreground-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-active: var(--secondary-active);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-strong: var(--success-strong);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-active: var(--danger-active);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-strong: var(--info-strong);
+  --color-on-strong: var(--on-strong);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-strong: var(--sidebar-strong);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-overlay: var(--overlay);
+
+  --font-sans: var(--font-brand-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /* Friendly, familiar geometry: soft corners, one gentle card shadow. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.05), 0 2px 8px -2px rgb(var(--shadow-color) / 0.06);
+  --shadow-pop: 0 12px 32px -12px rgb(var(--shadow-color) / 0.28);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Financial figures in tables always align. */
+  td,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * ── Motion ─────────────────────────────────────────────────────────────────────────────────────────────
+ * Mirrors packages/config/src/motion-tokens.ts (motion.test.ts guards the mirror). Components use these
+ * variables or the `motion-*` utility classes below — never magic numbers.
+ */
+:root {
+  --dur-instant: 90ms;
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --dur-hero: 560ms;
+  --dur-count: 600ms;
+  --dur-fill: 700ms;
+  --dur-logo-intro: 1200ms;
+  --dur-loader-pulse: 900ms;
+  --dur-shimmer: 1400ms;
+  --dur-highlight: 1200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --stagger-step: 40ms;
+  --press-scale: 0.97;
+}
+
+@theme inline {
+  --ease-standard: var(--ease-standard);
+  --ease-enter: var(--ease-enter);
+  --ease-exit: var(--ease-exit);
+  --ease-emphasized: var(--ease-emphasized);
+  --animate-shimmer: shimmer var(--dur-shimmer) var(--ease-standard) infinite;
+  --animate-shake: shake 320ms var(--ease-standard) 1;
+  --animate-ripple: ripple 700ms var(--ease-enter) 1 forwards;
+  --animate-breathe: breathe 2s ease-in-out infinite;
+  --animate-pulse-once: pulse-once 900ms var(--ease-standard) 1;
+  --animate-highlight: highlight var(--dur-highlight) var(--ease-exit) 1;
+  --animate-glow-success: glow-success 1600ms var(--ease-standard) 1;
+  --animate-fade-up: fade-up var(--dur-base) var(--ease-enter) both;
+  --animate-fade-in: fade-in var(--dur-base) var(--ease-enter) both;
+  --animate-fade-down: fade-down var(--dur-fast) var(--ease-enter) both;
+  --animate-scan: scan-line 1400ms var(--ease-standard) 1 forwards;
+  --animate-loader: loader-pulse var(--dur-loader-pulse) ease-in-out infinite alternate;
+}
+
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+@keyframes ripple {
+  from { transform: scale(0.6); opacity: 0.55; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+/* Overdue dot: opacity only, 2 s period (0.5 Hz — far below the 3 Hz flash limit). */
+@keyframes breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes pulse-once {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes highlight {
+  from { background-color: var(--brand-soft); }
+  to { background-color: transparent; }
+}
+@keyframes glow-success {
+  from { background-color: var(--success-soft); }
+  to { background-color: transparent; }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scan-line {
+  0% { transform: translateY(0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateY(var(--scan-distance, 220px)); opacity: 0; }
+}
+@keyframes loader-pulse {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+@keyframes logo-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes logo-roof {
+  from { transform: translateY(-6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes logo-window {
+  from { opacity: 0; filter: drop-shadow(0 0 0 var(--brand)); }
+  60% { opacity: 1; filter: drop-shadow(0 0 4px var(--brand)); }
+  to { opacity: 1; filter: drop-shadow(0 0 0 var(--brand)); }
+}
+
+@keyframes fade-down {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@layer components {
+  /*
+   * <Stagger> / .motion-stagger: children fade + rise one after another (40 ms apart). Only the first 12
+   * animate; the rest appear instantly (motion-tokens stagger.max). Pure CSS: runs on first paint, no JS.
+   */
+  .motion-stagger > * {
+    animation: fade-up var(--dur-base) var(--ease-enter) both;
+    animation-delay: calc(var(--stagger-step) * var(--i, 0));
+  }
+  .motion-stagger > :nth-child(1) { --i: 0; }
+  .motion-stagger > :nth-child(2) { --i: 1; }
+  .motion-stagger > :nth-child(3) { --i: 2; }
+  .motion-stagger > :nth-child(4) { --i: 3; }
+  .motion-stagger > :nth-child(5) { --i: 4; }
+  .motion-stagger > :nth-child(6) { --i: 5; }
+  .motion-stagger > :nth-child(7) { --i: 6; }
+  .motion-stagger > :nth-child(8) { --i: 7; }
+  .motion-stagger > :nth-child(9) { --i: 8; }
+  .motion-stagger > :nth-child(10) { --i: 9; }
+  .motion-stagger > :nth-child(11) { --i: 10; }
+  .motion-stagger > :nth-child(12) { --i: 11; }
+  .motion-stagger > :nth-child(n + 13) { animation: none; }
+  .motion-stagger-tight { --stagger-step: 20ms; }
+
+  /* Skeleton shimmer: a soft band sweeps across (1.4 s). Stops under reduced motion (globals rules). */
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--surface-muted);
+  }
+  .skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shimmer var(--dur-shimmer) var(--ease-standard) infinite;
+  }
+  .dark .skeleton-shimmer::after {
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+  }
+
+  /* Tap / click feedback: press scale 0.97 (transform only). */
+  .motion-press {
+    transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+  .motion-press:active:not(:disabled) {
+    transform: scale(var(--press-scale));
+  }
+
+  /* Card / tile hover lift: 2 px up + stronger shadow (hover-capable pointers only). */
+  @media (hover: hover) {
+    .motion-lift {
+      transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+    }
+    .motion-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-pop);
+    }
+  }
+}
+
+/* Clicks pass through while a view transition runs (unnamed content stays interactive). */
+::view-transition {
+  pointer-events: none;
+}
+
+/*
+ * Route transitions (React <ViewTransition> + View Transitions API). Content fades + rises 8 px; the
+ * sidebar/top bar are outside the named region so they stay fixed. Unsupported browsers just swap.
+ */
+::view-transition-old(.page-content) {
+  animation: fade-out-page var(--dur-fast) var(--ease-exit) both;
+}
+::view-transition-new(.page-content) {
+  animation: fade-up var(--dur-base) var(--ease-enter) both;
+}
+@keyframes fade-out-page {
+  to { opacity: 0; }
+}
+::view-transition-group(.morph) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease-emphasized);
+}
+/* Theme toggle: circular reveal from the toggle position (set via --reveal-x/--reveal-y). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-reveal::view-transition-new(root) {
+  animation: theme-reveal var(--dur-slow) var(--ease-emphasized) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--reveal-x, 50%) var(--reveal-y, 0)); }
+  to { clip-path: circle(150vmax at var(--reveal-x, 50%) var(--reveal-y, 0)); }
+}
+
+/*
+ * Reduced motion: honours the OS setting AND the in-app "Giảm hiệu ứng chuyển động" switch
+ * (html[data-motion="reduce"], set by MotionProvider). Movement is removed; short fades remain so state
+ * changes are still visible. Loops (shimmer, breathing dot, loader) stop. Status never depends on motion.
+ */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) *,
+  html:not([data-motion="full"]) *::before,
+  html:not([data-motion="full"]) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  html:not([data-motion="full"])::view-transition-group(*),
+  html:not([data-motion="full"])::view-transition-old(*),
+  html:not([data-motion="full"])::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="reduce"]::view-transition-group(*),
+html[data-motion="reduce"]::view-transition-old(*),
+html[data-motion="reduce"]::view-transition-new(*) {
+  animation: none !important;
+}
+
+/* Browser surfaces carry the brand too (selection, caret, native controls). */
+::selection {
+  background: var(--secondary-soft);
+  color: var(--foreground);
+}
+:root {
+  caret-color: var(--secondary);
+  accent-color: var(--secondary);
+}
+
+/* Typography: balanced headings, no one-word stragglers in paragraphs (impeccable craft floor). */
+h1, h2, h3 { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+
+/* Small caption (table headers, group names): normal sentence-case text, never spaced capitals. */
+@layer components {
+  .label {
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .display {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+}

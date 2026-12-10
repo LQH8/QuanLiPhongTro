@@ -1,0 +1,6 @@
+# Example format ONLY — fake placeholders. Create the real file OUTSIDE the repo (or in tests/load/results/, git-ignored)
+# with dedicated test accounts on a NON-production Supabase project. Never commit real credentials.
+email,password,role,room_id
+loadtest.owner001@example.test,CHANGE_ME,OWNER,00000000-0000-0000-0000-000000000000
+loadtest.tenant001@example.test,CHANGE_ME,TENANT,00000000-0000-0000-0000-000000000000
+loadtest.admin001@example.test,CHANGE_ME,SUPER_ADMIN,

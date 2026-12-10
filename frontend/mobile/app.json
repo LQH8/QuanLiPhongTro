@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Homi",
+    "slug": "smarthost-ai",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "smarthost",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F5F7FA",
+    "ios": {
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "vn.smarthost.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "vn.smarthost.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#142B4A",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#142B4A",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Homi cần dùng camera để quét mã QR dán tại phòng.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Homi cần truy cập ảnh để bạn đính kèm hình ảnh sự cố khi gửi yêu cầu sửa chữa.",
+          "cameraPermission": "Homi cần dùng camera để chụp ảnh sự cố.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "reactCompiler": true
+    }
+  }
+}

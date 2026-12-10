@@ -1,0 +1,220 @@
+"use client";
+
+import { contractInputSchema, employeeInviteSchema, tenantInputSchema, type ContractInput, type EmployeeInviteInput, type TenantInput } from "@smarthost/schemas";
+import { formatVND, todayVN, addDays } from "@smarthost/shared";
+import { FormField } from "@/components/ui/form-field";
+import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
+import { createContractAction, createTenantAction, inviteEmployeeAction } from "@/lib/server/owner-actions";
+import { FormActions, FormDialog } from "./form-dialog";
+import { numberValue, useActionForm } from "./use-action-form";
+
+export function CreateTenantDialog() {
+  return (
+    <FormDialog triggerLabel="Thêm người thuê" title="Thêm người thuê" description="Số CCCD chỉ được lưu dưới dạng mã hóa một chiều kèm 4 số cuối." size="lg">
+      {(close) => <TenantForm onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function TenantForm({ onDone }: { onDone: () => void }) {
+  const { form, onSubmit, pending, errorOf } = useActionForm<TenantInput, { id: string }>(tenantInputSchema, createTenantAction, {
+    successMessage: "Đã thêm người thuê",
+    onSuccess: onDone,
+    defaultValues: { idConsent: false },
+  });
+  const r = form.register;
+  const opt = { setValueAs: (v: string) => (v === "" ? undefined : v) };
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <FormField id="t-name" label="Họ và tên" required error={errorOf("fullName")}>
+        <Input {...r("fullName")} autoComplete="off" />
+      </FormField>
+      <FormField id="t-phone" label="Số điện thoại" required error={errorOf("phone")}>
+        <Input {...r("phone")} inputMode="tel" placeholder="0912345678" />
+      </FormField>
+      <FormField id="t-email" label="Email" error={errorOf("email")}>
+        <Input type="email" {...r("email")} />
+      </FormField>
+      <FormField id="t-dob" label="Ngày sinh" error={errorOf("dateOfBirth")}>
+        <Input type="date" {...r("dateOfBirth", opt)} />
+      </FormField>
+      <FormField id="t-gender" label="Giới tính" error={errorOf("gender")}>
+        <Select {...r("gender", opt)}>
+          <option value="">Không chọn</option>
+          <option value="male">Nam</option>
+          <option value="female">Nữ</option>
+          <option value="other">Khác</option>
+        </Select>
+      </FormField>
+      <FormField id="t-job" label="Nghề nghiệp" error={errorOf("occupation")}>
+        <Input {...r("occupation")} />
+      </FormField>
+      <FormField id="t-address" label="Địa chỉ thường trú" error={errorOf("permanentAddress")} className="sm:col-span-2">
+        <Input {...r("permanentAddress")} />
+      </FormField>
+      <FormField id="t-cccd" label="Số CCCD" hint="12 chữ số — không lưu dạng rõ" error={errorOf("idNumber")}>
+        <Input {...r("idNumber", opt)} inputMode="numeric" autoComplete="off" />
+      </FormField>
+      <div className="flex flex-col justify-end gap-1.5">
+        <div className="flex items-start gap-2">
+          <Checkbox id="t-consent" {...r("idConsent")} aria-invalid={errorOf("idConsent") ? true : undefined} />
+          <Label htmlFor="t-consent" className="font-normal leading-snug">
+            Người thuê đồng ý cho lưu thông tin CCCD phục vụ đăng ký tạm trú
+          </Label>
+        </div>
+        {errorOf("idConsent") ? <p role="alert" className="text-xs font-medium text-danger-strong">{errorOf("idConsent")}</p> : null}
+      </div>
+      <FormField id="t-ec-name" label="Người liên hệ khẩn cấp" error={errorOf("emergencyContactName")}>
+        <Input {...r("emergencyContactName")} />
+      </FormField>
+      <FormField id="t-ec-phone" label="SĐT liên hệ khẩn cấp" error={errorOf("emergencyContactPhone")}>
+        <Input {...r("emergencyContactPhone")} inputMode="tel" />
+      </FormField>
+      <FormField id="t-notes" label="Ghi chú" error={errorOf("notes")} className="sm:col-span-2">
+        <Textarea {...r("notes")} />
+      </FormField>
+      <div className="sm:col-span-2">
+        <FormActions pending={pending} submitLabel="Lưu người thuê" onCancel={onDone} />
+      </div>
+    </form>
+  );
+}
+
+export interface RoomOption {
+  id: string;
+  label: string;
+  rent: number;
+  deposit: number;
+}
+
+export function CreateContractDialog({ rooms, tenants }: { rooms: RoomOption[]; tenants: Array<{ id: string; name: string; phone: string }> }) {
+  return (
+    <FormDialog triggerLabel="Tạo hợp đồng" title="Tạo hợp đồng thuê" description="Phòng sẽ chuyển sang “Đang thuê” khi hợp đồng có hiệu lực." size="lg">
+      {(close) => <ContractForm rooms={rooms} tenants={tenants} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function ContractForm({ rooms, tenants, onDone }: { rooms: RoomOption[]; tenants: Array<{ id: string; name: string; phone: string }>; onDone: () => void }) {
+  const today = todayVN();
+  const first = rooms[0];
+  const { form, onSubmit, pending, errorOf } = useActionForm<ContractInput, { id: string }>(contractInputSchema, createContractAction, {
+    successMessage: "Đã tạo hợp đồng",
+    onSuccess: onDone,
+    defaultValues: {
+      roomId: first?.id ?? "",
+      primaryTenantId: tenants[0]?.id ?? "",
+      coTenantIds: [],
+      startDate: today,
+      endDate: addDays(today, 364),
+      rentAmount: first?.rent ?? 0,
+      depositAmount: first?.deposit ?? 0,
+      billingDay: 5,
+      paymentDueDays: 5,
+    },
+  });
+  const r = form.register;
+  const onRoomChange = (id: string) => {
+    const room = rooms.find((x) => x.id === id);
+    if (room) {
+      form.setValue("rentAmount", room.rent);
+      form.setValue("depositAmount", room.deposit);
+    }
+  };
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <FormField id="c-room" label="Phòng" required error={errorOf("roomId")}>
+        <Select {...r("roomId", { onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onRoomChange(e.target.value) })}>
+          {rooms.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label} · {formatVND(x.rent)}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      <FormField id="c-tenant" label="Người thuê chính" required error={errorOf("primaryTenantId")}>
+        <Select {...r("primaryTenantId")}>
+          {tenants.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} · {t.phone}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      <FormField id="c-start" label="Ngày bắt đầu" required error={errorOf("startDate")}>
+        <Input type="date" {...r("startDate")} />
+      </FormField>
+      <FormField id="c-end" label="Ngày kết thúc" required error={errorOf("endDate")}>
+        <Input type="date" {...r("endDate")} />
+      </FormField>
+      <FormField id="c-rent" label="Tiền thuê (đồng/tháng)" required error={errorOf("rentAmount")}>
+        <Input type="number" step={50000} inputMode="numeric" {...r("rentAmount", numberValue)} />
+      </FormField>
+      <FormField id="c-deposit" label="Tiền cọc (đồng)" required error={errorOf("depositAmount")}>
+        <Input type="number" step={50000} inputMode="numeric" {...r("depositAmount", numberValue)} />
+      </FormField>
+      <FormField id="c-billing" label="Ngày lập hóa đơn hằng tháng" required hint="Từ 1 đến 28" error={errorOf("billingDay")}>
+        <Input type="number" min={1} max={28} inputMode="numeric" {...r("billingDay", numberValue)} />
+      </FormField>
+      <FormField id="c-due" label="Hạn thanh toán (ngày sau khi phát hành)" error={errorOf("paymentDueDays")}>
+        <Input type="number" min={0} max={30} inputMode="numeric" {...r("paymentDueDays", numberValue)} />
+      </FormField>
+      <FormField id="c-terms" label="Điều khoản" error={errorOf("terms")} className="sm:col-span-2">
+        <Textarea {...r("terms")} placeholder="Nội quy, điều kiện trả phòng, hoàn cọc…" />
+      </FormField>
+      <div className="sm:col-span-2">
+        <FormActions pending={pending} submitLabel="Tạo hợp đồng" onCancel={onDone} />
+      </div>
+    </form>
+  );
+}
+
+export function InviteEmployeeDialog({ properties }: { properties: Array<{ id: string; name: string }> }) {
+  return (
+    <FormDialog triggerLabel="Mời nhân viên" title="Mời nhân viên" description="Nhân viên chỉ thấy dữ liệu của các khu trọ được phân công.">
+      {(close) => <EmployeeForm properties={properties} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function EmployeeForm({ properties, onDone }: { properties: Array<{ id: string; name: string }>; onDone: () => void }) {
+  const { form, onSubmit, pending, errorOf } = useActionForm<EmployeeInviteInput, { id: string }>(employeeInviteSchema, inviteEmployeeAction, {
+    successMessage: "Đã gửi lời mời",
+    onSuccess: onDone,
+    defaultValues: { role: "STAFF", propertyIds: [] },
+  });
+  const r = form.register;
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <FormField id="e-name" label="Họ và tên" required error={errorOf("fullName")}>
+        <Input {...r("fullName")} />
+      </FormField>
+      <FormField id="e-email" label="Email" required error={errorOf("email")}>
+        <Input type="email" {...r("email")} />
+      </FormField>
+      <FormField id="e-phone" label="Số điện thoại" error={errorOf("phone")}>
+        <Input {...r("phone", { setValueAs: (v: string) => (v === "" ? undefined : v) })} inputMode="tel" />
+      </FormField>
+      <FormField id="e-role" label="Vai trò" required error={errorOf("role")}>
+        <Select {...r("role")}>
+          <option value="STAFF">Nhân viên</option>
+          <option value="MANAGER">Quản lý</option>
+        </Select>
+      </FormField>
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-2 text-sm font-medium">Khu trọ được phân công <span className="text-danger-strong">*</span></legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {properties.map((p) => (
+            <label key={p.id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
+              <Checkbox value={p.id} {...r("propertyIds")} /> {p.name}
+            </label>
+          ))}
+        </div>
+        {errorOf("propertyIds") ? <p role="alert" className="mt-1 text-xs font-medium text-danger-strong">{errorOf("propertyIds")}</p> : null}
+      </fieldset>
+      <div className="sm:col-span-2">
+        <FormActions pending={pending} submitLabel="Gửi lời mời" onCancel={onDone} />
+      </div>
+    </form>
+  );
+}

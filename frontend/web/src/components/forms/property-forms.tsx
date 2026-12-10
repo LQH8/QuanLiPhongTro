@@ -1,0 +1,92 @@
+"use client";
+
+import { buildingInputSchema, propertyInputSchema, type BuildingInput, type PropertyInput } from "@smarthost/schemas";
+import { FormField } from "@/components/ui/form-field";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { createBuildingAction, createPropertyAction } from "@/lib/server/owner-actions";
+import { FormActions, FormDialog } from "./form-dialog";
+import { numberValue, useActionForm } from "./use-action-form";
+
+export function CreatePropertyDialog() {
+  return (
+    <FormDialog triggerLabel="Thêm khu trọ" title="Thêm khu nhà trọ" description="Khu trọ gồm một hoặc nhiều tòa nhà.">
+      {(close) => <PropertyForm onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function PropertyForm({ onDone }: { onDone: () => void }) {
+  const { form, onSubmit, pending, errorOf } = useActionForm<PropertyInput, { id: string }>(propertyInputSchema, createPropertyAction, {
+    successMessage: "Đã thêm khu trọ",
+    onSuccess: onDone,
+    defaultValues: { province: "Hà Nội" },
+  });
+  const r = form.register;
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <FormField id="p-name" label="Tên khu trọ" required error={errorOf("name")} className="sm:col-span-2">
+        <Input {...r("name")} placeholder="VD: Nhà trọ Cầu Giấy" />
+      </FormField>
+      <FormField id="p-address" label="Địa chỉ" required error={errorOf("address")} className="sm:col-span-2">
+        <Input {...r("address")} placeholder="Số nhà, ngõ, đường" />
+      </FormField>
+      <FormField id="p-ward" label="Phường/Xã" error={errorOf("ward")}>
+        <Input {...r("ward")} />
+      </FormField>
+      <FormField id="p-district" label="Quận/Huyện" error={errorOf("district")}>
+        <Input {...r("district")} />
+      </FormField>
+      <FormField id="p-province" label="Tỉnh/Thành phố" required error={errorOf("province")} className="sm:col-span-2">
+        <Input {...r("province")} />
+      </FormField>
+      <FormField id="p-desc" label="Mô tả" error={errorOf("description")} className="sm:col-span-2">
+        <Textarea {...r("description")} />
+      </FormField>
+      <div className="sm:col-span-2">
+        <FormActions pending={pending} submitLabel="Lưu khu trọ" onCancel={onDone} />
+      </div>
+    </form>
+  );
+}
+
+export function CreateBuildingDialog({ properties }: { properties: Array<{ id: string; name: string }> }) {
+  return (
+    <FormDialog triggerLabel="Thêm tòa nhà" title="Thêm tòa nhà" description="Hệ thống tự tạo các tầng theo số tầng bạn nhập.">
+      {(close) => <BuildingForm properties={properties} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function BuildingForm({ properties, onDone }: { properties: Array<{ id: string; name: string }>; onDone: () => void }) {
+  const { form, onSubmit, pending, errorOf } = useActionForm<BuildingInput, { id: string }>(buildingInputSchema, createBuildingAction, {
+    successMessage: "Đã thêm tòa nhà",
+    onSuccess: onDone,
+    defaultValues: { propertyId: properties[0]?.id ?? "", floorsCount: 1 },
+  });
+  const r = form.register;
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <FormField id="b-prop" label="Khu trọ" required error={errorOf("propertyId")} className="sm:col-span-2">
+        <Select {...r("propertyId")}>
+          {properties.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      <FormField id="b-name" label="Tên tòa nhà" required error={errorOf("name")}>
+        <Input {...r("name")} placeholder="VD: Tòa A" />
+      </FormField>
+      <FormField id="b-code" label="Mã tòa" required error={errorOf("code")} hint="Chữ, số, gạch ngang">
+        <Input {...r("code")} placeholder="CG-A" />
+      </FormField>
+      <FormField id="b-floors" label="Số tầng" required error={errorOf("floorsCount")}>
+        <Input type="number" min={1} max={100} inputMode="numeric" {...r("floorsCount", numberValue)} />
+      </FormField>
+      <div className="sm:col-span-2">
+        <FormActions pending={pending} submitLabel="Lưu tòa nhà" onCancel={onDone} />
+      </div>
+    </form>
+  );
+}

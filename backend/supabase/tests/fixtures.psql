@@ -1,0 +1,43 @@
+-- Shared fixture for pgTAP tests (included by each test file via \ir).
+-- Two owners + one renter; owner A has property → building → room A101 → contract → issued invoice.
+-- Setup runs as the DB owner but impersonates owner A via JWT claims, so business functions apply
+-- the same permission checks as in the app.
+create or replace function pg_temp.login(p_user uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', jsonb_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+$$;
+
+insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
+  ('a0000000-0000-4000-8000-00000000000a', 'owner.a@test.vn', '{"full_name":"Chủ A","account_type":"OWNER"}', now()),
+  ('b0000000-0000-4000-8000-00000000000b', 'owner.b@test.vn', '{"full_name":"Chủ B","account_type":"OWNER"}', now()),
+  ('c0000000-0000-4000-8000-00000000000c', 'tenant@test.vn', '{"full_name":"Người thuê","account_type":"TENANT"}', now());
+
+create temp table fx (
+  property_id uuid, building_id uuid, room_id uuid, tenant_id uuid, contract_id uuid, invoice_id uuid
+);
+
+do $$
+declare
+  v_owner constant uuid := 'a0000000-0000-4000-8000-00000000000a';
+  v_p uuid; v_b uuid; v_r uuid; v_t uuid; v_c uuid; v_i uuid;
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
+  insert into public.properties (owner_id, name, address, province)
+  values (v_owner, 'Khu A', '1 Xuân Thủy', 'Hà Nội') returning id into v_p;
+  v_b := public.create_building_with_floors(v_p, 'Tòa A', 'A', 2);
+  insert into public.rooms (owner_id, property_id, building_id, code, base_rent_amount)
+  values (v_owner, v_p, v_b, 'A101', 3000000) returning id into v_r;
+  insert into public.tenants (owner_id, full_name, phone)
+  values (v_owner, 'Trần Thu Hà', '0987000201') returning id into v_t;
+  v_c := public.create_rental_contract(v_r, v_t, '{}', current_date - 30, current_date + 300, 3000000, 0, 5);
+  v_i := (public.create_invoice_with_items(v_c, date_trunc('month', current_date)::date,
+    '[{"item_type":"rent","description":"Tiền phòng","quantity":1,"unit_price_amount":3000000,"amount":3000000}]'
+  ) ->> 'invoice_id')::uuid;
+  perform public.issue_invoice(v_i, current_date + 5);
+  perform public.link_tenant_account(v_t, 'tenant@test.vn');
+  insert into fx values (v_p, v_b, v_r, v_t, v_c, v_i);
+  perform set_config('request.jwt.claims', '', true);
+end;
+$$;
+
+grant select on fx to authenticated;
+set local role authenticated;
