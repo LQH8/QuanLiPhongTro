@@ -363,6 +363,47 @@
     background-position: right -24px top -12px;
     mask-image: radial-gradient(70% 90% at 100% 0%, black 10%, transparent 75%);
   }
+  /*
+   * App backdrop — the page behind every card (owner, portal, admin). Two soft light pools in the brand colours
+   * (teal aura top-right, a warm coral/amber glow bottom-left) over the base background, plus the hero's roof-line
+   * motif drawn very faintly and faded out toward the middle so content never sits on a pattern. Fixed, static
+   * (nothing moves, so reduced motion needs no override), aria-hidden, pointer-events none, tokens only.
+   */
+  .app-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    --aura: 26%;
+    --aura-warm: 15%;
+    background-color: var(--background);
+    background-image:
+      radial-gradient(60% 50% at 92% -8%, color-mix(in oklab, var(--brand) var(--aura), transparent), transparent 70%),
+      radial-gradient(40% 36% at 58% -4%, color-mix(in oklab, var(--brand-bright) calc(var(--aura) * 0.7), transparent), transparent 70%),
+      radial-gradient(46% 42% at -6% 104%, color-mix(in oklab, var(--coral) var(--aura-warm), transparent), transparent 70%),
+      radial-gradient(34% 30% at 30% 104%, color-mix(in oklab, var(--warning) calc(var(--aura-warm) * 0.8), transparent), transparent 70%);
+  }
+  .dark .app-backdrop {
+    --aura: 14%;
+    --aura-warm: 8%;
+  }
+  .app-backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--secondary);
+    opacity: 0.07;
+    mask-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='128' viewBox='0 0 160 128'%3E%3Cg fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 58 40 32l30 26M19 51v40M61 51v40'/%3E%3Crect x='30' y='66' width='20' height='11' rx='3'/%3E%3Cpath d='M92 114l24-20 24 20M100 107v14M132 107v14'/%3E%3C/g%3E%3C/svg%3E"),
+      radial-gradient(55% 60% at 100% 0%, black, transparent 80%);
+    mask-size: 220px 176px, 100% 100%;
+    mask-repeat: repeat, no-repeat;
+    mask-composite: intersect;
+  }
+  .dark .app-backdrop::after {
+    opacity: 0.1;
+  }
+
   /* Softer tinted hero (brand-soft) for secondary highlight cards. */
   .surface-tint {
     background-image: linear-gradient(160deg, var(--brand-soft), var(--surface) 70%);

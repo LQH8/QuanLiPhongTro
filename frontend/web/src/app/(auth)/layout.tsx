@@ -15,7 +15,8 @@ const POINTS = [
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className="relative isolate min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div aria-hidden className="app-backdrop" />
       <aside className="surface-hero hidden flex-col justify-between rounded-none p-10 lg:flex xl:p-14" aria-label="Giới thiệu Homi">
         <Logo inverted className="w-fit" />
         <div className="max-w-md">

@@ -350,14 +350,15 @@ export function AppShell({ areaLabel, nav, user, demo, notifications = [], notif
   const current = nav.find((i) => isActive(pathname, i.href, nav[0]?.href ?? "/"));
   return (
     <PreviewContext.Provider value={{ preview, setPreview }}>
-      <div className="min-h-dvh">
+      <div className="relative isolate min-h-dvh">
+        <div aria-hidden className="app-backdrop" />
         <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:left-2 focus:top-2">
           Bỏ qua điều hướng
         </a>
         {demo ? <DemoBanner withPreview /> : null}
         <SideNav areaLabel={areaLabel} nav={nav} demo={demo} />
         <div className="lg:pl-[256px]">
-          <header className={cn("sticky z-20 border-b border-border bg-surface/90 backdrop-blur lg:border-transparent lg:bg-background/85", demo ? "top-9" : "top-0")}>
+          <header className={cn("sticky z-20 border-b border-border bg-surface/90 backdrop-blur lg:border-transparent lg:bg-background/40", demo ? "top-9" : "top-0")}>
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4 sm:px-6 lg:px-8">
               <div className="lg:hidden">
                 <Logo />

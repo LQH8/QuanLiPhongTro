@@ -17,7 +17,8 @@ export const metadata = { title: "Lời mời" };
  */
 export default function InvitationsPage() {
   return (
-    <main id="main" className="flex min-h-dvh flex-col items-center bg-background px-4 py-10 sm:py-14">
+    <main id="main" className="relative isolate flex min-h-dvh flex-col items-center px-4 py-10 sm:py-14">
+      <div aria-hidden className="app-backdrop" />
       <Logo />
       <Suspense fallback={<div className="mt-6 w-full max-w-lg"><PageSkeleton /></div>}>
         <InvitationsBody />

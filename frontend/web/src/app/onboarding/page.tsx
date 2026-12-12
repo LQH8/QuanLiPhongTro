@@ -18,7 +18,8 @@ export const metadata = { title: "Hoàn tất tài khoản" };
 /** Signed in but no role yet (tenant not linked to a contract, staff before accepting the invite). */
 export default function OnboardingPage() {
   return (
-    <main id="main" className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12">
+    <main id="main" className="relative isolate flex min-h-dvh flex-col items-center justify-center px-4 py-12">
+      <div aria-hidden className="app-backdrop" />
       <Logo />
       <Suspense>
         <OnboardingBody />
