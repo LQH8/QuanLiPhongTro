@@ -17,7 +17,7 @@ export default function RoomScreen() {
           return (
             <>
               <Plate style={styles.head}>
-                <IconTile icon={House} tone="navy" size={52} />
+                <IconTile icon={House} tone="teal" size={52} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="title" numberOfLines={1}>
                     Phòng {room.code}

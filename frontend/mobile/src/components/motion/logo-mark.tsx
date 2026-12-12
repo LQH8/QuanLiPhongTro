@@ -9,7 +9,7 @@ import { useMotion } from "./motion-preference";
 
 /**
  * Homi "H" mark (same geometry as frontend/web/src/components/brand/logo-mark.tsx, viewBox 0 0 40 40):
- * two stems = walls, chevron = roof, crossbar = a lit window in brand teal.
+ * two stems = walls, chevron = roof, crossbar = a warm lit window (`window` token).
  *
  *  static   the logo
  *  draw     intro, `duration.logoIntro` once per app session: stems draw upward, the roof drops in, the window lights up
@@ -58,6 +58,8 @@ export interface LogoMarkProps {
   size?: number;
   /** Stroke colour of stems + roof (default: theme primary). Use `fixedColors.onMedia`-like light colours on navy. */
   color?: string;
+  /** Window fill (default: the warm `window` token). */
+  windowColor?: string;
   /** success: animate the change (true, default) or show the end state (an invoice that was already paid). */
   animate?: boolean;
   /** Accessible name; omit when a visible label sits next to the mark. */
@@ -65,7 +67,7 @@ export interface LogoMarkProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function LogoMark({ variant = "static", size = 40, color, animate = true, accessibilityLabel, style }: LogoMarkProps) {
+export function LogoMark({ variant = "static", size = 40, color, windowColor, animate = true, accessibilityLabel, style }: LogoMarkProps) {
   const { colors } = useTheme();
   const { reduced } = useMotion();
   const play = !reduced && animate && (variant !== "draw" || !introPlayed);
@@ -133,7 +135,7 @@ export function LogoMark({ variant = "static", size = 40, color, animate = true,
           <AnimatedPath d={STEM_RIGHT} strokeDasharray={[STEM_LEN, STEM_LEN]} animatedProps={stemRProps} />
           <AnimatedPath d={roofPath(0)} animatedProps={roofProps} />
         </G>
-        <AnimatedRect x={11} y={20} width={18} height={8.5} rx={2.5} fill={colors.brand} animatedProps={windowProps} />
+        <AnimatedRect x={11} y={20} width={18} height={8.5} rx={2.5} fill={windowColor ?? colors.window} animatedProps={windowProps} />
         {variant === "success" ? (
           <>
             <AnimatedRect x={11} y={20} width={18} height={8.5} rx={2.5} fill={colors.success} animatedProps={greenProps} />

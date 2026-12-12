@@ -22,7 +22,7 @@ export default function Notifications() {
       <QueryView query={query}>
         {(items) =>
           items.length === 0 ? (
-            <EmptyState title="Không có thông báo" />
+            <EmptyState title="Không có thông báo" description="Hóa đơn mới, nhắc hạn và tiến độ sửa chữa sẽ hiện ở đây." />
           ) : (
             <Plate flush>
               {items.map((n, i) => {
@@ -39,7 +39,7 @@ export default function Notifications() {
                         i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
                         { backgroundColor: pressed ? colors.surfacePressed : unread ? colors.infoSoft : "transparent" },
                       ]}>
-                      <IconTile icon={unread ? BellRing : Bell} tone={unread ? "blue" : "gray"} size={44} />
+                      <IconTile icon={unread ? BellRing : Bell} tone={unread ? "sky" : "gray"} size={44} />
                       <View style={{ flex: 1, gap: 2 }}>
                         <View style={styles.row}>
                           <AppText variant={unread ? "bodyStrong" : "body"} style={{ flex: 1 }} numberOfLines={2}>

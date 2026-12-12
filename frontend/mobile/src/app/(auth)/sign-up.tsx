@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Pressable, StyleSheet, View } from "react-native";
 import { signUpSchema } from "@smarthost/schemas";
-import { AppText, Button, Card, Screen, TextField } from "@/components";
+import { AppText, Button, Card, Screen, StateIllustration, TextField } from "@/components";
 import { isDemoMode, isSupabaseConfigured } from "@/lib/env";
 import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/theme";
@@ -31,7 +31,8 @@ export default function SignUp() {
   if (done) {
     return (
       <Screen edges={["top", "left", "right", "bottom"]}>
-        <Card style={{ marginTop: 40 }}>
+        <Card style={{ marginTop: 40, alignItems: "center" }}>
+          <StateIllustration mood="empty" />
           <AppText variant="heading">Kiểm tra email của bạn</AppText>
           <AppText variant="body" tone="muted">
             Bấm liên kết trong email rồi đăng nhập.
@@ -63,7 +64,7 @@ export default function SignUp() {
         </AppText>
       </View>
       {isDemoMode ? (
-        <Card>
+        <Card accent="amber">
           <AppText variant="heading">Bản demo</AppText>
           <AppText variant="body" tone="muted">
             Không tạo tài khoản thật. Dùng tài khoản mẫu.

@@ -1,20 +1,10 @@
 import { router } from "expo-router";
-import { AirVent, Armchair, Droplets, Ellipsis, Plus, Wifi, Zap } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { formatRelative, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS } from "@smarthost/shared";
-import type { MaintenanceCategory } from "@smarthost/types";
-import { AppText, Button, EmptyState, FadeIn, IconTile, Plate, QueryView, Screen, StatusBadge, type TileTone } from "@/components";
+import { AppText, Button, EmptyState, FadeIn, IconTile, MAINTENANCE_CATEGORY_LOOK, Plate, QueryView, Screen, StatusBadge } from "@/components";
 import { useTenantMaintenance } from "@/hooks/use-tenant";
 import { useTheme } from "@/theme";
-
-const CATEGORY_ICON: Record<MaintenanceCategory, { icon: typeof Zap; tone: TileTone }> = {
-  electric: { icon: Zap, tone: "amber" },
-  plumbing: { icon: Droplets, tone: "blue" },
-  appliance: { icon: AirVent, tone: "blue" },
-  furniture: { icon: Armchair, tone: "navy" },
-  internet: { icon: Wifi, tone: "green" },
-  other: { icon: Ellipsis, tone: "gray" },
-};
 
 export default function Maintenance() {
   const query = useTenantMaintenance();
@@ -26,7 +16,9 @@ export default function Maintenance() {
       footer={
         <Button
           title="Báo sửa chữa"
+          variant="coral"
           size="lg"
+          haptic="medium"
           icon={<Plus size={20} strokeWidth={2.2} color={colors.accentForeground} />}
           onPress={() => router.push("/maintenance-request")}
         />
@@ -34,11 +26,11 @@ export default function Maintenance() {
       <QueryView query={query}>
         {(items) =>
           items.length === 0 ? (
-            <EmptyState title="Chưa có yêu cầu nào" />
+            <EmptyState title="Chưa có yêu cầu nào" description="Có gì hỏng trong phòng? Chụp ảnh và báo chủ nhà chỉ trong một phút." />
           ) : (
             <Plate flush>
               {items.map((m, i) => {
-                const look = CATEGORY_ICON[m.category] ?? CATEGORY_ICON.other;
+                const look = MAINTENANCE_CATEGORY_LOOK[m.category] ?? MAINTENANCE_CATEGORY_LOOK.other;
                 const urgent = m.priority === "urgent" || m.priority === "high";
                 return (
                   <FadeIn key={m.id} index={i} style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>

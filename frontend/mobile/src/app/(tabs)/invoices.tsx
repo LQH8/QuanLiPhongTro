@@ -9,7 +9,7 @@ import { useTheme } from "@/theme";
 function toneFor(status: string, owes: boolean): TileTone {
   if (status === "overdue") return "red";
   if (!owes) return "green";
-  return "blue";
+  return "teal";
 }
 
 export default function Invoices() {
@@ -20,7 +20,7 @@ export default function Invoices() {
       <QueryView query={query}>
         {(invoices) =>
           invoices.length === 0 ? (
-            <EmptyState title="Chưa có hóa đơn" description="Hóa đơn tháng sẽ hiện ở đây." />
+            <EmptyState title="Chưa có hóa đơn" description="Hóa đơn tháng sẽ hiện ở đây ngay khi chủ nhà phát hành." />
           ) : (
             <Plate flush>
               {invoices.map((inv, i) => {

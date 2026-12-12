@@ -3,9 +3,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments }
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { LogoMark, MotionPreferenceProvider } from "@/components";
+import { BrandSplash, MotionPreferenceProvider } from "@/components";
 import { AppProviders } from "@/providers/app-providers";
 import { useAuth } from "@/providers/auth-provider";
 import { fontFiles, fonts, useTheme } from "@/theme";
@@ -59,18 +58,14 @@ function RootNavigator() {
   // Wait for the stored session before evaluating route guards, so a cold-start deep link
   // (e.g. /invoice/<id> from a notification) is not redirected to sign-in and lost.
   if (status === "loading") {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
-        <LogoMark variant="draw" size={64} accessibilityLabel="Homi, đang tải" />
-      </View>
-    );
+    return <BrandSplash />;
   }
 
   return (
     <ThemeProvider value={navTheme}>
       <Stack
         screenOptions={{
-          headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17 },
+          headerTitleStyle: { fontFamily: fonts.bold, fontSize: 17 },
           headerBackButtonDisplayMode: "minimal",
           // native hairline under the bar = the plate rule (no custom chrome on the system navigation bar)
           headerShadowVisible: true,
@@ -94,6 +89,7 @@ function RootNavigator() {
           <Stack.Screen name="utilities" options={{ title: "Điện nước" }} />
           <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
           <Stack.Screen name="profile" options={{ title: "Hồ sơ cá nhân" }} />
+          <Stack.Screen name="assistant" options={{ title: "Trợ lý Homi" }} />
           <Stack.Screen name="maintenance-request" options={{ title: "Yêu cầu sửa chữa", presentation: "modal" }} />
         </Stack.Protected>
       </Stack>

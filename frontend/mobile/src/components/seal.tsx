@@ -3,6 +3,7 @@ import { StyleSheet, View, type ViewStyle } from "react-native";
 import { CircleCheck } from "lucide-react-native";
 import { fonts, useTheme } from "@/theme";
 import { AppText } from "./app-text";
+import { Shine } from "./motion/shine";
 
 /**
  * Verified badge — a small "✓" pill for facts the SYSTEM verified itself (payment matched by the bank webhook,
@@ -24,7 +25,20 @@ function sentence(text: string) {
   return lower.charAt(0).toLocaleUpperCase("vi-VN") + lower.slice(1);
 }
 
-export function VerifiedBadge({ text, tone = "success", accessibilityLabel, style }: { text: string; tone?: SealProps["tone"]; accessibilityLabel?: string; style?: ViewStyle }) {
+/** `shine`: a light band sweeps across now and then — for facts the bank/system verified (default on). */
+export function VerifiedBadge({
+  text,
+  tone = "success",
+  accessibilityLabel,
+  style,
+  shine = true,
+}: {
+  text: string;
+  tone?: SealProps["tone"];
+  accessibilityLabel?: string;
+  style?: ViewStyle;
+  shine?: boolean;
+}) {
   const { colors, radius } = useTheme();
   const fg = tone === "success" ? colors.successStrong : tone === "info" ? colors.infoStrong : colors.primary;
   const bg = tone === "success" ? colors.successSoft : tone === "info" ? colors.infoSoft : colors.surfaceMuted;
@@ -34,6 +48,7 @@ export function VerifiedBadge({ text, tone = "success", accessibilityLabel, styl
       accessibilityRole="text"
       accessibilityLabel={accessibilityLabel ?? text}
       style={[styles.badge, { backgroundColor: bg, borderRadius: radius.full }, style]}>
+      {shine ? <Shine color={colors.surface} /> : null}
       <CircleCheck size={16} color={fg} strokeWidth={2.2} />
       <AppText variant="caption" style={{ color: fg, fontFamily: fonts.semibold }}>
         {text}
@@ -53,6 +68,6 @@ export function SealSlot({ children }: { children: ReactNode; size?: number }) {
 }
 
 const styles = StyleSheet.create({
-  badge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, alignSelf: "flex-start" },
+  badge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, alignSelf: "flex-start", overflow: "hidden" },
   slot: { alignSelf: "flex-start" },
 });

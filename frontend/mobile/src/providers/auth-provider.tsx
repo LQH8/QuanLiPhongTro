@@ -59,7 +59,9 @@ function authError(message: string): ActionResult<never> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<Status>("loading");
+  // Without demo mode or a Supabase client there is nothing to wait for: start signed out
+  // (decided at init instead of a synchronous setState inside the effect).
+  const [status, setStatus] = useState<Status>(() => (!isDemoMode && !supabase ? "signedOut" : "loading"));
   const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
@@ -76,10 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         cancelled = true;
       };
     }
-    if (!supabase) {
-      setStatus("signedOut");
-      return;
-    }
+    if (!supabase) return;
     void supabase.auth.getSession().then(({ data }) => {
       if (cancelled) return;
       const u = fromSession(data.session);

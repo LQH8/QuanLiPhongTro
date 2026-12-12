@@ -1,13 +1,31 @@
 import { duration, pressScale } from "@smarthost/config";
 import { useLocalSearchParams } from "expo-router";
-import { ShieldCheck, Share2 } from "lucide-react-native";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { Eye, ShieldCheck, Share2 } from "lucide-react-native";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Share, StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import QRCode from "react-native-qrcode-svg";
 import { buildVietQrPayload, formatPeriod, formatVND } from "@smarthost/shared";
 import type { InvoiceDetail } from "@smarthost/types";
-import { AppText, Button, EmptyState, InfoRow, MoneyText, PaidState, Plate, ProgressFill, QueryView, Screen, useMotion, usePaidTransition } from "@/components";
+import {
+  AppText,
+  Button,
+  EmptyState,
+  HeroCard,
+  HeroChip,
+  InfoRow,
+  MoneyText,
+  PaidState,
+  Plate,
+  ProgressFill,
+  QueryView,
+  ScanBeam,
+  Screen,
+  useMotion,
+  usePaidTransition,
+  VerifiedBadge,
+} from "@/components";
+import { isDemoMode } from "@/lib/env";
 import { timing } from "@/components/motion/config";
 import { useTenantInvoice } from "@/hooks/use-tenant";
 import { fixedColors, useTheme } from "@/theme";
@@ -22,53 +40,32 @@ export default function PayScreen() {
   );
 }
 
-/** Scan-line thickness (px). */
-const SCAN_LINE = 2;
-
 /**
- * The QR card appears with a fade + slight scale-up, then one scan line sweeps the code once and fades away
- * ("this is the thing to scan"). Transform/opacity only, UI thread. Reduced motion: plain fade, no scan line.
+ * The QR card appears with a fade + slight scale-up, then a scanner beam keeps sweeping the code ("this is the thing to
+ * scan"). Transform/opacity only, UI thread. Reduced motion: plain fade, no beam.
  */
-function QrReveal({ size, children }: { size: number; children: ReactNode }) {
+function QrReveal({ children }: { children: ReactNode }) {
   const { reduced } = useMotion();
   const { colors } = useTheme();
   const shown = useSharedValue(0);
-  const sweep = useSharedValue(0);
-  const line = useSharedValue(0);
+  const [beam, setBeam] = useState(false);
 
   useEffect(() => {
     shown.set(withTiming(1, timing(reduced ? duration.fast : duration.slow, "enter")));
-    if (reduced) return;
-    sweep.set(withDelay(duration.slow, withTiming(1, timing(duration.hero, "standard"))));
-    line.set(
-      withDelay(
-        duration.slow,
-        withSequence(withTiming(1, timing(duration.fast, "enter")), withDelay(duration.hero - duration.fast * 2, withTiming(0, timing(duration.fast, "exit")))),
-      ),
-    );
-  }, [reduced, shown, sweep, line]);
+    const t = setTimeout(() => setBeam(true), duration.slow);
+    return () => clearTimeout(t);
+  }, [reduced, shown]);
 
   const card = useAnimatedStyle(() => ({
     opacity: shown.get(),
     transform: [{ scale: reduced ? 1 : pressScale + (1 - pressScale) * shown.get() }],
-  }));
-  const scan = useAnimatedStyle(() => ({
-    opacity: line.get(),
-    transform: [{ translateY: sweep.get() * (size - SCAN_LINE) }],
   }));
 
   return (
     <Animated.View style={card}>
       <View>
         {children}
-        {reduced ? null : (
-          <Animated.View
-            pointerEvents="none"
-            importantForAccessibility="no-hide-descendants"
-            accessibilityElementsHidden
-            style={[styles.scanLine, { height: SCAN_LINE, backgroundColor: colors.brand }, scan]}
-          />
-        )}
+        <ScanBeam color={colors.brand} active={beam} />
       </View>
     </Animated.View>
   );
@@ -84,6 +81,9 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
   const isPaid = inv.status === "paid" || (amount <= 0 && inv.total_amount > 0 && inv.status !== "void" && inv.status !== "draft");
   // celebrate only if the invoice turned paid while this screen was open (e.g. back from the bank app)
   const celebrate = usePaidTransition(isPaid);
+  // DEMO ONLY: preview what the tenant sees once the bank confirms. Purely visual — nothing is written, the invoice
+  // stays unpaid (payments are confirmed only by the SePay webhook on the server).
+  const [previewPaid, setPreviewPaid] = useState(false);
 
   const payload = useMemo(() => {
     if (!bank || amount <= 0) return null;
@@ -96,6 +96,21 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
 
   if (isPaid) {
     return <PaidState subtitle={`${formatPeriod(inv.period)} · Phòng ${inv.roomCode}`} amount={inv.total_amount} celebrate={celebrate} />;
+  }
+  if (previewPaid) {
+    return (
+      <>
+        <PaidState subtitle={`${formatPeriod(inv.period)} · Phòng ${inv.roomCode}`} amount={amount} celebrate>
+          <VerifiedBadge text="Đã xác minh ngân hàng" tone="info" style={{ alignSelf: "center" }} />
+        </PaidState>
+        <View style={[styles.previewNote, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
+          <AppText variant="caption" tone="warning">
+            Bản xem thử (dữ liệu mẫu) — chưa có giao dịch nào được ghi. Khi dùng thật, màn hình này tự hiện lúc tiền về.
+          </AppText>
+        </View>
+        <Button title="Quay lại mã QR" variant="secondary" size="lg" onPress={() => setPreviewPaid(false)} />
+      </>
+    );
   }
   if (amount <= 0) {
     return <EmptyState title="Hóa đơn không cần thanh toán" description={formatPeriod(inv.period)} />;
@@ -119,12 +134,35 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
 
   return (
     <>
+      {/* 0 — the amount, on the teal hero */}
+      <HeroCard>
+        <HeroChip>
+          <AppText variant="label" tone="hero">
+            {formatPeriod(inv.period)} · Phòng {inv.roomCode}
+          </AppText>
+        </HeroChip>
+        <AppText variant="bodyStrong" tone="heroMuted">
+          {partial ? "Số tiền còn lại" : "Số tiền cần chuyển"}
+        </AppText>
+        <MoneyText amount={amount} variant="display" style={{ color: colors.heroForeground, fontSize: 40, lineHeight: 48 }} selectable adjustsFontSizeToFit numberOfLines={1} />
+        {partial ? (
+          <View style={styles.partial}>
+            <AppText variant="caption" tone="heroMuted">
+              Đã trả {formatVND(inv.paid_amount)} / {formatVND(inv.total_amount)}
+            </AppText>
+            <ProgressFill
+              ratio={inv.paid_amount / inv.total_amount}
+              color={colors.brandBright}
+              style={{ backgroundColor: colors.accentPressed }}
+              accessibilityLabel={`Đã trả ${formatVND(inv.paid_amount)} trên ${formatVND(inv.total_amount)}`}
+            />
+          </View>
+        ) : null}
+      </HeroCard>
+
       {/* 1 — the QR, big, on white */}
       <Plate style={styles.qrCard}>
-        <AppText variant="subheading" align="center">
-          {formatPeriod(inv.period)} · Phòng {inv.roomCode}
-        </AppText>
-        <QrReveal size={qrSize + 2 * QR_QUIET}>
+        <QrReveal>
           <View
             accessible
             accessibilityRole="image"
@@ -140,24 +178,7 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
 
       {/* 2 — what the bank app will show */}
       <Plate style={styles.details}>
-        <View style={styles.amount}>
-          <AppText variant="body" tone="muted">
-            {partial ? "Số tiền còn lại" : "Số tiền"}
-          </AppText>
-          <MoneyText amount={amount} variant="display" tone="primary" selectable adjustsFontSizeToFit numberOfLines={1} />
-          {partial ? (
-            <View style={styles.partial}>
-              <AppText variant="caption" tone="muted">
-                Đã trả {formatVND(inv.paid_amount)} / {formatVND(inv.total_amount)}
-              </AppText>
-              <ProgressFill
-                ratio={inv.paid_amount / inv.total_amount}
-                accessibilityLabel={`Đã trả ${formatVND(inv.paid_amount)} trên ${formatVND(inv.total_amount)}`}
-              />
-            </View>
-          ) : null}
-        </View>
-        <InfoRow label="Ngân hàng" value={bank.bank_name} divider />
+        <InfoRow label="Ngân hàng" value={bank.bank_name} />
         <InfoRow label="Số tài khoản" value={bank.account_number} divider selectable />
         <InfoRow label="Chủ tài khoản" value={bank.account_name} divider />
         <View style={[styles.code, { backgroundColor: colors.infoSoft, borderRadius: radius.md }]}>
@@ -171,14 +192,23 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
       </Plate>
 
       {/* 3 — one line: the system confirms by itself */}
-      <View style={styles.note} accessible accessibilityRole="text">
-        <ShieldCheck size={20} strokeWidth={2} color={colors.successStrong} />
-        <AppText variant="body" tone="muted" style={{ flex: 1 }}>
-          Tiền về, hệ thống tự xác nhận.
+      <View style={[styles.note, { backgroundColor: colors.infoSoft, borderRadius: radius.lg }]} accessible accessibilityRole="text">
+        <ShieldCheck size={22} strokeWidth={2} color={colors.infoStrong} />
+        <AppText variant="body" style={{ flex: 1, color: colors.infoStrong }}>
+          Tiền về, ngân hàng báo cho Homi và hóa đơn tự chuyển sang “Đã thanh toán”.
         </AppText>
       </View>
 
-      <Button title="Chia sẻ thông tin" variant="secondary" size="lg" icon={<Share2 size={20} strokeWidth={2} color={colors.infoStrong} />} onPress={share} />
+      <Button title="Chia sẻ thông tin" variant="secondary" size="lg" icon={<Share2 size={20} strokeWidth={2} color={colors.brandStrong} />} onPress={share} />
+      {isDemoMode ? (
+        <Button
+          title="Xem thử khi đã thanh toán"
+          variant="ghost"
+          icon={<Eye size={20} strokeWidth={2} color={colors.accent} />}
+          onPress={() => setPreviewPaid(true)}
+          accessibilityHint="Chỉ là bản xem thử trong chế độ dữ liệu mẫu, không ghi giao dịch"
+        />
+      ) : null}
     </>
   );
 }
@@ -189,10 +219,9 @@ const QR_QUIET = 6;
 const styles = StyleSheet.create({
   qrCard: { alignItems: "center", gap: 14, paddingVertical: 20 },
   qrFrame: { padding: QR_QUIET },
-  scanLine: { position: "absolute", left: 0, right: 0, top: 0 },
   details: { gap: 0, paddingTop: 16, paddingBottom: 16 },
-  amount: { gap: 2, paddingBottom: 12 },
   partial: { gap: 6, marginTop: 8 },
   code: { gap: 2, padding: 14, marginTop: 12 },
-  note: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
+  note: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14 },
+  previewNote: { padding: 12 },
 });

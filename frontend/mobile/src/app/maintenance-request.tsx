@@ -2,43 +2,35 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { AirVent, Armchair, Camera, Droplets, Ellipsis, Wifi, X, Zap } from "lucide-react-native";
+import { Camera, Check, X } from "lucide-react-native";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { maintenanceRequestInputSchema, UPLOAD_LIMITS, type MaintenanceRequestInput } from "@smarthost/schemas";
 import { MAINTENANCE_PRIORITY } from "@smarthost/shared";
-import { MAINTENANCE_PRIORITIES, type MaintenanceCategory, type MaintenancePriority } from "@smarthost/types";
+import { MAINTENANCE_PRIORITIES, type MaintenancePriority } from "@smarthost/types";
 import {
   AppText,
   Button,
   EmptyState,
   haptics,
   IconTile,
+  MAINTENANCE_CATEGORY_LOOK,
+  MAINTENANCE_CATEGORY_ORDER,
   PressableScale,
   QueryView,
   Screen,
   SectionHeader,
   ShakeView,
   TextField,
+  tileColors,
   useShake,
-  type TileTone,
 } from "@/components";
 import { useTenantHome } from "@/hooks/use-tenant";
 import { useCreateMaintenanceRequest, type LocalPhoto } from "@/hooks/use-tenant-mutations";
 import { useTheme } from "@/theme";
 
 const MAX_PHOTOS = 3;
-
-/** Tiles in the words tenants use; each maps to an existing category value. */
-const CATEGORY_TILES: Array<{ value: MaintenanceCategory; label: string; icon: typeof Zap; tone: TileTone }> = [
-  { value: "electric", label: "Điện", icon: Zap, tone: "amber" },
-  { value: "plumbing", label: "Nước", icon: Droplets, tone: "blue" },
-  { value: "appliance", label: "Thiết bị", icon: AirVent, tone: "blue" },
-  { value: "furniture", label: "Nội thất", icon: Armchair, tone: "navy" },
-  { value: "internet", label: "Wi-Fi", icon: Wifi, tone: "green" },
-  { value: "other", label: "Khác", icon: Ellipsis, tone: "gray" },
-];
 
 export default function MaintenanceRequestScreen() {
   const home = useTenantHome();
@@ -126,29 +118,36 @@ function RequestForm({ roomId, roomCode, ownerId }: { roomId: string; roomCode: 
           <View style={{ gap: 10 }}>
             <SectionHeader title="Hỏng gì?" />
             <View style={styles.grid} accessibilityRole="radiogroup">
-              {CATEGORY_TILES.map((c) => {
-                const selected = field.value === c.value;
+              {MAINTENANCE_CATEGORY_ORDER.map((value) => {
+                const c = MAINTENANCE_CATEGORY_LOOK[value];
+                const t = tileColors(c.tone, colors);
+                const selected = field.value === value;
                 return (
                   <PressableScale
-                    key={c.value}
+                    key={value}
                     accessibilityRole="radio"
                     accessibilityLabel={c.label}
                     accessibilityState={{ selected, checked: selected }}
                     haptic="light"
-                    onPress={() => field.onChange(c.value)}
+                    onPress={() => field.onChange(value)}
                     style={({ pressed }) => [
                       styles.tile,
                       {
-                        borderRadius: radius.lg,
-                        borderColor: selected ? colors.accent : colors.border,
+                        borderRadius: radius.xl,
+                        borderColor: selected ? t.solid : colors.border,
                         borderWidth: selected ? 2 : 1,
-                        backgroundColor: selected ? colors.infoSoft : pressed ? colors.surfacePressed : colors.surface,
+                        backgroundColor: pressed ? colors.surfacePressed : selected ? t.bg : colors.surface,
                       },
                     ]}>
-                    <IconTile icon={c.icon} tone={c.tone} size={44} />
-                    <AppText variant="bodyStrong" numberOfLines={1} style={selected ? { color: colors.infoStrong } : undefined}>
+                    <IconTile icon={c.icon} tone={c.tone} solid={selected} size={48} />
+                    <AppText variant="bodyStrong" numberOfLines={1} style={{ color: selected ? t.fg : colors.text }}>
                       {c.label}
                     </AppText>
+                    {selected ? (
+                      <View style={[styles.check, { backgroundColor: t.solid }]}>
+                        <Check size={14} strokeWidth={3} color={colors.surface} />
+                      </View>
+                    ) : null}
                   </PressableScale>
                 );
               })}
@@ -253,10 +252,10 @@ function RequestForm({ roomId, roomCode, ownerId }: { roomId: string; roomCode: 
               onPress={() => void pickPhoto()}
               style={({ pressed }) => [
                 styles.add,
-                { borderColor: colors.accent, borderRadius: radius.md, backgroundColor: pressed ? colors.surfacePressed : colors.infoSoft },
+                { borderColor: colors.accent, borderRadius: radius.md, backgroundColor: pressed ? colors.surfacePressed : colors.brandSoft },
               ]}>
-              <Camera size={26} strokeWidth={2} color={colors.infoStrong} />
-              <AppText variant="bodyStrong" style={{ color: colors.infoStrong }}>
+              <Camera size={26} strokeWidth={2} color={colors.brandStrong} />
+              <AppText variant="bodyStrong" style={{ color: colors.brandStrong }}>
                 Thêm ảnh
               </AppText>
             </Pressable>
@@ -287,7 +286,8 @@ function RequestForm({ roomId, roomCode, ownerId }: { roomId: string; roomCode: 
 const styles = StyleSheet.create({
   form: { gap: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: { width: "31%", flexGrow: 1, alignItems: "center", gap: 8, paddingVertical: 14, minHeight: 96 },
+  tile: { width: "31%", flexGrow: 1, alignItems: "center", gap: 8, paddingVertical: 14, minHeight: 104 },
+  check: { position: "absolute", top: 8, right: 8, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { paddingHorizontal: 16, minHeight: 44, justifyContent: "center", borderWidth: 1 },
   photos: { flexDirection: "row", gap: 10, flexWrap: "wrap" },

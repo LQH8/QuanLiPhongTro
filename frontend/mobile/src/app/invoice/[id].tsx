@@ -8,12 +8,15 @@ import {
   Button,
   EmptyState,
   FadeIn,
+  HeroCard,
+  HeroChip,
   IconTile,
   MoneyText,
   PaidState,
   Plate,
   ProgressFill,
   QueryView,
+  ReceiptDivider,
   Screen,
   SectionHeader,
   StatusBadge,
@@ -37,10 +40,10 @@ function isBankMatched(p: Payment) {
 }
 
 const ITEM_ICON: Record<InvoiceItemType, { icon: typeof Zap; tone: TileTone }> = {
-  rent: { icon: Home, tone: "navy" },
-  electricity: { icon: Zap, tone: "amber" },
-  water: { icon: Droplets, tone: "blue" },
-  service: { icon: Wrench, tone: "gray" },
+  rent: { icon: Home, tone: "teal" },
+  electricity: { icon: Zap, tone: "coral" },
+  water: { icon: Droplets, tone: "sky" },
+  service: { icon: Wrench, tone: "navy" },
   other: { icon: Receipt, tone: "gray" },
   discount: { icon: BadgePercent, tone: "green" },
 };
@@ -80,49 +83,53 @@ export default function InvoiceDetailScreen() {
                   </AppText>
                 </PaidState>
               ) : (
-                <Plate style={styles.head}>
+                <HeroCard>
                   <View style={styles.headRow}>
-                    <AppText variant="subheading" accessibilityRole="header">
-                      {formatPeriod(inv.period)} · Phòng {inv.roomCode}
-                    </AppText>
+                    <HeroChip>
+                      <AppText variant="label" tone="hero">
+                        {formatPeriod(inv.period)} · Phòng {inv.roomCode}
+                      </AppText>
+                    </HeroChip>
                     <StatusBadge meta={INVOICE_STATUS[inv.status]} />
                   </View>
                   <View style={{ gap: 2 }}>
-                    <AppText variant="body" tone="muted">
+                    <AppText variant="bodyStrong" tone="heroMuted" accessibilityRole="header">
                       {owes ? "Còn phải trả" : "Tổng cộng"}
                     </AppText>
                     <MoneyText
                       amount={owes ? inv.outstandingAmount : inv.total_amount}
                       variant="display"
-                      tone={owes ? "default" : "success"}
+                      style={{ color: colors.heroForeground, fontSize: 40, lineHeight: 48 }}
                       adjustsFontSizeToFit
                       numberOfLines={1}
                     />
                   </View>
                   {partial ? (
                     <View style={{ gap: 6 }}>
-                      <AppText variant="caption" tone="muted">
+                      <AppText variant="caption" tone="heroMuted">
                         Đã trả {formatVND(inv.paid_amount)} / {formatVND(inv.total_amount)}
                       </AppText>
                       <ProgressFill
                         ratio={inv.paid_amount / inv.total_amount}
+                        color={colors.brandBright}
+                        style={{ backgroundColor: colors.accentPressed }}
                         accessibilityLabel={`Đã trả ${formatVND(inv.paid_amount)} trên ${formatVND(inv.total_amount)}`}
                       />
                     </View>
                   ) : null}
                   {owes && inv.due_date ? (
-                    <AppText variant="body" tone="muted">
-                      Hạn {formatDate(inv.due_date)}
+                    <AppText variant="body" tone="heroMuted">
+                      Hạn đóng {formatDate(inv.due_date)}
                     </AppText>
                   ) : null}
-                  <AppText variant="caption" tone="muted" selectable>
-                    {inv.invoice_no}
+                  <AppText variant="caption" tone="heroMuted" selectable>
+                    Số hóa đơn {inv.invoice_no}
                   </AppText>
-                </Plate>
+                </HeroCard>
               )}
 
               <SectionHeader title="Các khoản" />
-              <Plate style={{ gap: 0 }}>
+              <Plate style={{ gap: 0 }} accent="teal">
                 {inv.items.map((item, i) => {
                   const look = ITEM_ICON[item.item_type] ?? ITEM_ICON.other;
                   const metered = item.item_type === "electricity" || item.item_type === "water";
@@ -145,7 +152,8 @@ export default function InvoiceDetailScreen() {
                     </FadeIn>
                   );
                 })}
-                <View style={[styles.total, { borderTopColor: colors.rule }]}>
+                <ReceiptDivider />
+                <View style={styles.total}>
                   {inv.discount_amount > 0 ? <MoneyLine label="Giảm trừ" amount={-inv.discount_amount} /> : null}
                   <MoneyLine label="Tổng cộng" amount={inv.total_amount} strong />
                   {inv.paid_amount > 0 ? <MoneyLine label="Đã trả" amount={inv.paid_amount} /> : null}
@@ -180,7 +188,8 @@ export default function InvoiceDetailScreen() {
                           </View>
                           {isBankMatched(p) ? (
                             <VerifiedBadge
-                              text={`Đã thu · khớp ngân hàng ${hourMinute(p.paid_at)}`}
+                              tone="info"
+                              text={`Đã xác minh ngân hàng · ${hourMinute(p.paid_at)}`}
                               accessibilityLabel={`Đã thu, khớp giao dịch ngân hàng lúc ${formatDateTime(p.paid_at)}`}
                               style={{ marginLeft: 52 }}
                             />
@@ -211,11 +220,10 @@ function MoneyLine({ label, amount, strong }: { label: string; amount: number; s
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 10, paddingVertical: 20 },
-  headRow: { alignItems: "flex-start", gap: 8 },
+  headRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   line: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 32 },
   item: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
-  total: { borderTopWidth: 1, paddingTop: 12, gap: 4 },
+  total: { paddingTop: 4, gap: 4 },
   pay: { gap: 8, paddingVertical: 12 },
   payRow: { flexDirection: "row", alignItems: "center", gap: 12 },
 });
