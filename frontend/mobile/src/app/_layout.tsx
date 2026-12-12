@@ -88,6 +88,7 @@ function RootNavigator() {
           <Stack.Screen name="transactions" options={{ title: "Lịch sử giao dịch" }} />
           <Stack.Screen name="utilities" options={{ title: "Điện nước" }} />
           <Stack.Screen name="notifications" options={{ title: "Thông báo" }} />
+          <Stack.Screen name="invitations" options={{ title: "Lời mời" }} />
           <Stack.Screen name="profile" options={{ title: "Hồ sơ cá nhân" }} />
           <Stack.Screen name="assistant" options={{ title: "Trợ lý Homi" }} />
           <Stack.Screen name="maintenance-request" options={{ title: "Yêu cầu sửa chữa", presentation: "modal" }} />

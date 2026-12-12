@@ -28,7 +28,7 @@ interface AuthContextValue {
 
 const DEMO_USER: AuthUser = {
   id: DEMO_IDS.tenantUser,
-  email: "nguoithue.demo@smarthost.vn",
+  email: "nguoithue.demo@homi.example",
   fullName: "Trần Thu Hà",
   phone: "0987000201",
 };

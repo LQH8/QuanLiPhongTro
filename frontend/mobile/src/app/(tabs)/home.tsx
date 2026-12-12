@@ -3,7 +3,7 @@ import { Bell, CalendarClock, ChevronRight, CircleCheck, Droplets, FileText, His
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { formatDate, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL, calcConsumption } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatNumber, formatPeriod, formatVND, UTILITY_LABEL, calcConsumption } from "@smarthost/shared";
 import type { TenantHome } from "@smarthost/types";
 import {
   AnimatedNumber,
@@ -25,6 +25,8 @@ import {
   type PushPreview,
   type TileTone,
 } from "@/components";
+import { InvitationList } from "@/components/invitation-list";
+import { useMyInvitations } from "@/hooks/use-invitations";
 import { useTenantHome } from "@/hooks/use-tenant";
 import { useAuth } from "@/providers/auth-provider";
 import { elevation, fonts, useTheme } from "@/theme";
@@ -111,12 +113,26 @@ function NotificationBell({ count }: { count: number }) {
   );
 }
 
+/** Not linked to a tenant record yet: show the owner's invitations (if any) right here, then how linking works. */
 function NotLinked() {
+  const invitations = useMyInvitations();
+  const items = invitations.data ?? [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="Tài khoản chưa liên kết phòng"
+        description="Chủ nhà mời bằng email của bạn. Đăng nhập đúng email đó và đã xác nhận email để thấy lời mời. Sau khi bạn nhận lời mời, phòng và hóa đơn sẽ hiện ở đây."
+      />
+    );
+  }
   return (
-    <EmptyState
-      title="Tài khoản chưa liên kết phòng"
-      description="Chủ nhà cần mời bạn vào hợp đồng thuê (đúng email đã đăng ký). Sau khi bạn chấp nhận lời mời, phòng và hóa đơn sẽ hiện ở đây."
-    />
+    <View style={{ gap: 12 }}>
+      <SectionHeader title="Lời mời đang chờ" />
+      <InvitationList items={items} />
+      <AppText variant="caption" tone="muted">
+        Chủ nhà mời bằng email của bạn. Đăng nhập đúng email đó và đã xác nhận email để thấy lời mời.
+      </AppText>
+    </View>
   );
 }
 
@@ -127,6 +143,9 @@ function BillHero({ home }: { home: TenantHome }) {
   const { colors } = useTheme();
   const invoice = home.currentInvoice;
   const owes = !!invoice && invoice.outstandingAmount > 0;
+  // Same rule as the web portal and the overdue job: past due + unpaid = "Quá hạn", even before the job runs.
+  const shown = invoice ? displayInvoiceStatus(invoice) : null;
+  const late = shown?.status === "overdue";
   return (
     <HeroCard>
       <View style={styles.heroHead}>
@@ -137,7 +156,7 @@ function BillHero({ home }: { home: TenantHome }) {
             </AppText>
           </HeroChip>
         ) : null}
-        {invoice ? <StatusBadge meta={INVOICE_STATUS[invoice.status]} /> : null}
+        {shown ? <StatusBadge meta={shown} /> : null}
       </View>
       <AppText variant="bodyStrong" tone="heroMuted" accessibilityRole="header">
         {invoice ? `Hóa đơn ${formatPeriod(invoice.period).toLocaleLowerCase("vi-VN")}` : "Tiền phòng"}
@@ -146,9 +165,10 @@ function BillHero({ home }: { home: TenantHome }) {
       <AnimatedNumber value={home.outstandingAmount} variant="display" style={{ color: colors.heroForeground, fontSize: 40, lineHeight: 48 }} />
       {invoice?.due_date && owes ? (
         <View style={styles.heroLine}>
-          <CalendarClock size={18} color={colors.heroMuted} strokeWidth={2} />
-          <AppText variant="body" tone="heroMuted">
+          <CalendarClock size={18} color={late ? colors.heroForeground : colors.heroMuted} strokeWidth={2} />
+          <AppText variant={late ? "bodyStrong" : "body"} tone={late ? "hero" : "heroMuted"}>
             Hạn đóng {formatDate(invoice.due_date)}
+            {late ? ` · quá hạn ${shown?.overdueDays ?? 0} ngày` : ""}
           </AppText>
         </View>
       ) : !owes ? (
@@ -205,35 +225,12 @@ function HomeContent({ home }: { home: TenantHome }) {
         <BillHero home={home} />
       </FadeIn>
 
-      {/* assistant: ask in plain words instead of hunting through screens */}
-      <FadeIn index={1}>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel="Hỏi Trợ lý Homi"
-          onPress={() => router.push("/assistant")}
-          style={({ pressed }) => [
-            styles.assistant,
-            { backgroundColor: pressed ? colors.surfacePressed : colors.brandSoft, borderColor: colors.brandBright, borderRadius: radius.xl },
-          ]}>
-          <IconTile icon={Sparkles} tone="teal" solid size={48} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="subheading" tone="brand">
-              Hỏi Trợ lý Homi
-            </AppText>
-            <AppText variant="caption" tone="muted" numberOfLines={2}>
-              “Tháng này tôi phải trả bao nhiêu?” · “Điện tăng vì sao?”
-            </AppText>
-          </View>
-          <ChevronRight color={colors.brandStrong} size={20} />
-        </PressableScale>
-      </FadeIn>
-
       {/* shortcuts: six colours, one meaning each */}
       <View style={styles.grid}>
         {shortcuts.map((sc, i) => {
           const t = tileColors(sc.tone, colors);
           return (
-            <FadeIn key={sc.label} index={i + 2} style={styles.cell}>
+            <FadeIn key={sc.label} index={i + 1} style={styles.cell}>
               <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={sc.badge ? `${sc.label}, ${sc.badge} mới` : sc.label}
@@ -261,9 +258,27 @@ function HomeContent({ home }: { home: TenantHome }) {
         })}
       </View>
 
+      {/* assistant: compact row below the shortcuts — the bill and the shortcuts come first */}
+      <FadeIn index={shortcuts.length + 2}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Hỏi Trợ lý Homi"
+          onPress={() => router.push("/assistant")}
+          style={({ pressed }) => [
+            styles.assistant,
+            { backgroundColor: pressed ? colors.surfacePressed : colors.brandSoft, borderColor: colors.brandBright, borderRadius: radius.lg },
+          ]}>
+          <IconTile icon={Sparkles} tone="teal" solid size={36} />
+          <AppText variant="bodyStrong" tone="brand" style={{ flex: 1 }} numberOfLines={1}>
+            Hỏi Trợ lý Homi
+          </AppText>
+          <ChevronRight color={colors.brandStrong} size={20} />
+        </PressableScale>
+      </FadeIn>
+
       {/* latest readings: electricity coral, water sky */}
       <SectionHeader title="Điện nước tháng này" actionLabel="Xem thêm" onAction={() => router.push("/utilities")} />
-      <FadeIn index={shortcuts.length + 2} style={styles.meters}>
+      <FadeIn index={shortcuts.length + 3} style={styles.meters}>
         <Plate style={styles.meter} accent="coral">
           <IconTile icon={Zap} tone="coral" size={40} />
           <View style={{ flex: 1 }}>
@@ -311,7 +326,7 @@ const styles = StyleSheet.create({
   heroLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   heroActions: { gap: 4, marginTop: 6 },
   heroLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 44 },
-  assistant: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderWidth: 1 },
+  assistant: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   cell: { width: "30%", flexGrow: 1 },
   cellInner: { alignItems: "center", gap: 8, paddingVertical: 16, borderWidth: StyleSheet.hairlineWidth },

@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { ReceiptText } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
-import { formatDate, formatPeriod, INVOICE_STATUS } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatPeriod } from "@smarthost/shared";
 import { AppText, EmptyState, FadeIn, IconTile, MoneyText, Plate, QueryView, Screen, StatusBadge, type TileTone } from "@/components";
 import { useTenantInvoices } from "@/hooks/use-tenant";
 import { useTheme } from "@/theme";
@@ -25,7 +25,9 @@ export default function Invoices() {
             <Plate flush>
               {invoices.map((inv, i) => {
                 const owes = inv.outstandingAmount > 0;
-                const status = INVOICE_STATUS[inv.status];
+                // effective status: past due + unpaid = "Quá hạn" (same rule as web and the overdue job)
+                const status = displayInvoiceStatus(inv);
+                const late = status.status === "overdue";
                 return (
                   <FadeIn key={inv.id} index={i}>
                     <Pressable
@@ -37,14 +39,15 @@ export default function Invoices() {
                         i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
                         { backgroundColor: pressed ? colors.surfacePressed : "transparent" },
                       ]}>
-                      <IconTile icon={ReceiptText} tone={toneFor(inv.status, owes)} size={44} />
+                      <IconTile icon={ReceiptText} tone={toneFor(status.status, owes)} size={44} />
                       <View style={styles.main}>
                         <AppText variant="subheading" numberOfLines={1}>
                           {formatPeriod(inv.period)}
                         </AppText>
                         {owes && inv.due_date ? (
-                          <AppText variant="caption" tone="muted">
+                          <AppText variant="caption" tone={late ? "danger" : "muted"}>
                             Hạn {formatDate(inv.due_date)}
+                            {late ? ` · quá hạn ${status.overdueDays} ngày` : ""}
                           </AppText>
                         ) : null}
                         <StatusBadge meta={status} />

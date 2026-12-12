@@ -1,5 +1,5 @@
 import { router, type Href } from "expo-router";
-import { Bell, FileText, History, House, LogOut, UserRound, Zap } from "lucide-react-native";
+import { Bell, FileText, History, House, LogOut, MailOpen, UserRound, Zap } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import {
   AppText,
@@ -27,6 +27,7 @@ const ITEMS: { title: string; icon: typeof Zap; tone: TileTone; href: Href }[] =
   { title: "Lịch sử trả tiền", icon: History, tone: "green", href: "/transactions" },
   { title: "Điện nước", icon: Zap, tone: "coral", href: "/utilities" },
   { title: "Thông báo", icon: Bell, tone: "sky", href: "/notifications" },
+  { title: "Lời mời", icon: MailOpen, tone: "amber", href: "/invitations" },
 ];
 
 const MOTION_OPTIONS: { value: MotionPreference; label: string }[] = [
