@@ -15,9 +15,9 @@ test("owner demo: dashboard → invoice detail with VietQR", async ({ page }) =>
   await page.goto("/login");
   await page.getByRole("button", { name: /Chủ nhà/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText("Chế độ demo — dữ liệu mẫu")).toBeVisible();
-  await page.goto("/dashboard/invoices?status=issued");
-  await page.getByRole("link", { name: /^HD/ }).first().click();
+  await expect(page.getByText("Dữ liệu mẫu", { exact: false }).first()).toBeVisible();
+  await page.goto("/dashboard/invoices?tab=unpaid");
+  await page.getByRole("link", { name: /^Hóa đơn HD/ }).first().click();
   await expect(page.getByRole("img", { name: /Mã VietQR/ })).toBeVisible();
 });
 

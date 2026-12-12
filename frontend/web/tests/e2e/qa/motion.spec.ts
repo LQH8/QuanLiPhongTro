@@ -68,6 +68,8 @@ test.describe("motion — reduced motion", () => {
     const countMoved = () =>
       page.evaluate(() =>
         Array.from(document.querySelectorAll(".motion-stagger > *, .animate-fade-up, .animate-fade-in")).filter((el) => {
+          // routes Next keeps mounted but hidden (<Activity>, e.g. the login page) never paint: skip them
+          if (!el.checkVisibility()) return false;
           const cs = getComputedStyle(el);
           return (cs.transform !== "none" && cs.transform !== "matrix(1, 0, 0, 1, 0, 0)") || Number(cs.opacity) < 1;
         }).length,
@@ -90,6 +92,8 @@ test.describe("motion — values and end states", () => {
     await expect(sr).toHaveText(/₫/);
     // the animated copy finishes on exactly the same text
     const final = await sr.textContent();
+    // the count-up starts when the figure is on screen (IntersectionObserver)
+    await box.scrollIntoViewIfNeeded();
     await expect.poll(async () => (await box.locator("[aria-hidden]").last().textContent())?.trim(), { timeout: 5_000 }).toBe(final?.trim());
   });
 

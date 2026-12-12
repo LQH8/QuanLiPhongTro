@@ -22,7 +22,7 @@ test.describe("SUPER_ADMIN journey", () => {
     await reject.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    const submit = dialog.getByRole("button", { name: "Từ chối", exact: true });
+    const submit = dialog.getByRole("button", { name: "Từ chối hồ sơ", exact: true });
     await expect(submit, "cannot reject without a reason").toBeDisabled();
     await dialog.getByRole("textbox").first().fill("Ảnh giấy tờ bị mờ, vui lòng tải lại.");
     await expect(submit).toBeEnabled();

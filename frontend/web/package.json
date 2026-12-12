@@ -51,6 +51,7 @@
     "jsdom": "latest",
     "@testing-library/react": "latest",
     "@testing-library/jest-dom": "latest",
-    "@playwright/test": "latest"
+    "@playwright/test": "latest",
+    "@axe-core/playwright": "^4.14.1"
   }
 }
