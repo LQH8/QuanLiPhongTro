@@ -17,6 +17,8 @@ export const serverEnvSchema = z.object({
   /** Separate key for hashing emails in auth logs (never reuse ID_NUMBER_HMAC_KEY for another purpose). */
   LOG_HMAC_KEY: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
   ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Claude model id for the assistant. Defaults to the current Opus (see lib/ai/client.ts). */
+  AI_MODEL_DEFAULT: z.preprocess(emptyToUndefined, z.string().regex(/^claude-[a-z0-9-]+$/).optional()),
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 

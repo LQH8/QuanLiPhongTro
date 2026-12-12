@@ -32,6 +32,9 @@ export const RATE_LIMITS = {
   telemetryPerIp: { name: "telemetry:ip", limit: 120, windowSeconds: 60 },
   telemetryPerUser: { name: "telemetry:user", limit: 60, windowSeconds: 60 },
   webhookPerIp: { name: "webhook:ip", limit: 300, windowSeconds: 60 },
+  // AI assistant: every request costs money → tight per-user and per-IP budgets.
+  aiPerUser: { name: "ai:user", limit: 30, windowSeconds: 600 },
+  aiPerIp: { name: "ai:ip", limit: 60, windowSeconds: 600 },
 } as const satisfies Record<string, RateLimitRule>;
 
 /** Bucket keys never contain raw emails/IPs-as-PII beyond need: account keys are hashed. */
