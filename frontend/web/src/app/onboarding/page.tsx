@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { homePathFor } from "@smarthost/shared";
-import { Mail, UserRound, UserRoundCheck } from "lucide-react";
+import { Mail, QrCode, UserRound } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { IconTile } from "@/components/ui/icon-tile";
+import { EmptyIllustration } from "@/components/ui/illustrations";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/layout/logo";
 import { FadeIn, Stagger } from "@/components/motion/stagger";
@@ -13,9 +13,10 @@ import { signOutAction } from "@/lib/server/auth-actions";
 
 export const metadata = { title: "Hoàn tất tài khoản" };
 
+/** Signed in but no role yet (tenant not linked to a contract, staff before accepting the invite). */
 export default function OnboardingPage() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12 text-center">
+    <main id="main" className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12">
       <Logo />
       <Suspense>
         <OnboardingBody />
@@ -24,25 +25,35 @@ export default function OnboardingPage() {
   );
 }
 
+const WAYS = [
+  { icon: UserRound, tone: "bg-success-strong text-on-strong", title: "Bạn là người thuê", text: "Nhờ chủ nhà thêm email của bạn vào hợp đồng thuê phòng, rồi đăng nhập lại." },
+  { icon: QrCode, tone: "bg-info text-on-strong", title: "Có mã QR dán ở phòng", text: "Quét mã bằng camera điện thoại để mở đúng phòng của bạn." },
+  { icon: Mail, tone: "bg-brand text-brand-foreground", title: "Bạn là nhân viên", text: "Mở lại liên kết mời trong email chủ nhà đã gửi để nhận vai trò." },
+];
+
 async function OnboardingBody() {
   const user = await requireUser();
   const home = homePathFor(user.roles);
   if (home !== "/onboarding") redirect(home);
   return (
-    <FadeIn className="mt-6 w-full max-w-md rounded-2xl border border-border bg-surface px-5 py-7 shadow-card sm:px-8">
-      <IconTile icon={UserRoundCheck} tone="amber" size="lg" className="mx-auto" />
-      <h1 className="mt-4 text-2xl font-semibold text-foreground">Tài khoản chưa có vai trò</h1>
-      <Stagger as="ol" className="mt-5 space-y-3 text-left text-[15px]">
-        <li className="flex items-center gap-3 rounded-xl bg-surface-muted px-4 py-3">
-          <IconTile icon={UserRound} tone="green" size="sm" className="bg-surface" />
-          <span>Người thuê: nhờ chủ nhà thêm bạn vào hợp đồng</span>
-        </li>
-        <li className="flex items-center gap-3 rounded-xl bg-surface-muted px-4 py-3">
-          <IconTile icon={Mail} tone="blue" size="sm" className="bg-surface" />
-          <span>Nhân viên: mở lại link mời trong email</span>
-        </li>
+    <FadeIn className="mt-6 w-full max-w-lg rounded-3xl border border-border bg-surface px-5 py-8 text-center shadow-lift sm:px-8">
+      <EmptyIllustration className="mx-auto h-28 w-auto" />
+      <h1 className="mt-3 font-display text-[28px] font-extrabold tracking-tight text-primary">Tài khoản chưa có vai trò</h1>
+      <p className="mt-1.5 text-[15px] text-muted-foreground-subtle">Xin chào {user.fullName}. Chọn trường hợp của bạn để tiếp tục:</p>
+      <Stagger as="ol" className="mt-6 space-y-2.5 text-left">
+        {WAYS.map((w) => (
+          <li key={w.title} className="flex items-start gap-3 rounded-2xl bg-surface-muted p-4">
+            <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", w.tone)} aria-hidden>
+              <w.icon className="size-5" />
+            </span>
+            <span>
+              <span className="block text-[15px] font-bold text-foreground">{w.title}</span>
+              <span className="mt-0.5 block text-[15px] text-muted-foreground-subtle">{w.text}</span>
+            </span>
+          </li>
+        ))}
       </Stagger>
-      <div className="mt-6 grid grid-cols-2 gap-3">
+      <div className="mt-7 grid grid-cols-2 gap-3">
         <Link href="/" className={buttonVariants({ variant: "secondary", size: "lg" })}>Trang chủ</Link>
         <form action={signOutAction}>
           <button type="submit" className={cn(buttonVariants({ size: "lg" }), "w-full")}>Đăng xuất</button>

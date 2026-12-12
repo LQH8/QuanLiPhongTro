@@ -1,41 +1,153 @@
-import { UserCog } from "lucide-react";
-import { EMPLOYEE_STATUS, formatDate, ROLE_LABEL } from "@smarthost/shared";
-import { Card } from "@/components/ui/card";
+import { Building2, CalendarCheck, Check, ClipboardList, Mail, Minus, UserCog, Wrench } from "lucide-react";
+import { EMPLOYEE_STATUS, formatDate, ROLE_LABEL, ROLE_CAPABILITIES, type Capability } from "@smarthost/shared";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
-import { DataTable } from "@/components/ui/table";
+import { IconTile } from "@/components/ui/icon-tile";
 import { InviteEmployeeDialog } from "@/components/forms/people-forms";
+import { Stagger } from "@/components/motion/stagger";
 import { ownerContext } from "@/lib/page";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Nhân viên" };
+
+/** What each staff role may do — read from the same capability matrix the server uses for UI gating. */
+const ABILITIES: Array<{ cap: Capability; label: string }> = [
+  { cap: "utility.record", label: "Ghi điện nước" },
+  { cap: "maintenance.manage", label: "Xử lý sửa chữa" },
+  { cap: "tenant.manage", label: "Thêm, sửa khách thuê" },
+  { cap: "contract.manage", label: "Lập hợp đồng" },
+  { cap: "invoice.manage", label: "Lập, phát hành hóa đơn" },
+  { cap: "payment.record", label: "Ghi nhận thu tiền" },
+  { cap: "report.view", label: "Xem báo cáo" },
+  { cap: "employee.manage", label: "Quản lý nhân viên" },
+];
+
+const ROLE_LOOK = {
+  MANAGER: { icon: ClipboardList, tone: "sky" as const, ring: "ring-info/25" },
+  STAFF: { icon: Wrench, tone: "teal" as const, ring: "ring-brand/25" },
+};
 
 export default async function EmployeesPage() {
   const { ds, ownerId } = await ownerContext("employee.manage");
   const [employees, properties] = await Promise.all([ds.listEmployees(ownerId), ds.listProperties(ownerId)]);
   const inviteBtn = properties.length ? <InviteEmployeeDialog properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
+  const invited = employees.filter((e) => e.status === "invited").length;
   return (
     <>
-      <PageHeader title="Nhân viên" actions={inviteBtn} />
-      <Card>
-        {employees.length === 0 ? (
-          <EmptyState icon={UserCog} title="Chưa có nhân viên" action={inviteBtn} />
-        ) : (
-          <DataTable
-            caption="Danh sách nhân viên"
-            rows={employees}
-            rowKey={(e) => e.id}
-            columns={[
-              { key: "name", header: "Nhân viên", primary: true, cell: (e) => <span className="flex items-center gap-2.5"><Avatar name={e.full_name} className="size-10 text-sm" /><span><span className="font-medium">{e.full_name}</span><span className="block text-[13px] text-muted-foreground-subtle">{e.email}</span></span></span> },
-              { key: "role", header: "Vai trò", cell: (e) => <Badge tone={e.role === "MANAGER" ? "info" : "neutral"}>{ROLE_LABEL[e.role]}</Badge> },
-              { key: "scope", header: "Phân công", cell: (e) => e.assignments.map((a) => a.propertyName + (a.buildingName ? ` · ${a.buildingName}` : "")).join(", ") || "—" },
-              { key: "joined", header: "Tham gia", hideOnMobile: true, cell: (e) => (e.joined_at ? formatDate(e.joined_at) : "Chưa nhận lời mời") },
-              { key: "status", header: "Trạng thái", cell: (e) => <StatusBadge status={e.status} map={EMPLOYEE_STATUS} /> },
-            ]}
-          />
-        )}
-      </Card>
+      <PageHeader
+        title="Nhân viên"
+        eyebrow={employees.length ? `${employees.length} người${invited ? ` · ${invited} lời mời đang chờ` : ""}` : undefined}
+        actions={inviteBtn}
+      />
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          {employees.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={UserCog}
+                title="Chưa có nhân viên"
+                description={properties.length ? "Mời quản lý hoặc nhân viên để chia việc ghi điện nước, sửa chữa." : "Tạo khu trọ trước, rồi mời nhân viên phụ trách khu đó."}
+                action={inviteBtn}
+              />
+            </Card>
+          ) : (
+            <Stagger as="ul" className="grid gap-3 sm:grid-cols-2" aria-label="Danh sách nhân viên">
+              {employees.map((e) => {
+                const look = ROLE_LOOK[e.role === "MANAGER" ? "MANAGER" : "STAFF"];
+                return (
+                  <li key={e.id}>
+                    <Card interactive className={cn("flex h-full flex-col gap-3 p-4", e.status === "disabled" && "opacity-70")}>
+                      <div className="flex items-start gap-3">
+                        <span className="relative">
+                          <Avatar name={e.full_name} className={cn("size-12 text-[15px] ring-2", look.ring)} />
+                          <span className="absolute -bottom-1 -right-1">
+                            <IconTile icon={look.icon} tone={look.tone} size="sm" className="size-6 rounded-md ring-2 ring-surface [&_svg]:size-3.5" />
+                          </span>
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h2 className="truncate text-[17px] font-semibold">{e.full_name}</h2>
+                          <p className="flex items-center gap-1 truncate text-[13px] text-muted-foreground-subtle">
+                            <Mail className="size-3.5 shrink-0" aria-hidden /> {e.email}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={cn("rounded-full px-2.5 py-0.5 text-[13px] font-bold", e.role === "MANAGER" ? "bg-info-soft text-info-strong" : "bg-brand-soft text-brand-strong")}>
+                          {ROLE_LABEL[e.role]}
+                        </span>
+                        <StatusBadge status={e.status} map={EMPLOYEE_STATUS} />
+                      </div>
+                      <div>
+                        <p className="mb-1.5 text-[13px] font-medium text-muted-foreground-subtle">Phụ trách</p>
+                        {e.assignments.length ? (
+                          <ul className="flex flex-wrap gap-1.5">
+                            {e.assignments.map((a) => (
+                              <li key={a.propertyId + (a.buildingName ?? "")} className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[13px] font-medium">
+                                <Building2 className="size-3.5 text-muted-foreground-subtle" aria-hidden />
+                                {a.propertyName}
+                                {a.buildingName ? ` · ${a.buildingName}` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-[13px] text-muted-foreground">Toàn bộ khu trọ</p>
+                        )}
+                      </div>
+                      <p className="mt-auto flex items-center gap-1.5 border-t border-border pt-3 text-[13px] text-muted-foreground-subtle">
+                        <CalendarCheck className="size-4" aria-hidden />
+                        {e.joined_at ? `Tham gia ${formatDate(e.joined_at)}` : "Chưa nhận lời mời"}
+                      </p>
+                    </Card>
+                  </li>
+                );
+              })}
+            </Stagger>
+          )}
+        </div>
+
+        {/* Role matrix: what each role can do (UI gating mirror; the server + RLS enforce it) */}
+        <Card className="lg:self-start">
+          <CardHeader>
+            <CardTitle>
+              <IconTile icon={UserCog} tone="navy" size="sm" /> Quyền theo vai trò
+            </CardTitle>
+          </CardHeader>
+          <div className="px-3 pb-4 pt-2">
+            <table className="w-full text-[14px]">
+              <caption className="sr-only">Quyền của quản lý và nhân viên</caption>
+              <thead>
+                <tr className="text-[13px] text-muted-foreground-subtle">
+                  <th scope="col" className="px-2 py-2 text-left font-medium">Việc</th>
+                  <th scope="col" className="px-2 py-2 text-center font-semibold text-info-strong">{ROLE_LABEL.MANAGER}</th>
+                  <th scope="col" className="px-2 py-2 text-center font-semibold text-brand-strong">{ROLE_LABEL.STAFF}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {ABILITIES.map((a) => (
+                  <tr key={a.cap}>
+                    <th scope="row" className="px-2 py-2.5 text-left font-medium">{a.label}</th>
+                    {(["MANAGER", "STAFF"] as const).map((r) => {
+                      const ok = ROLE_CAPABILITIES[r].includes(a.cap);
+                      return (
+                        <td key={r} className="px-2 py-2.5 text-center">
+                          {ok ? (
+                            <Check className={cn("mx-auto size-[18px]", r === "MANAGER" ? "text-info-strong" : "text-brand-strong")} aria-label="Được phép" />
+                          ) : (
+                            <Minus className="mx-auto size-[18px] text-muted-foreground" aria-label="Không" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import type { ContractListItem } from "@smarthost/types";
 import { daysBetween, formatDate, todayVN } from "@smarthost/shared";
 import { ProgressFill } from "@/components/motion/progress-fill";
-import { Badge } from "@/components/ui/badge";
+import { Badge, StatusIcon } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,6 +14,7 @@ export function ContractDaysLeft({ contract: c }: { contract: Pick<ContractListI
   const tone = d <= 7 ? "danger" : d <= 15 ? "warning" : d <= 30 ? "info" : "neutral";
   return (
     <Badge tone={tone} className="animate-fade-in">
+      <StatusIcon tone={tone} />
       {d < 0 ? `Quá hạn ${-d} ngày` : d === 0 ? "Hết hạn hôm nay" : `Còn ${d} ngày`}
     </Badge>
   );
@@ -44,26 +45,30 @@ export function ContractTimeline({
   const elapsed = last === 2 && term > 0 ? Math.min(1, Math.max(0, daysBetween(c.start_date, today) / term)) : 0;
   const fill = ((last + elapsed) / (steps.length - 1)) * 100;
   return (
-    <div className={cn("pt-1", className)}>
-      <div className="relative mx-1.5">
-        <ProgressFill percent={fill} label="Tiến trình hợp đồng" className="h-1" />
+    <div className={cn("rounded-xl bg-surface-muted/70 px-3 pb-2 pt-3", className)}>
+      <div className="relative mx-2">
+        <ProgressFill percent={fill} label="Tiến trình hợp đồng" className="h-1.5 bg-border" barClassName={ended ? "bg-muted-foreground" : "bg-info"} />
         {steps.map((s, i) => (
           <span
             key={s.label}
             aria-hidden
             className={cn(
-              "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 transition-colors duration-(--dur-base)",
-              s.done ? "border-brand bg-brand" : "border-border-strong bg-surface",
+              "absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] transition-colors duration-(--dur-base)",
+              s.done ? (ended ? "border-surface bg-muted-foreground" : "border-surface bg-info") : "border-border-strong bg-surface",
+              i === last && !ended && "ring-4 ring-info/20",
             )}
             style={{ left: `${(i / (steps.length - 1)) * 100}%` }}
           />
         ))}
       </div>
-      <ol className="mt-1.5 flex justify-between text-[12px] leading-tight text-muted-foreground-subtle">
-        {steps.map((s) => (
-          <li key={s.label} className={cn(s.done && "font-medium text-foreground")} title={s.date ? formatDate(s.date) : undefined}>
+      <ol className="mt-2 grid grid-cols-4 text-[12px] leading-tight text-muted-foreground-subtle">
+        {steps.map((s, i) => (
+          <li
+            key={s.label}
+            className={cn(i === 0 ? "text-left" : i === steps.length - 1 ? "text-right" : "text-center", s.done && "font-semibold text-foreground")}
+          >
             {s.label}
-            <span className="sr-only">{s.done && s.date ? ` ${formatDate(s.date)}` : " (chưa)"}</span>
+            <span className="block font-normal tabular-nums text-muted-foreground">{s.done && s.date ? formatDate(s.date) : "—"}</span>
           </li>
         ))}
       </ol>

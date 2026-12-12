@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { DoorOpen, LayoutGrid, List } from "lucide-react";
+import { DoorOpen, LayoutGrid, Map as MapIcon, Table2 } from "lucide-react";
 import { ROOM_STATUSES, type RoomStatus } from "@smarthost/types";
 import { can, formatVND, ROOM_STATUS } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
+import { Segmented } from "@/components/ui/segmented";
+import { DataTable } from "@/components/ui/table";
+import type { RoomListItem } from "@smarthost/types";
 import { CreateRoomDialog } from "@/components/forms/room-forms";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { FilterChips } from "@/components/owner/filter-chips";
@@ -13,15 +16,17 @@ import { RoomChip } from "@/components/owner/room-chip";
 import { RoomMap, RoomMapLegend } from "@/components/owner/room-map";
 import { SharedElement } from "@/components/motion/shared-element";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
-import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Phòng" };
+
+const STATUS_TONE = { occupied: "brand", vacant: "info", reserved: "warning", maintenance: "coral" } as const;
 
 export default async function RoomsPage({ searchParams }: { searchParams: SearchParams }) {
   const { user, ds, ownerId } = await ownerContext("room.view");
   const params = await searchParams;
   const status = sp(params, "status") as RoomStatus | undefined;
-  const view = sp(params, "view") === "list" ? "list" : "map";
+  const rawView = sp(params, "view");
+  const view = rawView === "list" || rawView === "table" ? rawView : "map";
   const filters = {
     propertyId: sp(params, "property"),
     buildingId: sp(params, "building"),
@@ -47,7 +52,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Search
 
   const qs = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const all = { property: filters.propertyId, building: filters.buildingId, q: filters.search, status: filters.status, view: view === "list" ? "list" : undefined, ...over };
+    const all = { property: filters.propertyId, building: filters.buildingId, q: filters.search, status: filters.status, view: view === "map" ? undefined : view, ...over };
     for (const [k, v] of Object.entries(all)) if (v) p.set(k, v);
     const s = p.toString();
     return s ? `/dashboard/rooms?${s}` : "/dashboard/rooms";
@@ -61,7 +66,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Search
         className="mb-4"
         items={[
           { href: qs({ status: undefined }), label: "Tất cả", count: allRooms.length, active: !filters.status },
-          ...ROOM_STATUSES.map((s) => ({ href: qs({ status: s }), label: ROOM_STATUS[s].label, count: counts[s], active: filters.status === s })),
+          ...ROOM_STATUSES.map((s) => ({ href: qs({ status: s }), label: ROOM_STATUS[s].label, count: counts[s], active: filters.status === s, tone: STATUS_TONE[s] })),
         ]}
       />
       <Card>
@@ -77,28 +82,21 @@ export default async function RoomsPage({ searchParams }: { searchParams: Search
               extra={
                 <>
                   {filters.status ? <input type="hidden" name="status" value={filters.status} /> : null}
-                  {view === "list" ? <input type="hidden" name="view" value="list" /> : null}
+                  {view !== "map" ? <input type="hidden" name="view" value={view} /> : null}
                 </>
               }
             />
           </div>
-          <div className="flex gap-1 px-4 pb-4 lg:pb-0" role="group" aria-label="Cách xem">
-            {[
-              { v: "map", label: "Sơ đồ", icon: LayoutGrid },
-              { v: "list", label: "Danh sách", icon: List },
-            ].map((o) => (
-              <Link
-                key={o.v}
-                href={qs({ view: o.v === "list" ? "list" : undefined })}
-                aria-current={view === o.v ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-[15px] font-medium",
-                  view === o.v ? "bg-secondary-soft text-secondary-hover" : "text-muted-foreground-subtle hover:bg-surface-muted",
-                )}
-              >
-                <o.icon className="size-5" aria-hidden /> {o.label}
-              </Link>
-            ))}
+          <div className="px-4 pb-4 lg:pb-0">
+            <Segmented
+              label="Cách xem"
+              value={view}
+              items={[
+                { value: "map", href: qs({ view: undefined }), label: "Sơ đồ", icon: <MapIcon className="size-4" aria-hidden /> },
+                { value: "list", href: qs({ view: "list" }), label: "Lưới", icon: <LayoutGrid className="size-4" aria-hidden /> },
+                { value: "table", href: qs({ view: "table" }), label: "Bảng", icon: <Table2 className="size-4" aria-hidden /> },
+              ]}
+            />
           </div>
         </div>
         {rooms.length === 0 ? (
@@ -115,13 +113,27 @@ export default async function RoomsPage({ searchParams }: { searchParams: Search
             </div>
             <RoomMap rooms={mapRooms} matchIds={matchIds} />
           </div>
+        ) : view === "table" ? (
+          <DataTable<RoomListItem>
+            caption="Danh sách phòng"
+            rows={rooms}
+            rowKey={(r) => r.id}
+            columns={[
+              { key: "code", header: "Phòng", primary: true, mobile: "title", nowrap: true, cell: (r) => <Link href={`/dashboard/rooms/${r.id}`} className="font-bold text-secondary hover:underline">{r.code}</Link> },
+              { key: "status", header: "Trạng thái", mobile: "badge", cell: (r) => <StatusBadge status={r.status} map={ROOM_STATUS} /> },
+              { key: "tenant", header: "Khách thuê", mobile: "subtitle", cell: (r) => r.currentTenantName ?? "—" },
+              { key: "building", header: "Tòa · Tầng", mobile: "subtitle", cell: (r) => `${r.buildingName} · ${r.floorName ?? "Chưa xếp tầng"}` },
+              { key: "rent", header: "Giá thuê", align: "right", nowrap: true, mobile: "value", cell: (r) => formatVND(r.base_rent_amount) },
+              { key: "debt", header: "Còn nợ", align: "right", nowrap: true, cell: (r) => (r.outstandingAmount > 0 ? <span className="font-semibold text-danger-strong">{formatVND(r.outstandingAmount)}</span> : "—") },
+            ]}
+          />
         ) : (
           <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {rooms.map((r) => (
               <li key={r.id}>
                 <SharedElement name={`room-${r.id}`}>
-                  <Link href={`/dashboard/rooms/${r.id}`} className="motion-press flex h-full items-start gap-3 rounded-xl border border-border bg-surface p-4 hover:bg-surface-muted">
-                    <RoomChip code={r.code} tone="blue" />
+                  <Link href={`/dashboard/rooms/${r.id}`} className="motion-press motion-lift flex h-full items-start gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card">
+                    <RoomChip code={r.code} tone={r.status === "vacant" ? "gray" : r.status === "maintenance" ? "coral" : r.status === "reserved" ? "amber" : r.outstandingAmount > 0 ? "red" : "teal"} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-2">
                         <span className="truncate font-semibold">{r.currentTenantName ?? "Chưa có khách"}</span>

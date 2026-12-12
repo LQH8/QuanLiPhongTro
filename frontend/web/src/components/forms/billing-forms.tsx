@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useWatch } from "react-hook-form";
-import { Ban, Send, TriangleAlert } from "lucide-react";
+import { Ban, Droplets, Send, TriangleAlert, Undo2, Zap } from "lucide-react";
 import {
   cashPaymentSchema,
   generateInvoicesSchema,
@@ -13,7 +13,7 @@ import {
 import type { z } from "zod";
 import { addDays, formatPeriod, formatVND, todayVN, UTILITY_LABEL } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
 import {
@@ -21,6 +21,7 @@ import {
   issueInvoiceAction,
   recordCashPaymentAction,
   recordUtilityReadingAction,
+  reversePaymentAction,
   voidInvoiceAction,
 } from "@/lib/server/owner-actions";
 import { cn } from "@/lib/utils";
@@ -127,8 +128,6 @@ function GenerateForm({ period, properties, onDone }: { period: string; properti
 
 export function InvoiceActions({ invoiceId, status, outstanding, dueDays = 5 }: { invoiceId: string; status: string; outstanding: number; dueDays?: number }) {
   const [pending, start] = useTransition();
-  const [voidOpen, setVoidOpen] = useState(false);
-  const [reason, setReason] = useState("");
   const canPay = ["issued", "partially_paid", "overdue"].includes(status) && outstanding > 0;
   return (
     <div className="flex flex-wrap gap-2">
@@ -142,35 +141,19 @@ export function InvoiceActions({ invoiceId, status, outstanding, dueDays = 5 }: 
       ) : null}
       {canPay ? <CashPaymentDialog invoiceId={invoiceId} outstanding={outstanding} /> : null}
       {status === "draft" || status === "issued" ? (
-        <Dialog open={voidOpen} onOpenChange={setVoidOpen}>
-          <DialogTrigger asChild>
+        <ConfirmDialog
+          trigger={
             <Button variant="outline">
               <Ban /> Hủy hóa đơn
             </Button>
-          </DialogTrigger>
-          <DialogContent title="Hủy hóa đơn" description="Chỉ hủy được khi chưa có khoản thanh toán nào. Thao tác được ghi nhật ký." size="sm">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                start(async () => {
-                  if (toastResult(await voidInvoiceAction({ invoiceId, reason }), "Đã hủy hóa đơn")) setVoidOpen(false);
-                });
-              }}
-            >
-              <FormField id="v-reason" label="Lý do hủy" required>
-                <Textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={1} />
-              </FormField>
-              <div className="mt-6 flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setVoidOpen(false)}>
-                  Không
-                </Button>
-                <Button type="submit" variant="destructive" loading={pending} disabled={!reason.trim()}>
-                  Xác nhận hủy
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+          }
+          title="Hủy hóa đơn này?"
+          description="Chỉ hủy được khi chưa có khoản thanh toán nào. Hóa đơn không bị xóa mà chuyển sang “Đã hủy” và được ghi nhật ký."
+          confirmLabel="Xác nhận hủy"
+          reasonLabel="Lý do hủy"
+          minReason={3}
+          onConfirm={async (reason) => toastResult(await voidInvoiceAction({ invoiceId, reason }), "Đã hủy hóa đơn")}
+        />
       ) : null}
     </div>
   );
@@ -264,7 +247,8 @@ export function QuickReadingForm({
   return (
     <form onSubmit={onSubmit} noValidate className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        <label htmlFor={id} className="font-semibold text-foreground">
+        <label htmlFor={id} className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+          <MeterIcon type={utilityType} />
           {UTILITY_LABEL[utilityType].label}
         </label>
         <span className="text-muted-foreground-subtle">
@@ -323,5 +307,37 @@ export function QuickReadingForm({
         ) : null}
       </p>
     </form>
+  );
+}
+
+/** Điện = coral bolt, Nước = sky drop — the same pairing everywhere meters appear. */
+export function MeterIcon({ type, className }: { type: "electricity" | "water"; className?: string }) {
+  return type === "water" ? (
+    <span className={cn("grid size-6 place-items-center rounded-lg bg-info-soft text-info-strong", className)} aria-hidden>
+      <Droplets className="size-3.5" />
+    </span>
+  ) : (
+    <span className={cn("grid size-6 place-items-center rounded-lg bg-coral-soft text-coral-strong", className)} aria-hidden>
+      <Zap className="size-3.5" />
+    </span>
+  );
+}
+
+/** "Đảo giao dịch": compensating reversal (reverse_payment), never a delete. Reason required, logged. */
+export function ReversePaymentButton({ paymentId, amountLabel, who }: { paymentId: string; amountLabel: string; who: string }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground-subtle hover:bg-danger-soft hover:text-danger-strong" aria-label={`Đảo giao dịch ${amountLabel} của ${who}`}>
+          <Undo2 />
+        </Button>
+      }
+      title="Đảo giao dịch này?"
+      description={`Khoản ${amountLabel} của ${who} sẽ được ghi đảo (không xóa). Hóa đơn liên quan quay lại số còn phải thu tương ứng. Thao tác được ghi nhật ký.`}
+      confirmLabel="Đảo giao dịch"
+      reasonLabel="Lý do đảo"
+      minReason={5}
+      onConfirm={async (reason) => toastResult(await reversePaymentAction({ paymentId, reason }), "Đã đảo giao dịch")}
+    />
   );
 }

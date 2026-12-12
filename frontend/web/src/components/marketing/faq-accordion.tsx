@@ -21,26 +21,26 @@ export function FaqAccordion({ items }: { items: ReadonlyArray<readonly [string,
     });
 
   return (
-    <div className="mt-6 grid gap-2.5 lg:max-w-3xl" data-testid="faq">
+    <div className="grid content-start gap-3" data-testid="faq">
       {items.map(([q, a], i) => {
         const isOpen = open.has(i);
         const btnId = `${baseId}-q${i}`;
         const panelId = `${baseId}-a${i}`;
         return (
-          <div key={q} className="rounded-xl border border-border bg-surface px-5 shadow-card">
-            <h3 className="text-[17px] font-semibold">
+          <div key={q} className={cn("rounded-2xl border bg-surface px-5 shadow-card transition-colors duration-[var(--dur-fast)]", isOpen ? "border-brand/40" : "border-border")}>
+            <h3 className="font-display text-[17px] font-bold">
               <button
                 id={btnId}
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => toggle(i)}
-                className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left transition-colors duration-[var(--dur-fast)] hover:text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left transition-colors duration-[var(--dur-fast)] hover:text-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {q}
                 <ChevronDown
                   className={cn(
-                    "size-5 shrink-0 text-muted-foreground transition-transform duration-[var(--dur-fast)] ease-[var(--ease-standard)]",
+                    "size-5 shrink-0 text-brand-strong transition-transform duration-[var(--dur-fast)] ease-[var(--ease-standard)]",
                     isOpen && "rotate-180",
                   )}
                   aria-hidden

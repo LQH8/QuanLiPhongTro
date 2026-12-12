@@ -1,30 +1,48 @@
-import { FileSignature } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, FileSignature, Users } from "lucide-react";
 import { CONTRACT_STATUSES, type ContractStatus } from "@smarthost/types";
 import { CONTRACT_STATUS, formatDate, formatVND } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
+import { HeroCard, HeroChip } from "@/components/ui/hero-card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { VerifiedBadge } from "@/components/ui/seal";
-import { CreateContractDialog } from "@/components/forms/people-forms";
+import { CreateContractDialog, TerminateContractButton } from "@/components/forms/people-forms";
+import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Stagger } from "@/components/motion/stagger";
 import { ContactButtons } from "@/components/owner/contact-buttons";
 import { ContractDaysLeft, ContractTimeline } from "@/components/owner/contract-timeline";
 import { FilterChips } from "@/components/owner/filter-chips";
 import { RoomChip } from "@/components/owner/room-chip";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Hợp đồng" };
 
+/** "Sắp hết hạn" = active and ending within this many days (same window as the dashboard's task list). */
+const EXPIRING_DAYS = 30;
+
 export default async function ContractsPage({ searchParams }: { searchParams: SearchParams }) {
   const { ds, ownerId } = await ownerContext("contract.manage");
+  const canManage = true; // page already requires contract.manage
   const params = await searchParams;
   const raw = sp(params, "status");
+  const expiringFilter = raw === "expiring";
   const status = raw && (CONTRACT_STATUSES as readonly string[]).includes(raw) ? (raw as ContractStatus) : undefined;
   const [all, rooms, tenants] = await Promise.all([ds.listContracts(ownerId), ds.listRooms(ownerId, { status: "vacant" }), ds.listTenants(ownerId)]);
-  const contracts = status ? all.filter((c) => c.status === status) : all;
+  const isExpiring = (c: (typeof all)[number]) => c.status === "active" && c.daysUntilEnd <= EXPIRING_DAYS;
+  const expiring = all.filter(isExpiring);
+  const contracts = expiringFilter
+    ? [...expiring].sort((a, b) => a.daysUntilEnd - b.daysUntilEnd)
+    : status
+      ? all.filter((c) => c.status === status)
+      : all;
+  const active = all.filter((c) => c.status === "active");
+  const monthlyRent = active.reduce((s, c) => s + c.rent_amount, 0);
+  const occupants = active.reduce((s, c) => s + c.occupantCount, 0);
   const freeTenants = tenants.filter((t) => !t.activeContractId);
   const canCreate = rooms.length > 0 && freeTenants.length > 0;
   // Keep the action discoverable: when preconditions are missing show it disabled with the reason (QA BUG-001).
@@ -46,11 +64,47 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
           {rooms.length === 0 ? "Chưa có phòng trống" : "Chưa có khách nào chờ ký hợp đồng"}
         </p>
       ) : null}
+
+      {active.length ? (
+        <HeroCard className="mb-5 grid animate-fade-up gap-5 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div className="relative">
+            <p className="text-[15px] font-semibold text-hero-muted">Tiền phòng mỗi tháng từ {active.length} hợp đồng đang hiệu lực</p>
+            <p className="mt-1.5 font-display text-[36px] font-extrabold leading-none tracking-tight tabular-nums sm:text-[44px]">
+              <AnimatedNumber value={monthlyRent} />
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <HeroChip>
+                <Users className="size-4" aria-hidden /> {occupants} người đang ở
+              </HeroChip>
+              <HeroChip>
+                <FileSignature className="size-4" aria-hidden /> {active.filter((c) => c.signed_at).length} đã ký số
+              </HeroChip>
+            </div>
+          </div>
+          <Link
+            href="/dashboard/contracts?status=expiring"
+            className={cn(
+              "motion-press relative flex items-center gap-3 rounded-2xl px-4 py-3 ring-1 ring-inset transition-colors",
+              expiring.length ? "bg-surface text-foreground ring-transparent shadow-card hover:shadow-lift" : "bg-hero-foreground/10 text-hero-foreground ring-hero-foreground/20",
+            )}
+          >
+            <span className={cn("grid size-11 place-items-center rounded-xl", expiring.length ? "bg-coral-soft text-coral-strong" : "bg-hero-foreground/15")}>
+              <CalendarClock className="size-5" aria-hidden />
+            </span>
+            <span className="leading-tight">
+              <span className="block font-display text-[22px] font-extrabold tabular-nums">{expiring.length}</span>
+              <span className="text-[13px] font-semibold">sắp hết hạn ({EXPIRING_DAYS} ngày)</span>
+            </span>
+          </Link>
+        </HeroCard>
+      ) : null}
+
       <FilterChips
         label="Lọc theo trạng thái"
         className="mb-4"
         items={[
-          { href: "/dashboard/contracts", label: "Tất cả", count: all.length, active: !status },
+          { href: "/dashboard/contracts", label: "Tất cả", count: all.length, active: !status && !expiringFilter },
+          { href: "/dashboard/contracts?status=expiring", label: "Sắp hết hạn", count: expiring.length, active: expiringFilter },
           ...CONTRACT_STATUSES.filter((s) => s === status || all.some((c) => c.status === s)).map((s) => ({
             href: `/dashboard/contracts?status=${s}`,
             label: CONTRACT_STATUS[s].label,
@@ -61,29 +115,37 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
       />
       {contracts.length === 0 ? (
         <Card>
-          <EmptyState icon={FileSignature} title="Không có hợp đồng" />
+          <EmptyState
+            icon={expiringFilter ? CalendarClock : FileSignature}
+            title={expiringFilter ? "Không có hợp đồng sắp hết hạn" : "Không có hợp đồng"}
+            description={expiringFilter ? `Không hợp đồng nào kết thúc trong ${EXPIRING_DAYS} ngày tới.` : "Hợp đồng mới sẽ hiện ở đây sau khi bạn tạo."}
+          />
         </Card>
       ) : (
         <Stagger as="ul" className="grid gap-3 lg:grid-cols-2">
           {contracts.map((c) => {
             const signed = c.status === "active" && c.signed_at;
+            const soon = isExpiring(c);
             return (
               <li key={c.id}>
-                <Card className="flex h-full flex-col gap-3 p-4">
+                <Card interactive accent={soon ? "coral" : c.status === "active" ? "info" : undefined} className="flex h-full flex-col gap-3 p-4 pt-5">
                   <div className="flex items-start gap-3">
-                    <RoomChip code={c.roomCode} tone="navy" />
+                    <RoomChip code={c.roomCode} tone={c.status === "active" ? "sky" : "gray"} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[17px] font-semibold">{c.primaryTenantName}</p>
                       <p className="text-[13px] text-muted-foreground-subtle">
                         {c.contract_no} · {c.occupantCount} người · {c.buildingName}
                       </p>
                     </div>
-                    <span className="shrink-0 text-right font-semibold tabular-nums">{formatVND(c.rent_amount)}</span>
+                    <span className="shrink-0 text-right">
+                      <span className="block font-bold tabular-nums">{formatVND(c.rent_amount)}</span>
+                      <span className="text-[12px] text-muted-foreground">/tháng · cọc {formatVND(c.deposit_amount)}</span>
+                    </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {signed ? (
                       <VerifiedBadge tone="primary" label={`Hợp đồng ${c.contract_no} đã ký, hiệu lực đến ${formatDate(c.end_date)}`}>
-                        Đã ký · hiệu lực đến {formatDate(c.end_date)}
+                        Đã ký · đến {formatDate(c.end_date)}
                       </VerifiedBadge>
                     ) : (
                       <StatusBadge status={c.status} map={CONTRACT_STATUS} />
@@ -94,9 +156,16 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                     <span className="flex min-w-0 items-center gap-2 text-[15px] text-muted-foreground-subtle">
                       <Avatar name={c.primaryTenantName} className="size-8" />
-                      {formatDate(c.start_date)} – {formatDate(c.end_date)}
+                      <span className="tabular-nums">
+                        {formatDate(c.start_date)} – {formatDate(c.end_date)}
+                      </span>
                     </span>
-                    {c.status === "active" ? <ContactButtons phone={c.primaryTenantPhone} name={c.primaryTenantName} /> : null}
+                    {c.status === "active" ? (
+                      <span className="flex flex-wrap items-center gap-1">
+                        <ContactButtons phone={c.primaryTenantPhone} name={c.primaryTenantName} />
+                        {canManage ? <TerminateContractButton contractId={c.id} label={`Hợp đồng ${c.contract_no} (phòng ${c.roomCode})`} /> : null}
+                      </span>
+                    ) : null}
                   </div>
                 </Card>
               </li>

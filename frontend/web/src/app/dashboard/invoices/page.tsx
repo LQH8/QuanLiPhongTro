@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { ChevronRight, ReceiptText, Wallet } from "lucide-react";
+import { ChevronRight, ReceiptText } from "lucide-react";
 import { INVOICE_STATUSES, type InvoiceStatus } from "@smarthost/types";
 import { addMonthsToPeriod, can, formatDate, formatPeriod, formatVND, INVOICE_STATUS, periodOf } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
-import { StatCard } from "@/components/ui/stat-card";
+import { HeroCard } from "@/components/ui/hero-card";
+import { ProgressFill } from "@/components/motion/progress-fill";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { GenerateInvoicesDialog } from "@/components/forms/billing-forms";
@@ -34,6 +35,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const invoices = status ? all.filter((i) => i.status === status) : tab === "unpaid" ? all.filter((i) => OPEN.has(i.status)) : all;
   const page = paginate(invoices, sp(params, "page"));
   const totals = all.reduce((acc, i) => ({ paid: acc.paid + i.paid_amount, due: acc.due + i.outstandingAmount }), { paid: 0, due: 0 });
+  const collectedPct = totals.paid + totals.due > 0 ? Math.round((totals.paid / (totals.paid + totals.due)) * 100) : 100;
   const genBtn = can(user.roles, "invoice.manage") ? <GenerateInvoicesDialog period={current} properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
 
   const href = (over: { status?: string; tab?: string }) => {
@@ -46,17 +48,36 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageHeader title="Hóa đơn" actions={genBtn} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
-        <StatCard label="Đã thu" value={<AnimatedNumber value={totals.paid} />} icon={Wallet} iconTone="green" tone="success" />
-        <StatCard label="Còn phải thu" value={<AnimatedNumber value={totals.due} />} icon={ReceiptText} iconTone="red" tone={totals.due > 0 ? "danger" : "default"} />
-      </div>
+      <HeroCard className="mb-5">
+        <div className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr] lg:items-end">
+          <div>
+            <p className="text-[15px] font-semibold text-hero-muted">Đã thu{period ? ` · ${formatPeriod(period).toLowerCase()}` : ""}</p>
+            <p className="mt-1 font-display text-[32px] font-extrabold leading-none tabular-nums">
+              <AnimatedNumber value={totals.paid} />
+            </p>
+          </div>
+          <div>
+            <p className="text-[15px] font-semibold text-hero-muted">Còn phải thu</p>
+            <p className="mt-1 font-display text-[32px] font-extrabold leading-none tabular-nums">
+              <AnimatedNumber value={totals.due} />
+            </p>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-1">
+            <div className="mb-2 flex justify-between text-[13px] font-semibold text-hero-muted">
+              <span>Tỷ lệ đã thu</span>
+              <span className="tabular-nums text-hero-foreground">{collectedPct}%</span>
+            </div>
+            <ProgressFill percent={collectedPct} label="Tỷ lệ đã thu" className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
+          </div>
+        </div>
+      </HeroCard>
       <FilterChips
         label="Lọc hóa đơn"
         className="mb-4"
         items={[
-          { href: href({ tab: "unpaid" }), label: "Chưa thu", count: all.filter((i) => OPEN.has(i.status)).length, active: tab === "unpaid" },
-          { href: href({ status: "overdue" }), label: "Quá hạn", count: all.filter((i) => i.status === "overdue").length, active: status === "overdue" },
-          { href: href({ status: "paid" }), label: "Đã thu", count: all.filter((i) => i.status === "paid").length, active: status === "paid" },
+          { href: href({ tab: "unpaid" }), label: "Chưa thu", count: all.filter((i) => OPEN.has(i.status)).length, active: tab === "unpaid", tone: "warning" },
+          { href: href({ status: "overdue" }), label: "Quá hạn", count: all.filter((i) => i.status === "overdue").length, active: status === "overdue", tone: "danger" },
+          { href: href({ status: "paid" }), label: "Đã thu", count: all.filter((i) => i.status === "paid").length, active: status === "paid", tone: "success" },
           { href: href({}), label: "Tất cả", count: all.length, active: !status && !tab },
         ]}
       />
@@ -81,8 +102,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                     <Link
                       href={`/dashboard/invoices/${i.id}`}
                       aria-label={`${i.invoice_no}, phòng ${i.roomCode}, ${i.tenantName}, ${formatPeriod(i.period)}, ${formatVND(open ? i.outstandingAmount : i.total_amount)}, ${INVOICE_STATUS[i.status].label}`}
-                      className="flex min-h-16 items-center gap-3 rounded-lg px-3 py-3 hover:bg-surface-muted">
-                      <RoomChip code={i.roomCode} tone={i.status === "overdue" ? "red" : i.status === "paid" ? "green" : "blue"} />
+                      className="group flex min-h-16 items-center gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-surface-muted">
+                      <RoomChip code={i.roomCode} tone={i.status === "overdue" ? "red" : i.status === "paid" ? "green" : i.status === "partially_paid" ? "amber" : i.status === "draft" ? "gray" : "sky"} />
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-2">
                           {/* Overdue: a slow breathing dot (opacity only, 0.5 Hz); the badge still says "Quá hạn". */}
@@ -95,12 +116,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                         </span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1">
-                        <span className={cn("text-[17px] font-semibold tabular-nums", open && i.outstandingAmount > 0 ? "text-danger-strong" : "text-foreground")}>
+                        <span className={cn("text-[17px] font-bold tabular-nums", open && i.outstandingAmount > 0 ? "text-danger-strong" : "text-foreground")}>
                           {formatVND(open ? i.outstandingAmount : i.total_amount)}
                         </span>
                         <StatusBadge status={i.status} map={INVOICE_STATUS} />
                       </span>
-                      <ChevronRight className="hidden size-5 shrink-0 text-muted-foreground sm:block" aria-hidden />
+                      <ChevronRight className="hidden size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden />
                     </Link>
                   </li>
                 );

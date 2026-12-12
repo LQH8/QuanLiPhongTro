@@ -1,93 +1,191 @@
 import Link from "next/link";
-import { Users } from "lucide-react";
-import { can, formatVND } from "@smarthost/shared";
+import { FileSignature, LayoutGrid, List, UserCheck, UserMinus, Users, Wallet } from "lucide-react";
+import { can, formatVND, type StatusMeta } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Segmented } from "@/components/ui/segmented";
+import { DataTable } from "@/components/ui/table";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { CreateTenantDialog } from "@/components/forms/people-forms";
 import { FilterBar } from "@/components/shared/filter-bar";
+import { Stagger } from "@/components/motion/stagger";
 import { ContactButtons } from "@/components/owner/contact-buttons";
 import { FilterChips } from "@/components/owner/filter-chips";
+import { IdCardPreview } from "@/components/owner/id-card-preview";
+import { RoomChip } from "@/components/owner/room-chip";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
 
 export const metadata = { title: "Người thuê" };
+
+type Residency = "renting" | "none";
+const RESIDENCY: Record<Residency, StatusMeta> = {
+  renting: { label: "Đang thuê", tone: "success" },
+  none: { label: "Không có hợp đồng", tone: "neutral" },
+};
 
 export default async function TenantsPage({ searchParams }: { searchParams: SearchParams }) {
   const { user, ds, ownerId } = await ownerContext("tenant.view");
   const params = await searchParams;
   const q = sp(params, "q");
   const status = sp(params, "status") === "inactive" ? "inactive" : sp(params, "status") === "active" ? "active" : undefined;
-  const tenants = await ds.listTenants(ownerId, { search: q, status });
+  const view = sp(params, "view") === "table" ? "table" : "cards";
+  const [tenants, everyone] = await Promise.all([ds.listTenants(ownerId, { search: q, status }), ds.listTenants(ownerId)]);
   const page = paginate(tenants, sp(params, "page"));
   const createBtn = can(user.roles, "tenant.manage") ? <CreateTenantDialog /> : null;
-  const href = (s?: string) => {
+  const href = (next: { status?: string; view?: string }) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
+    const s = "status" in next ? next.status : status;
+    const v = "view" in next ? next.view : view;
     if (s) p.set("status", s);
+    if (v === "table") p.set("view", "table");
     const str = p.toString();
     return str ? `/dashboard/tenants?${str}` : "/dashboard/tenants";
   };
+  const renting = everyone.filter((t) => t.activeContractId).length;
+  const inDebt = everyone.filter((t) => t.outstandingAmount > 0);
+  const debtTotal = inDebt.reduce((s, t) => s + t.outstandingAmount, 0);
+
   return (
     <>
-      <PageHeader title="Khách thuê" actions={createBtn} />
-      <FilterChips
-        label="Lọc khách thuê"
-        className="mb-4"
-        items={[
-          { href: href(), label: "Tất cả", active: !status },
-          { href: href("active"), label: "Đang thuê", active: status === "active" },
-          { href: href("inactive"), label: "Đã chuyển đi", active: status === "inactive" },
-        ]}
-      />
+      <PageHeader title="Khách thuê" eyebrow={`${everyone.length} người · ${renting} đang thuê`} actions={createBtn} />
+
+      {/* Summary strip: three different facts, three different shapes */}
+      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+        <div className="flex items-center gap-3 rounded-2xl bg-brand-soft px-4 py-3 ring-1 ring-inset ring-brand/15">
+          <IconTile icon={UserCheck} tone="teal" />
+          <p className="leading-tight">
+            <span className="block font-display text-[24px] font-extrabold tabular-nums text-brand-strong">{renting}</span>
+            <span className="text-[13px] font-medium text-brand-strong">đang ở trong phòng</span>
+          </p>
+        </div>
+        <Link href={href({ status: "inactive" })} className="motion-press flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-card hover:shadow-lift">
+          <IconTile icon={UserMinus} tone="gray" />
+          <p className="leading-tight">
+            <span className="block font-display text-[24px] font-extrabold tabular-nums">{everyone.length - renting}</span>
+            <span className="text-[13px] text-muted-foreground-subtle">không có hợp đồng</span>
+          </p>
+        </Link>
+        <div className="flex items-center gap-3 rounded-2xl bg-danger-soft px-4 py-3 ring-1 ring-inset ring-danger/15">
+          <IconTile icon={Wallet} tone="red" />
+          <p className="min-w-0 leading-tight">
+            <span className="block truncate font-display text-[20px] font-extrabold tabular-nums text-danger-strong">{formatVND(debtTotal)}</span>
+            <span className="text-[13px] font-medium text-danger-strong">{inDebt.length} người còn nợ</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <FilterChips
+          label="Lọc khách thuê"
+          items={[
+            { href: href({ status: undefined }), label: "Tất cả", active: !status },
+            { href: href({ status: "active" }), label: "Đang thuê", active: status === "active" },
+            { href: href({ status: "inactive" }), label: "Đã chuyển đi", active: status === "inactive" },
+          ]}
+        />
+        <Segmented
+          label="Cách hiển thị"
+          size="sm"
+          value={view}
+          items={[
+            { value: "cards", label: <><LayoutGrid className="size-4" aria-hidden /> Thẻ</>, href: href({ view: "cards" }) },
+            { value: "table", label: <><List className="size-4" aria-hidden /> Bảng</>, href: href({ view: "table" }) },
+          ]}
+        />
+      </div>
+
       <Card>
         <FilterBar
           action="/dashboard/tenants"
           search={{ name: "q", placeholder: "Tìm tên, số điện thoại…", defaultValue: q }}
-          extra={status ? <input type="hidden" name="status" value={status} /> : null}
+          extra={
+            <>
+              {status ? <input type="hidden" name="status" value={status} /> : null}
+              {view === "table" ? <input type="hidden" name="view" value="table" /> : null}
+            </>
+          }
         />
         {tenants.length === 0 ? (
-          <EmptyState icon={Users} title="Chưa có khách thuê" action={createBtn} />
+          <EmptyState
+            icon={Users}
+            title={q || status ? "Không tìm thấy khách thuê" : "Chưa có khách thuê"}
+            description={q || status ? "Thử bỏ bộ lọc hoặc tìm bằng số điện thoại." : "Thêm khách thuê để lập hợp đồng và gửi hóa đơn."}
+            action={createBtn}
+          />
+        ) : view === "table" ? (
+          <>
+            <DataTable
+              caption="Danh sách khách thuê"
+              rows={page.items}
+              rowKey={(t) => t.id}
+              columns={[
+                {
+                  key: "name",
+                  header: "Khách thuê",
+                  primary: true,
+                  cell: (t) => (
+                    <span className="flex items-center gap-2.5">
+                      <Avatar name={t.full_name} className="size-10 text-sm" />
+                      <span>
+                        <span className="block font-semibold">{t.full_name}</span>
+                        <span className="block text-[13px] tabular-nums text-muted-foreground-subtle">{t.phone}</span>
+                      </span>
+                    </span>
+                  ),
+                },
+                { key: "room", header: "Phòng", cell: (t) => (t.roomCode ? <span className="font-semibold">{t.roomCode}</span> : "—") },
+                { key: "id", header: "Giấy tờ", hideOnMobile: true, cell: (t) => <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} /> },
+                { key: "status", header: "Trạng thái", cell: (t) => <StatusBadge status={t.activeContractId ? "renting" : "none"} map={RESIDENCY} /> },
+                {
+                  key: "debt",
+                  header: "Còn nợ",
+                  align: "right",
+                  cell: (t) => (t.outstandingAmount ? <span className="font-semibold tabular-nums text-danger-strong">{formatVND(t.outstandingAmount)}</span> : <span className="text-muted-foreground">—</span>),
+                },
+              ]}
+            />
+            <Pagination {...page} basePath="/dashboard/tenants" params={{ q, status, view: "table" }} />
+          </>
         ) : (
           <>
-            <ul className="divide-y divide-border px-2 py-1" aria-label="Danh sách khách thuê">
+            <Stagger as="ul" className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Danh sách khách thuê">
               {page.items.map((t) => (
-                <li key={t.id} className="flex flex-col gap-3 px-3 py-3.5 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <Avatar name={t.full_name} className="size-11 text-[15px]" />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="truncate text-[17px] font-semibold">{t.full_name}</span>
-                        {t.activeContractId ? <Badge tone="success">Đang thuê</Badge> : <Badge>Không có hợp đồng</Badge>}
-                      </p>
-                      <p className="text-[15px] text-muted-foreground-subtle">
-                        <span className="tabular-nums">{t.phone}</span>
-                        {t.roomCode ? ` · Phòng ${t.roomCode}` : ""}
-                        {t.id_number_last4 ? <span className="hidden md:inline"> · CCCD •••• {t.id_number_last4}</span> : null}
-                      </p>
+                <li key={t.id}>
+                  <article className="motion-lift flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
+                    <div className="flex items-start gap-3">
+                      <Avatar name={t.full_name} className="size-12 text-[15px]" />
+                      <div className="min-w-0 flex-1">
+                        <h2 className="truncate text-[17px] font-semibold">{t.full_name}</h2>
+                        <p className="text-[15px] tabular-nums text-muted-foreground-subtle">{t.phone}</p>
+                      </div>
+                      {t.roomCode ? <RoomChip code={t.roomCode} tone="teal" className="h-10 min-w-12 text-sm" /> : null}
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    {t.outstandingAmount ? (
-                      <span className="text-right">
-                        <span className="block text-[13px] text-muted-foreground-subtle">Còn nợ</span>
-                        <span className="font-semibold tabular-nums text-danger-strong">{formatVND(t.outstandingAmount)}</span>
-                      </span>
-                    ) : null}
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={t.activeContractId ? "renting" : "none"} map={RESIDENCY} />
+                      {t.outstandingAmount ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-danger-strong">
+                          Còn nợ {formatVND(t.outstandingAmount)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} />
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                       <ContactButtons phone={t.phone} name={t.full_name} />
                       {t.activeContractId ? (
-                        <Link href="/dashboard/contracts" className="hidden min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-secondary hover:bg-surface-muted lg:inline-flex">
-                          Hợp đồng
+                        <Link href="/dashboard/contracts?status=active" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-secondary hover:bg-secondary-soft">
+                          <FileSignature className="size-4" aria-hidden /> Hợp đồng
                         </Link>
                       ) : null}
                     </div>
-                  </div>
+                  </article>
                 </li>
               ))}
-            </ul>
+            </Stagger>
             <Pagination {...page} basePath="/dashboard/tenants" params={{ q, status }} />
           </>
         )}

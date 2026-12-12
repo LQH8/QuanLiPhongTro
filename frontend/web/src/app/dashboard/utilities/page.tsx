@@ -1,14 +1,15 @@
-import { CircleCheck, Gauge } from "lucide-react";
+import { CircleCheck, Droplets, Gauge, Layers, Zap } from "lucide-react";
 import type { UtilityReadingListItem } from "@smarthost/types";
 import { addMonthsToPeriod, can, formatPeriod, periodOf, UTILITY_LABEL } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
-import { IconTile } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { Badge } from "@/components/ui/badge";
-import { GenerateInvoicesDialog, QuickReadingForm, RecordReadingDialog } from "@/components/forms/billing-forms";
+import { GenerateInvoicesDialog, MeterIcon, QuickReadingForm, RecordReadingDialog } from "@/components/forms/billing-forms";
+import { Segmented } from "@/components/ui/segmented";
+import { MeterScanDialog } from "@/components/owner/meter-scan-dialog";
+import { isDemoMode } from "@/lib/env";
 import { FilterBar } from "@/components/shared/filter-bar";
-import { FilterChips } from "@/components/owner/filter-chips";
 import { RoomChip } from "@/components/owner/room-chip";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { ProgressFill } from "@/components/motion/progress-fill";
@@ -57,58 +58,84 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
       rooms={rooms.map((r) => ({ id: r.id, label: `${r.code} · ${r.buildingName}`, lastElectricity: last(r.id, "electricity"), lastWater: last(r.id, "water") }))}
     />
   );
+  const scanBtn = (
+    <MeterScanDialog
+      period={period}
+      demo={isDemoMode()}
+      rooms={rooms.map((r) => ({
+        id: r.id,
+        label: `${r.code} · ${r.buildingName}`,
+        lastElectricity: last(r.id, "electricity"),
+        lastWater: last(r.id, "water"),
+        usageElectricity: prevOf(r.id, "electricity")?.consumption,
+        usageWater: prevOf(r.id, "water")?.consumption,
+      }))}
+    />
+  );
+  const doneOf = (t: UType) => rooms.filter((r) => saved(r.id, t)).length;
   const genBtn = canInvoice ? <GenerateInvoicesDialog period={period} properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
   const href = (t?: UType) => `/dashboard/utilities?period=${period}${t ? `&type=${t}` : ""}`;
 
   return (
     <>
-      <PageHeader title="Điện nước" eyebrow={formatPeriod(period)} actions={rooms.length ? recordBtn : null} />
+      <PageHeader title="Điện nước" eyebrow={formatPeriod(period)} actions={rooms.length ? (
+          <>
+            {scanBtn}
+            {recordBtn}
+          </>
+        ) : null} />
 
       {rows.length ? (
-        <div
-          className={cn(
-            "mb-4 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center",
-            missing > 0 ? "border-warning/40 bg-warning-soft" : "border-success/35 bg-success-soft",
-          )}
-          role="status"
-        >
-          {missing > 0 ? (
-            <IconTile icon={Gauge} tone="amber" className="bg-surface" />
-          ) : (
-            // Every meter recorded: the Homi window turns green and a check draws in (static under reduced motion).
-            <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-primary">
-              <LogoMark variant="success" className="size-8" />
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className={cn("text-[17px] font-semibold", missing > 0 ? "text-warning-strong" : "text-success-strong")}>
-              {missing > 0 ? `Còn ${missing} chỉ số chưa ghi` : "Đã ghi đủ chỉ số"}
-            </p>
-            {rooms.length ? (
-              <div className="mt-1.5 flex items-center gap-3">
-                <ProgressFill
-                  percent={(doneRooms / rooms.length) * 100}
-                  label="Tiến độ ghi chỉ số"
-                  tone={missing > 0 ? "warning" : "success"}
-                  className="max-w-64 flex-1 bg-surface"
-                />
-                <span className="shrink-0 text-[13px] font-medium tabular-nums text-muted-foreground-subtle">
-                  Đã ghi {doneRooms}/{rooms.length} phòng
+        <Card className={cn("surface-tint mb-4 grid gap-4 p-4 sm:p-5 lg:grid-cols-[1.2fr_1fr_1fr_auto] lg:items-center", missing === 0 && "ring-1 ring-inset ring-success/30")}>
+          <div className="flex items-center gap-3" role="status">
+            {missing > 0 ? (
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-coral-soft text-coral-strong">
+                <Gauge className="size-6" aria-hidden />
+              </span>
+            ) : (
+              // Every meter recorded: the Homi window turns green and a check draws in (static under reduced motion).
+              <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-primary shadow-card">
+                <LogoMark variant="success" className="size-8" />
+              </span>
+            )}
+            <div>
+              <p className={cn("font-display text-[19px] font-bold", missing > 0 ? "text-coral-strong" : "text-success-strong")}>
+                {missing > 0 ? `Còn ${missing} chỉ số chưa ghi` : "Đã ghi đủ chỉ số"}
+              </p>
+              <p className="text-[13px] font-medium tabular-nums text-muted-foreground-subtle">Đã ghi đủ {doneRooms}/{rooms.length} phòng</p>
+            </div>
+          </div>
+          {(["electricity", "water"] as const).map((t) => (
+            <div key={t} className="min-w-0">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <MeterIcon type={t} /> {t === "electricity" ? "Điện" : "Nước"}
+                </span>
+                <span className="tabular-nums text-muted-foreground-subtle">
+                  {doneOf(t)}/{rooms.length}
                 </span>
               </div>
-            ) : null}
-          </div>
-          {genBtn}
-        </div>
+              <ProgressFill
+                percent={rooms.length ? (doneOf(t) / rooms.length) * 100 : 0}
+                label={`Tiến độ ghi ${t === "electricity" ? "điện" : "nước"}`}
+                barClassName={t === "electricity" ? "bg-coral" : "bg-info"}
+                className="h-2.5 bg-surface"
+              />
+            </div>
+          ))}
+          {genBtn ? <div className="lg:justify-self-end">{genBtn}</div> : null}
+        </Card>
       ) : null}
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <FilterChips
+        <Segmented
           label="Loại chỉ số"
+          value={utilityType ?? "all"}
+          className="self-start"
           items={[
-            { href: href(), label: "Điện và nước", active: !utilityType },
-            { href: href("electricity"), label: "Điện", active: utilityType === "electricity" },
-            { href: href("water"), label: "Nước", active: utilityType === "water" },
+            { value: "all", href: href(), label: "Điện và nước", icon: <Layers className="size-4" aria-hidden />, tone: "brand" },
+            { value: "electricity", href: href("electricity"), label: "Điện", icon: <Zap className="size-4" aria-hidden />, tone: "coral" },
+            { value: "water", href: href("water"), label: "Nước", icon: <Droplets className="size-4" aria-hidden />, tone: "info" },
           ]}
         />
         <div className="[&>form]:border-0 [&>form]:p-0">
@@ -128,9 +155,9 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
         <MeterList className="grid gap-3 2xl:grid-cols-2">
           {rows.map((room) => (
             <MeterRow key={room.id} id={room.id}>
-              <Card className="flex flex-col gap-4 p-4 sm:flex-row">
+              <Card className="flex flex-col gap-4 p-4 transition-shadow focus-within:shadow-lift sm:flex-row">
                 <div className="flex items-center gap-3 sm:w-44 sm:flex-col sm:items-start sm:gap-1.5">
-                  <RoomChip code={room.code} tone="amber" />
+                  <RoomChip code={room.code} tone={types.every((t) => saved(room.id, t)) ? "green" : "teal"} />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{room.tenant ?? "Không có khách"}</span>
                     <span className="block text-[13px] text-muted-foreground-subtle">{room.building}</span>
@@ -169,12 +196,15 @@ function SavedReading({ reading: r }: { reading: UtilityReadingListItem }) {
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        <span className="font-semibold text-foreground">{meta.label}</span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+          <MeterIcon type={r.utility_type} />
+          {meta.label}
+        </span>
         <span className="text-muted-foreground-subtle">
           Cũ <span className="font-semibold tabular-nums text-foreground">{r.previous_value.toLocaleString("vi-VN")}</span>
         </span>
       </div>
-      <div className="mt-1.5 flex min-h-12 items-center rounded-lg bg-surface-muted px-3">
+      <div className={cn("mt-1.5 flex min-h-12 items-center rounded-xl px-3", r.utility_type === "water" ? "bg-info-soft/60" : "bg-coral-soft/60")}>
         <span className="text-[20px] font-semibold tabular-nums">{r.current_value.toLocaleString("vi-VN")}</span>
       </div>
       <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground-subtle">

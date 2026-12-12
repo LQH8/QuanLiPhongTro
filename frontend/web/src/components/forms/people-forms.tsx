@@ -1,12 +1,15 @@
 "use client";
 
 import { contractInputSchema, employeeInviteSchema, tenantInputSchema, type ContractInput, type EmployeeInviteInput, type TenantInput } from "@smarthost/schemas";
+import { FileX2, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatVND, todayVN, addDays } from "@smarthost/shared";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
-import { createContractAction, createTenantAction, inviteEmployeeAction } from "@/lib/server/owner-actions";
+import { createContractAction, createTenantAction, inviteEmployeeAction, terminateContractAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberValue, useActionForm } from "./use-action-form";
+import { numberValue, toastResult, useActionForm } from "./use-action-form";
 
 export function CreateTenantDialog() {
   return (
@@ -52,18 +55,25 @@ function TenantForm({ onDone }: { onDone: () => void }) {
       <FormField id="t-address" label="Địa chỉ thường trú" error={errorOf("permanentAddress")} className="sm:col-span-2">
         <Input {...r("permanentAddress")} />
       </FormField>
-      <FormField id="t-cccd" label="Số CCCD" hint="12 chữ số — không lưu dạng rõ" error={errorOf("idNumber")}>
-        <Input {...r("idNumber", opt)} inputMode="numeric" autoComplete="off" />
-      </FormField>
-      <div className="flex flex-col justify-end gap-1.5">
-        <div className="flex items-start gap-2">
-          <Checkbox id="t-consent" {...r("idConsent")} aria-invalid={errorOf("idConsent") ? true : undefined} />
-          <Label htmlFor="t-consent" className="font-normal leading-snug">
-            Người thuê đồng ý cho lưu thông tin CCCD phục vụ đăng ký tạm trú
-          </Label>
+      <fieldset className="grid gap-4 rounded-2xl bg-info-soft/60 p-4 ring-1 ring-inset ring-info/20 sm:col-span-2 sm:grid-cols-2">
+        <legend className="sr-only">Căn cước công dân</legend>
+        <p className="flex items-start gap-2 text-[14px] font-semibold text-info-strong sm:col-span-2" aria-hidden>
+          <ShieldCheck className="mt-0.5 size-[18px] shrink-0" />
+          CCCD được mã hóa một chiều — Homi chỉ giữ 4 số cuối để đối chiếu.
+        </p>
+        <FormField id="t-cccd" label="Số CCCD" hint="12 chữ số — không lưu dạng rõ" error={errorOf("idNumber")}>
+          <Input {...r("idNumber", opt)} inputMode="numeric" autoComplete="off" />
+        </FormField>
+        <div className="flex flex-col justify-end gap-1.5">
+          <div className="flex min-h-11 items-start gap-2 rounded-xl bg-surface p-3">
+            <Checkbox id="t-consent" {...r("idConsent")} aria-invalid={errorOf("idConsent") ? true : undefined} />
+            <Label htmlFor="t-consent" className="font-normal leading-snug">
+              Người thuê đồng ý cho lưu thông tin CCCD phục vụ đăng ký tạm trú
+            </Label>
+          </div>
+          {errorOf("idConsent") ? <p role="alert" className="text-xs font-medium text-danger-strong">{errorOf("idConsent")}</p> : null}
         </div>
-        {errorOf("idConsent") ? <p role="alert" className="text-xs font-medium text-danger-strong">{errorOf("idConsent")}</p> : null}
-      </div>
+      </fieldset>
       <FormField id="t-ec-name" label="Người liên hệ khẩn cấp" error={errorOf("emergencyContactName")}>
         <Input {...r("emergencyContactName")} />
       </FormField>
@@ -216,5 +226,24 @@ function EmployeeForm({ properties, onDone }: { properties: Array<{ id: string; 
         <FormActions pending={pending} submitLabel="Gửi lời mời" onCancel={onDone} />
       </div>
     </form>
+  );
+}
+
+/** "Chấm dứt hợp đồng" (thanh lý hôm nay). Reason required; the DB function re-checks role + contract state. */
+export function TerminateContractButton({ contractId, label }: { contractId: string; label: string }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" size="sm" className="text-danger-strong hover:bg-danger-soft">
+          <FileX2 /> Chấm dứt
+        </Button>
+      }
+      title="Chấm dứt hợp đồng?"
+      description={`${label} sẽ được thanh lý từ hôm nay. Phòng trở về trạng thái trống; hóa đơn và lịch sử thanh toán được giữ nguyên.`}
+      confirmLabel="Chấm dứt hợp đồng"
+      reasonLabel="Lý do thanh lý"
+      minReason={5}
+      onConfirm={async (reason) => toastResult(await terminateContractAction({ contractId, terminatedOn: todayVN(), reason }), "Đã chấm dứt hợp đồng")}
+    />
   );
 }

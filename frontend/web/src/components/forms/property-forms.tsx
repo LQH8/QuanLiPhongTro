@@ -3,9 +3,12 @@
 import { buildingInputSchema, propertyInputSchema, type BuildingInput, type PropertyInput } from "@smarthost/schemas";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { createBuildingAction, createPropertyAction } from "@/lib/server/owner-actions";
+import { Archive } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { archivePropertyAction, createBuildingAction, createPropertyAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberValue, useActionForm } from "./use-action-form";
+import { numberValue, toastResult, useActionForm } from "./use-action-form";
 
 export function CreatePropertyDialog() {
   return (
@@ -88,5 +91,22 @@ function BuildingForm({ properties, onDone }: { properties: Array<{ id: string; 
         <FormActions pending={pending} submitLabel="Lưu tòa nhà" onCancel={onDone} />
       </div>
     </form>
+  );
+}
+
+/** "Lưu trữ khu trọ" — hides an active property from daily screens (no delete). Confirm first. */
+export function ArchivePropertyButton({ propertyId, name }: { propertyId: string; name: string }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" className="text-muted-foreground-subtle">
+          <Archive /> Lưu trữ
+        </Button>
+      }
+      title={`Lưu trữ ${name}?`}
+      description="Khu trọ sẽ chuyển sang trạng thái “Đã lưu trữ” và không hiện trong việc hằng ngày. Dữ liệu phòng, hợp đồng, hóa đơn vẫn được giữ nguyên."
+      confirmLabel="Lưu trữ khu trọ"
+      onConfirm={async () => toastResult(await archivePropertyAction({ propertyId }), "Đã lưu trữ khu trọ")}
+    />
   );
 }

@@ -25,7 +25,19 @@ export default async function AdminSettingsPage() {
   const ready = checks.filter(([, ok]) => ok).length;
   return (
     <>
-      <AdminTitle title="Cấu hình" icon={Settings} tone="gray" sub={`${ready}/${checks.length} mục đã cấu hình · chỉ xem`} />
+      <AdminTitle title="Cấu hình nền tảng" icon={Settings} tone="navy" sub={`${ready}/${checks.length} mục đã cấu hình · chỉ xem`} />
+      <Card className="mb-5 p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="font-display text-lg font-bold text-primary">Mức sẵn sàng vận hành</p>
+          <p className="font-display text-[22px] font-extrabold tabular-nums">
+            {ready}/{checks.length}
+          </p>
+        </div>
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-surface-muted" aria-hidden>
+          <div className={ready === checks.length ? "h-full rounded-full bg-success" : "h-full rounded-full bg-warning"} style={{ width: `${Math.round((ready / checks.length) * 100)}%` }} />
+        </div>
+        <p className="mt-2 text-[14px] text-muted-foreground-subtle">Giá trị bí mật không bao giờ hiển thị ở đây — chỉ cho biết đã cấu hình hay chưa.</p>
+      </Card>
       <Card>
         <Stagger as="ul" className="divide-y divide-border">
           {checks.map(([label, ok, detail]) => (

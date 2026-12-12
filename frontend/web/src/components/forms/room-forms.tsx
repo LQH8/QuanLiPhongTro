@@ -6,10 +6,13 @@ import { ROOM_STATUS } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { createRoomAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
+import { createRoomAction, createRoomQrAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
+import { Download, Printer, QrCode } from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberOrNull, numberValue, toastResult, useActionForm } from "./use-action-form";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 
 export interface BuildingOption {
   id: string;
@@ -106,5 +109,74 @@ export function RoomStatusControl({ roomId, current }: { roomId: string; current
         </Button>
       ))}
     </div>
+  );
+}
+
+/**
+ * "In mã QR phòng": creates a fresh room QR (server: random token, only its hash stored) and shows a printable
+ * card. The link is shown once — print or download it now. Demo mode shows a labelled sample card.
+ */
+export function RoomQrButton({ roomId, roomCode, buildingName }: { roomId: string; roomCode: string; buildingName: string }) {
+  const [pending, start] = useTransition();
+  const [card, setCard] = useState<{ url: string; qr: string; sample: boolean } | null>(null);
+  const create = () =>
+    start(async () => {
+      const r = await createRoomQrAction({ roomId, purpose: "room_info" });
+      if (r.ok) setCard(r.data);
+      else toastResult(r, "");
+    });
+  const print = () => {
+    if (!card) return;
+    const w = window.open("", "_blank", "width=480,height=640");
+    if (!w) return;
+    const doc = w.document;
+    doc.title = `Mã QR phòng ${roomCode}`;
+    const img = doc.createElement("img");
+    img.src = card.qr;
+    img.alt = `Mã QR phòng ${roomCode}`;
+    img.style.cssText = "width:300px;display:block;margin:24px auto 8px";
+    const h = doc.createElement("h1");
+    h.textContent = `Phòng ${roomCode}`;
+    h.style.cssText = "font:800 32px system-ui;text-align:center;margin:24px 0 0";
+    const p = doc.createElement("p");
+    p.textContent = `${buildingName} · Quét để xem hóa đơn, báo hỏng`;
+    p.style.cssText = "font:500 15px system-ui;text-align:center;margin:0";
+    doc.body.append(h, p, img);
+    img.onload = () => w.print();
+  };
+  return (
+    <>
+      <Button variant="secondary" onClick={create} loading={pending}>
+        <QrCode /> In mã QR phòng
+      </Button>
+      <Dialog open={!!card} onOpenChange={(o) => !o && setCard(null)}>
+        <DialogContent title={`Mã QR phòng ${roomCode}`} description={card?.sample ? "Mẫu minh họa (demo) — mã thật chỉ tạo được khi kết nối Supabase." : "Liên kết chỉ hiện một lần. In hoặc tải về ngay."} size="sm">
+          {card ? (
+            <div className="grid gap-4">
+              <div className="surface-hero rounded-3xl p-5 text-center">
+                <div className="relative flex items-center justify-center gap-2 font-display text-lg font-extrabold">
+                  <LogoMark className="size-7" /> Phòng {roomCode}
+                </div>
+                <p className="relative text-sm text-hero-muted">{buildingName}</p>
+                {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
+                <img src={card.qr} alt={`Mã QR phòng ${roomCode}`} className="relative mx-auto mt-4 w-56 rounded-2xl bg-qr-paper p-2" />
+                <p className="relative mt-3 text-[13px] font-semibold text-hero-muted">Quét để xem hóa đơn · báo hỏng</p>
+              </div>
+              {card.sample ? <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px] font-semibold text-warning-strong">Mẫu (demo) — không dùng được để dán phòng.</p> : null}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button asChild variant="outline">
+                  <a href={card.qr} download={`homi-qr-${roomCode}.png`}>
+                    <Download /> Tải ảnh
+                  </a>
+                </Button>
+                <Button onClick={print}>
+                  <Printer /> In thẻ
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

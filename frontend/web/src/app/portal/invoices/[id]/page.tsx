@@ -1,20 +1,42 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ShieldCheck } from "lucide-react";
+import { formatPeriod } from "@smarthost/shared";
 import { InvoiceDetailView } from "@/components/shared/invoice-detail";
+import { PaidPreview } from "@/components/portal/paid-preview";
 import { tenantContext } from "@/lib/page";
+import { isDemoMode } from "@/lib/env";
 
 export default async function PortalInvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { user, ds } = await tenantContext();
   const invoice = await ds.getTenantInvoice(user.id, id);
   if (!invoice) notFound();
+  const payable = invoice.outstandingAmount > 0 && Boolean(invoice.bankAccount);
   return (
     <>
-      <Link href="/portal/invoices" className="mb-3 inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold text-secondary hover:underline">
+      <Link href="/portal/invoices" className="mb-3 inline-flex min-h-11 items-center gap-1 rounded-lg pr-2 text-[15px] font-semibold text-secondary hover:text-secondary-hover">
         <ChevronLeft className="size-5" aria-hidden /> Hóa đơn
       </Link>
-      <InvoiceDetailView invoice={invoice} />
+      <div id="pay" className="scroll-mt-28">
+        <InvoiceDetailView invoice={invoice} />
+      </div>
+      {payable ? (
+        <section aria-label="Sau khi chuyển khoản" className="mt-5 grid gap-3 rounded-3xl border border-info/25 bg-info-soft p-5 sm:grid-cols-[1fr_auto] sm:items-center">
+          <p className="flex items-start gap-3 text-[15px] text-info-strong">
+            <ShieldCheck className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <span>
+              <span className="block font-bold">Không cần gửi ảnh chuyển khoản</span>
+              Ngân hàng báo về là hóa đơn tự chuyển sang “Đã thanh toán”, thường trong vài giây.
+            </span>
+          </p>
+          {isDemoMode() ? (
+            <div className="sm:w-72">
+              <PaidPreview amount={invoice.outstandingAmount} period={formatPeriod(invoice.period).toLocaleLowerCase("vi-VN")} />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </>
   );
 }
