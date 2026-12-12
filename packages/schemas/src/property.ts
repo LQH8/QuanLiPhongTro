@@ -36,3 +36,10 @@ export const roomStatusUpdateSchema = z.object({
   roomId: uuidSchema,
   status: z.enum(["vacant", "reserved", "maintenance"]), // "occupied" is set by contract activation only
 });
+
+/** Printed room QR card. The raw token is generated server-side; only its sha256 is stored. */
+export const roomQrCreateSchema = z.object({
+  roomId: uuidSchema,
+  purpose: z.enum(["room_info", "tenant_onboarding", "maintenance_report"]).default("room_info"),
+});
+export type RoomQrCreateInput = z.input<typeof roomQrCreateSchema>;

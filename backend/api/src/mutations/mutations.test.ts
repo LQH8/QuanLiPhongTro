@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RoomService, Service, UtilityRate, UtilityReading } from "@smarthost/types";
 import { FakeDb } from "../testing/fake-supabase";
 import { fromPostgrestError } from "../errors";
-import { buildInvoiceDraftItems, createProperty, createTenant, recordCashPayment } from "./index";
+import { buildInvoiceDraftItems, createProperty, createRoomQrCode, createTenant, recordCashPayment, reversePayment } from "./index";
 
 const uuid = "8b3c1c56-8f4e-4f0e-9d3e-1a2b3c4d5e6f";
 
@@ -60,6 +60,37 @@ describe("mutations", () => {
       invoiceId: uuid, amount: 100000, paidAt: "2026-12-07T10:00:00+07:00", idempotencyKey: uuid,
     });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("room QR codes", () => {
+  it("stores only the token hash, with owner_id from the session", async () => {
+    const db = new FakeDb();
+    const hash = "b".repeat(64);
+    const r = await createRoomQrCode(db.client(), "owner-a", { roomId: uuid, tokenHash: hash, owner_id: "attacker" } as never);
+    expect(r.ok).toBe(true);
+    expect(db.rows("room_qr_codes")[0]).toMatchObject({ owner_id: "owner-a", room_id: uuid, token_hash: hash, purpose: "room_info" });
+  });
+  it("rejects anything that is not a sha256 hex hash (a raw token must never be stored)", async () => {
+    const db = new FakeDb();
+    const r = await createRoomQrCode(db.client(), "owner-a", { roomId: uuid, tokenHash: "raw-token-value" });
+    expect(r.ok).toBe(false);
+    expect(db.rows("room_qr_codes")).toHaveLength(0);
+  });
+});
+
+describe("reversePayment", () => {
+  it("goes through reverse_payment() with a trimmed reason (no direct row update)", async () => {
+    const db = new FakeDb();
+    let args: unknown;
+    db.rpcHandlers.reverse_payment = (a: unknown) => {
+      args = a;
+      return { data: uuid };
+    };
+    const r = await reversePayment(db.client(), "owner-a", { paymentId: uuid, reason: "  Nhầm phòng  " });
+    expect(r.ok).toBe(true);
+    expect(args).toEqual({ p_payment_id: uuid, p_reason: "Nhầm phòng" });
+    expect(db.rows("payments")).toHaveLength(0);
   });
 });
 

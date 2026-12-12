@@ -31,6 +31,7 @@ import {
   propertyInputSchema,
   reviewVerificationSchema,
   roomInputSchema,
+  roomQrCreateSchema,
   roomStatusUpdateSchema,
   tenantInputSchema,
   terminateContractSchema,
@@ -113,6 +114,23 @@ export async function updateProperty(c: Client, ownerId: string, id: string, inp
 
 export async function archiveProperty(c: Client, ownerId: string, id: string): Promise<ActionResult<Id>> {
   return idResult(c.from("properties").update({ status: "archived" }).eq("owner_id", ownerId).eq("id", id).select("id").maybeSingle());
+}
+
+/**
+ * Registers a printed room QR code. The caller generates the random token and passes only its sha256 hex
+ * (`tokenHash`); the raw token is shown once and never stored (room_qr_codes.token_hash).
+ */
+export async function createRoomQrCode(
+  c: Client,
+  ownerId: string,
+  input: { roomId: string; purpose?: "room_info" | "tenant_onboarding" | "maintenance_report"; tokenHash: string },
+): Promise<ActionResult<Id>> {
+  const p = parse(roomQrCreateSchema, input);
+  if (!p.ok) return p.error;
+  if (!/^[0-9a-f]{64}$/.test(input.tokenHash)) return fail("VALIDATION_ERROR", "Mã QR không hợp lệ.");
+  return idResult(
+    c.from("room_qr_codes").insert({ owner_id: ownerId, room_id: p.data.roomId, purpose: p.data.purpose, token_hash: input.tokenHash }).select("id").single(),
+  );
 }
 
 /** Creates the building and its floors (1..floorsCount) atomically. */

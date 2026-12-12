@@ -47,6 +47,9 @@ export const generateInvoicesSchema = z.object({
 export const issueInvoiceSchema = z.object({ invoiceId: uuidSchema, dueDate: isoDateSchema });
 export const voidInvoiceSchema = z.object({ invoiceId: uuidSchema, reason: nonEmpty("Lý do hủy", 500) });
 
+/** Reversal = a compensating entry via reverse_payment(); the payment row is never deleted. */
+export const reversePaymentSchema = z.object({ paymentId: uuidSchema, reason: nonEmpty("Lý do đảo", 500) });
+
 export const cashPaymentSchema = z.object({
   invoiceId: uuidSchema,
   amount: positiveAmountSchema,
