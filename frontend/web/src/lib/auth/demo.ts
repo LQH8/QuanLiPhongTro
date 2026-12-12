@@ -12,10 +12,10 @@ export function isDemoRole(value: string | undefined | null): value is DemoRole 
 /** Sample identities that exist in the demo dataset (backend/api/src/demo/dataset.ts). */
 export function demoSessionUser(role: DemoRole): SessionUser {
   const map: Record<DemoRole, SessionUser> = {
-    OWNER: { id: DEMO_IDS.owner, email: "chunha.demo@smarthost.vn", fullName: "Nguyễn Minh Khoa", roles: ["OWNER"], ownerId: DEMO_IDS.owner },
-    MANAGER: { id: DEMO_IDS.managerUser, email: "quanly.demo@smarthost.vn", fullName: "Lê Quốc Hưng", roles: ["MANAGER"], ownerId: DEMO_IDS.owner },
-    TENANT: { id: DEMO_IDS.tenantUser, email: "nguoithue.demo@smarthost.vn", fullName: "Trần Thu Hà", roles: ["TENANT"], ownerId: null },
-    SUPER_ADMIN: { id: DEMO_IDS.admin, email: "admin.demo@smarthost.vn", fullName: "Quản trị SmartHost", roles: ["SUPER_ADMIN"], ownerId: null },
+    OWNER: { id: DEMO_IDS.owner, email: "chunha.demo@homi.example", fullName: "Nguyễn Minh Khoa", roles: ["OWNER"], ownerId: DEMO_IDS.owner },
+    MANAGER: { id: DEMO_IDS.managerUser, email: "quanly.demo@homi.example", fullName: "Lê Quốc Hưng", roles: ["MANAGER"], ownerId: DEMO_IDS.owner },
+    TENANT: { id: DEMO_IDS.tenantUser, email: "nguoithue.demo@homi.example", fullName: "Trần Thu Hà", roles: ["TENANT"], ownerId: null },
+    SUPER_ADMIN: { id: DEMO_IDS.admin, email: "admin.demo@homi.example", fullName: "Quản trị Homi", roles: ["SUPER_ADMIN"], ownerId: null },
   };
   return map[role];
 }

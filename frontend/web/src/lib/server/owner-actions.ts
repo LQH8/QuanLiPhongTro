@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { mutations, fail } from "@smarthost/api-client";
+import { mutations, fail, fromPostgrestError } from "@smarthost/api-client";
 import {
   buildingInputSchema,
   cashPaymentSchema,
@@ -13,12 +13,17 @@ import {
   generateInvoicesSchema,
   issueInvoiceSchema,
   maintenanceUpdateSchema,
+  ownerVerificationSchema,
   propertyInputSchema,
+  propertyUpdateSchema,
   reversePaymentSchema,
   roomInputSchema,
   roomQrCreateSchema,
   roomStatusUpdateSchema,
+  roomUpdateSchema,
   tenantInputSchema,
+  tenantInviteSchema,
+  tenantUpdateSchema,
   terminateContractSchema,
   utilityReadingInputSchema,
   voidInvoiceSchema,
@@ -26,6 +31,7 @@ import {
 import type { ActionResult } from "@smarthost/types";
 import { isDemoMode, serverEnv } from "@/lib/env";
 import { getSessionUser } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { can } from "@smarthost/shared";
 import { urlQrDataUrl } from "./qr";
 import { guardedAction, requireOwnerId } from "./action";
@@ -43,6 +49,14 @@ function done<T>(paths: string[]) {
 export async function createPropertyAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "property.manage", schema: propertyInputSchema, input }, ({ user, supabase }, raw) =>
     mutations.createProperty(supabase, requireOwnerId(user), raw).then(done(["/dashboard/properties"])),
+  );
+}
+
+export async function updatePropertyAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "property.manage", schema: propertyUpdateSchema, input }, ({ user, supabase }, raw) =>
+    mutations
+      .updateProperty(supabase, requireOwnerId(user), raw.propertyId, raw.data)
+      .then(done(["/dashboard/properties", "/dashboard/buildings"])),
   );
 }
 
@@ -64,6 +78,15 @@ export async function createRoomAction(input: unknown): Promise<ActionResult<Id>
   );
 }
 
+/** Edits room details. Building/property stay fixed (contract & invoice history); the floor must be in the same building (DB FK). */
+export async function updateRoomAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "room.manage", schema: roomUpdateSchema, input }, ({ user, supabase }, raw, parsed) =>
+    mutations
+      .updateRoom(supabase, requireOwnerId(user), parsed.roomId, raw.data)
+      .then(done(["/dashboard/rooms", `/dashboard/rooms/${parsed.roomId}`, "/dashboard"])),
+  );
+}
+
 export async function updateRoomStatusAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "room.manage", schema: roomStatusUpdateSchema, input }, ({ user, supabase }, _raw, parsed) =>
     mutations.updateRoomStatus(supabase, requireOwnerId(user), parsed).then(done(["/dashboard/rooms", `/dashboard/rooms/${parsed.roomId}`])),
@@ -76,6 +99,32 @@ export async function createTenantAction(input: unknown): Promise<ActionResult<I
       return fail("NOT_CONFIGURED", "Chưa cấu hình khóa mã hóa CCCD (ID_NUMBER_HMAC_KEY) — không thể lưu số CCCD.");
     }
     return mutations.createTenant(supabase, requireOwnerId(user), raw, { hashIdNumber }).then(done(["/dashboard/tenants"]));
+  });
+}
+
+/** Edits a renter. An empty CCCD field keeps the stored hash/last4; a new number needs consent + the HMAC key. */
+export async function updateTenantAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "tenant.manage", schema: tenantUpdateSchema, input }, async ({ user, supabase }, raw, parsed) => {
+    if (parsed.data.idNumber && !serverEnv().ID_NUMBER_HMAC_KEY) {
+      return fail("NOT_CONFIGURED", "Chưa cấu hình khóa mã hóa CCCD (ID_NUMBER_HMAC_KEY) — không thể lưu số CCCD.");
+    }
+    return mutations
+      .updateTenant(supabase, requireOwnerId(user), parsed.tenantId, raw.data, { hashIdNumber })
+      .then(done(["/dashboard/tenants"]));
+  });
+}
+
+/**
+ * Invites a renter to use the portal/app: stores a pending invitation for this email (DB: invite_tenant_account —
+ * OWNER/MANAGER of that tenant only, never reveals whether the email is registered). The renter signs up or signs in
+ * with that email and accepts it under "Lời mời". No email is sent from here; the owner shares the returned link.
+ */
+export async function inviteTenantAccountAction(input: unknown): Promise<ActionResult<{ id: string; joinUrl: string }>> {
+  return guardedAction({ capability: "tenant.manage", schema: tenantInviteSchema, input }, async ({ user, supabase }, _raw, parsed) => {
+    const r = await mutations.inviteTenantAccount(supabase, requireOwnerId(user), { tenantId: parsed.tenantId, email: parsed.email });
+    if (!r.ok) return r;
+    revalidatePath("/dashboard/tenants");
+    return { ok: true, data: { id: r.data.id, joinUrl: `${await requestOrigin()}/invitations` } };
   });
 }
 
@@ -138,6 +187,52 @@ export async function inviteEmployeeAction(input: unknown): Promise<ActionResult
   return guardedAction({ capability: "employee.manage", schema: employeeInviteSchema, input }, ({ user, supabase }, raw) =>
     mutations.inviteEmployee(supabase, requireOwnerId(user), raw).then(done(["/dashboard/employees"])),
   );
+}
+
+/**
+ * Owner verification (OWNER only — not managers). Files were uploaded by the browser straight into the private
+ * `verification-documents` bucket under `{ownerId}/verification/…` (storage RLS: only that owner can write there);
+ * the mutation re-checks every path's first segment before inserting the pending request.
+ */
+export async function submitOwnerVerificationAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction(
+    { capability: (u) => u.roles.includes("OWNER"), schema: ownerVerificationSchema, input },
+    ({ user, supabase }, raw) =>
+      mutations.submitOwnerVerification(supabase, requireOwnerId(user), raw).then(done(["/dashboard/settings", "/admin/verifications"])),
+  );
+}
+
+const VERIFICATION_DOC_TTL_SECONDS = 60;
+
+/**
+ * Explicit "Xem giấy tờ" step for a verification document (never rendered inline). Allowed for the OWNER who submitted
+ * it and for platform admins; RLS on owner_verifications + storage enforces the same, this re-checks (defense in depth).
+ * Returns a 60-second signed URL to the private `verification-documents` object. Demo: no real files → `sample`.
+ */
+export async function openVerificationDocumentAction(input: unknown): Promise<ActionResult<{ url: string | null; sample: boolean }>> {
+  const user = await getSessionUser();
+  if (!user) return fail("UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  const isAdmin = can(user.roles, "admin.view");
+  if (!isAdmin && !user.roles.includes("OWNER")) return fail("FORBIDDEN", "Bạn không có quyền xem giấy tờ này.");
+  const parsed = z.object({ verificationId: z.string().uuid(), index: z.number().int().min(0).max(5) }).safeParse(input);
+  if (!parsed.success) return fail("VALIDATION_ERROR", "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại.");
+  if (isDemoMode()) return { ok: true, data: { url: null, sample: true } };
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return fail("NOT_CONFIGURED", "Hệ thống chưa kết nối cơ sở dữ liệu.");
+  const { data, error } = await supabase
+    .from("owner_verifications")
+    .select("owner_id, document_paths")
+    .eq("id", parsed.data.verificationId)
+    .maybeSingle<{ owner_id: string; document_paths: string[] }>();
+  if (error) return fromPostgrestError(error);
+  if (!data || (!isAdmin && data.owner_id !== user.id)) return fail("NOT_FOUND", "Không tìm thấy giấy tờ hoặc bạn không có quyền xem.");
+  const path = data.document_paths[parsed.data.index];
+  // the object must live under the submitting owner's folder (same rule as submitOwnerVerification)
+  if (!path || path.split("/")[0] !== data.owner_id) return fail("NOT_FOUND", "Không tìm thấy giấy tờ hoặc bạn không có quyền xem.");
+  const signed = await supabase.storage.from("verification-documents").createSignedUrl(path, VERIFICATION_DOC_TTL_SECONDS);
+  if (signed.error || !signed.data?.signedUrl) return fail("EXTERNAL_SERVICE_ERROR", "Không mở được giấy tờ lúc này. Vui lòng thử lại.");
+  return { ok: true, data: { url: signed.data.signedUrl, sample: false } };
 }
 
 async function requestOrigin() {
