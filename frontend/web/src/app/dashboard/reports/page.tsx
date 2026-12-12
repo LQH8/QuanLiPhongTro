@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, BarChart3, DoorOpen, ReceiptText, TrendingUp, Wallet } from "lucide-react";
-import { formatPeriod, formatVND, periodOf } from "@smarthost/shared";
+import type { ContractListItem, RevenuePoint } from "@smarthost/types";
+import { addDays, addMonthsToPeriod, formatPeriod, formatVND, periodOf } from "@smarthost/shared";
 import { OccupancyChart, RevenueChart } from "@/components/charts/charts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -9,14 +10,58 @@ import { EmptyState } from "@/components/ui/states";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { DataTable } from "@/components/ui/table";
-import { ownerContext } from "@/lib/page";
+import { Segmented } from "@/components/ui/segmented";
+import { ownerContext, sp, type SearchParams } from "@/lib/page";
 import { cn, formatPercent } from "@/lib/utils";
 
 export const metadata = { title: "Báo cáo" };
 
-export default async function ReportsPage() {
+const RANGES = [6, 12] as const;
+type Range = (typeof RANGES)[number];
+
+/** Drop leading months with nothing issued and nothing collected — the report starts at the first month with data. */
+function trimLeadingEmpty(series: RevenuePoint[]): RevenuePoint[] {
+  const first = series.findIndex((p) => p.invoicedAmount > 0 || p.collectedAmount > 0);
+  return first < 0 ? [] : series.slice(first);
+}
+
+/**
+ * Occupancy for exactly the report's months, so both charts share one range: a room counts as occupied in a month when a
+ * non-draft contract overlaps it (same rule as the Supabase overview series). The current month uses today's room status
+ * (`currentRate` = the "Tỷ lệ lấp đầy hiện tại" card), so the line ends where the card says — a contract past its end date
+ * but not yet closed by the nightly job would otherwise make the two disagree.
+ */
+function occupancyFor(periods: string[], contracts: ContractListItem[], roomCount: number, currentRate: number) {
+  const current = periodOf();
+  return periods.map((period) => {
+    if (period === current) return { period, occupancyRate: currentRate };
+    const monthEnd = addDays(addMonthsToPeriod(period, 1), -1);
+    const occupied = new Set(contracts.filter((c) => c.status !== "draft" && c.start_date <= monthEnd && c.end_date >= period).map((c) => c.room_id));
+    return { period, occupancyRate: roomCount ? Math.min(1, occupied.size / roomCount) : 0 };
+  });
+}
+
+export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
   const { ds, ownerId } = await ownerContext("report.view");
-  const [series, overview] = await Promise.all([ds.getRevenueReport(ownerId, { months: 12 }), ds.getOwnerOverview(ownerId)]);
+  const params = await searchParams;
+  const range: Range = sp(params, "range") === "6" ? 6 : 12;
+  const [raw, overview, contracts, rooms] = await Promise.all([
+    ds.getRevenueReport(ownerId, { months: range }),
+    ds.getOwnerOverview(ownerId),
+    ds.listContracts(ownerId),
+    ds.listRooms(ownerId),
+  ]);
+  const series = trimLeadingEmpty(raw);
+  const occupancy = occupancyFor(series.map((p) => p.period), contracts, rooms.length, overview.occupancyRate);
+  const rangeLabel = `${range} tháng`;
+  const rangeSwitch = (
+    <Segmented
+      label="Khoảng thời gian"
+      size="sm"
+      value={String(range)}
+      items={RANGES.map((r) => ({ value: String(r), label: `${r} tháng`, href: r === 12 ? "/dashboard/reports" : `/dashboard/reports?range=${r}` }))}
+    />
+  );
   const invoiced = series.reduce((s, p) => s + p.invoicedAmount, 0);
   const collected = series.reduce((s, p) => s + p.collectedAmount, 0);
   const active = series.filter((p) => p.invoicedAmount > 0);
@@ -32,7 +77,7 @@ export default async function ReportsPage() {
   if (series.length === 0) {
     return (
       <>
-        <PageHeader title="Báo cáo" eyebrow="12 tháng gần nhất" />
+        <PageHeader title="Báo cáo" eyebrow={`${rangeLabel} gần nhất`} actions={rangeSwitch} />
         <Card>
           <EmptyState icon={BarChart3} title="Chưa có số liệu" description="Báo cáo sẽ có sau khi bạn phát hành hóa đơn đầu tiên." />
         </Card>
@@ -42,12 +87,16 @@ export default async function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Báo cáo" eyebrow={`12 tháng gần nhất · ${formatPeriod(series[0].period)} – ${formatPeriod(series.at(-1)!.period)}`} />
+      <PageHeader
+        title="Báo cáo"
+        eyebrow={`${rangeLabel} gần nhất · ${formatPeriod(series[0].period)} – ${formatPeriod(series.at(-1)!.period)}${series.length < range ? ` (từ tháng đầu tiên có số liệu)` : ""}`}
+        actions={rangeSwitch}
+      />
 
       <div className="mb-5 grid gap-5 lg:grid-cols-5">
         {/* Headline money */}
         <HeroCard className="animate-fade-up lg:col-span-3">
-          <p className="relative text-[15px] font-semibold text-hero-muted">Đã thu trong 12 tháng</p>
+          <p className="relative text-[15px] font-semibold text-hero-muted">Đã thu trong {series.length < range ? `${series.length} tháng có số liệu` : rangeLabel}</p>
           <p className="relative mt-2 font-display text-[40px] font-extrabold leading-none tracking-tight tabular-nums sm:text-[48px]">
             <AnimatedNumber value={collected} />
           </p>
@@ -124,8 +173,9 @@ export default async function ReportsPage() {
               <IconTile icon={DoorOpen} tone="sky" size="sm" /> Tỷ lệ lấp đầy
             </CardTitle>
           </CardHeader>
+          <p className="-mt-1 px-5 text-[13px] text-muted-foreground-subtle">Phòng có hợp đồng trong từng tháng; tháng này tính theo trạng thái phòng hôm nay. Cùng khoảng với biểu đồ trên.</p>
           <CardContent>
-            <OccupancyChart data={overview.occupancySeries} height={240} />
+            <OccupancyChart data={occupancy} height={240} />
           </CardContent>
         </Card>
         <Card className="lg:col-span-3">

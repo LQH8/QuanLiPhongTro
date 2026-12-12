@@ -64,6 +64,17 @@ export function useActionForm<TInput extends FieldValues, TData>(
   return { form, onSubmit, pending, errorOf };
 }
 
+/**
+ * Edit actions take `{ <id>, data }` and the server reports field errors as "data.<field>". Strip the prefix so the
+ * errors land on the form's own fields (the form edits `data` only).
+ */
+export function unwrapDataErrors<T>(result: ActionResult<T>): ActionResult<T> {
+  if (result.ok || !result.error.fieldErrors) return result;
+  const fieldErrors: Record<string, string[]> = {};
+  for (const [key, messages] of Object.entries(result.error.fieldErrors)) fieldErrors[key.startsWith("data.") ? key.slice(5) : key] = messages;
+  return { ok: false, error: { ...result.error, fieldErrors } };
+}
+
 /** Optional-number register options: "" → null. */
 export const numberOrNull = { setValueAs: (v: unknown) => (v === "" || v === null || v === undefined ? null : Number(v)) };
 export const numberValue = { setValueAs: (v: unknown) => (v === "" || v === null || v === undefined ? undefined : Number(v)) };

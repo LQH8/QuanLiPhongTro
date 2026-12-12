@@ -7,7 +7,7 @@ import { Dialog as D, Popover as P } from "radix-ui";
 import {
   BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, ChevronRight, DoorOpen, Ellipsis, Eye, FileSignature, Gauge,
   House, LayoutDashboard, LogOut, MapPinned, MessageSquare, Moon, ReceiptText, ScrollText, Settings, ShieldCheck,
-  Sparkles, Sun, UserCog, UserRound, Users, Wallet, Wrench, X,
+  Sun, UserCog, UserRound, Users, Wallet, Wrench, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
@@ -178,12 +178,14 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
 function AccountMenu({ user }: { user: ShellProps["user"] }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="motion-press flex min-h-11 items-center gap-2.5 rounded-2xl py-1 pl-1 pr-2 hover:bg-surface hover:shadow-card" aria-label="Tài khoản">
+      <DropdownMenuTrigger className="motion-press flex min-h-11 items-center gap-2.5 rounded-2xl py-1 pl-1 pr-2 hover:bg-surface hover:shadow-card">
         <Avatar name={user.fullName} />
+        <span className="sr-only sm:hidden">{user.fullName}</span>
         <span className="hidden text-left sm:block">
           <span className="block text-sm font-semibold leading-tight">{user.fullName}</span>
           <span className="block text-xs leading-tight text-muted-foreground">{user.roleLabel}</span>
         </span>
+        <span className="sr-only">— menu tài khoản</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuLabel>{user.email ?? user.fullName}</DropdownMenuLabel>
@@ -214,7 +216,6 @@ function SideNav({ areaLabel, nav, demo }: { areaLabel: string; nav: NavItem[]; 
     if (last && last.name === item.group) last.items.push(item);
     else groups.push({ name: item.group, items: [item] });
   }
-  const ai = nav.find((i) => i.href.endsWith("/ai") || i.href.endsWith("/assistant"));
   return (
     <aside className={cn("fixed bottom-0 left-0 z-20 hidden w-[256px] flex-col bg-sidebar lg:flex", demo ? "top-9" : "top-0")}>
       <div className="flex h-16 shrink-0 items-center px-5">
@@ -249,19 +250,6 @@ function SideNav({ areaLabel, nav, demo }: { areaLabel: string; nav: NavItem[]; 
           </div>
         ))}
       </nav>
-      {ai && !isActive(pathname, ai.href, root) ? (
-        <div className="p-3">
-          <Link href={ai.href} className="motion-press group flex items-center gap-3 rounded-2xl bg-sidebar-hover p-3 text-sidebar-strong ring-1 ring-inset ring-sidebar-pill/25 hover:ring-sidebar-pill/60">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-pill text-primary">
-              <Sparkles className="size-5" aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold">{ai.label}</span>
-              <span className="block text-[13px] text-sidebar-foreground">Hỏi bằng lời thường</span>
-            </span>
-          </Link>
-        </div>
-      ) : null}
     </aside>
   );
 }
@@ -303,7 +291,7 @@ function BottomTabs({ areaLabel, nav }: { areaLabel: string; nav: NavItem[] }) {
         {more.length ? (
           <li className="flex flex-1" data-active={moreActive}>
             <D.Root open={open} onOpenChange={setOpen}>
-              <D.Trigger className={tabCls(moreActive)} aria-label="Mở menu">
+              <D.Trigger className={tabCls(moreActive)}>
                 <span data-pill className={pillCls}>
                   <Ellipsis className="size-5" aria-hidden />
                 </span>
@@ -407,7 +395,7 @@ export function DemoBanner({ withPreview = false }: { withPreview?: boolean }) {
           <select
             value={preview}
             onChange={(e) => setPreview(e.target.value as Preview)}
-            className="h-7 cursor-pointer rounded-lg border border-on-strong/30 bg-on-strong/15 px-2 text-[13px] font-semibold text-on-strong outline-none focus-visible:ring-2 focus-visible:ring-on-strong"
+            className="h-7 cursor-pointer rounded-lg border border-transparent bg-surface px-2 text-[13px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-on-strong"
             aria-label="Xem thử trạng thái màn hình"
           >
             {PREVIEWS.map((p) => (

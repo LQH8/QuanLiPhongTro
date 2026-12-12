@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, DoorOpen, FileSignature, Gauge, ReceiptText, User } from "lucide-react";
-import { can, CONTRACT_STATUS, formatDate, formatPeriod, formatVND, INVOICE_STATUS, ROOM_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { can, CONTRACT_STATUS, displayInvoiceStatus, formatDate, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -9,12 +9,12 @@ import { Avatar } from "@/components/ui/avatar";
 import { VerifiedBadge } from "@/components/ui/seal";
 import { StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
-import { RoomQrButton, RoomStatusControl } from "@/components/forms/room-forms";
+import { EditRoomDialog, RoomQrButton, RoomStatusControl } from "@/components/forms/room-forms";
 import { HeroCard } from "@/components/ui/hero-card";
 import { BackLink } from "@/components/owner/back-link";
 import { ContactButtons } from "@/components/owner/contact-buttons";
 import { InfoList } from "@/components/owner/info-list";
-import { AnimatedStatusBadge } from "@/components/motion/animated-status-badge";
+import { RoomStatusBadge } from "@/components/owner/room-status-badge";
 import { SharedElement } from "@/components/motion/shared-element";
 import { ownerContext } from "@/lib/page";
 import { MeterIcon } from "@/components/forms/billing-forms";
@@ -25,6 +25,8 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
   const { user, ds, ownerId } = await ownerContext("room.view");
   const room = await ds.getRoom(ownerId, id);
   if (!room) notFound();
+  const canManage = can(user.roles, "room.manage");
+  const building = canManage ? (await ds.listBuildings(ownerId)).find((b) => b.id === room.building_id) : undefined;
   const c = room.activeContract;
   const signed = c && c.status === "active" && c.signed_at;
 
@@ -43,14 +45,35 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="font-display text-[26px] font-extrabold tracking-tight sm:text-[30px]">Phòng {room.code}</h1>
-                  <AnimatedStatusBadge status={room.status} map={ROOM_STATUS} className="bg-surface" />
+                  <RoomStatusBadge status={room.status} className="bg-surface" />
                 </div>
                 <p className="text-[15px] text-hero-muted">
                   {room.buildingName} · {room.floorName ?? "Chưa xếp tầng"}
                 </p>
               </div>
             </div>
-            {can(user.roles, "room.manage") ? <RoomQrButton roomId={room.id} roomCode={room.code} buildingName={room.buildingName} /> : null}
+            {canManage ? (
+              <div className="flex flex-wrap gap-2">
+                {building ? (
+                  <EditRoomDialog
+                    building={{ id: building.id, name: building.name, propertyName: building.propertyName, floors: building.floors.map((f) => ({ id: f.id, name: f.name })) }}
+                    room={{
+                      roomId: room.id,
+                      buildingId: room.building_id,
+                      floorId: room.floor_id,
+                      code: room.code,
+                      areaM2: room.area_m2 === null ? null : Number(room.area_m2),
+                      baseRentAmount: room.base_rent_amount,
+                      depositAmount: room.deposit_amount,
+                      maxOccupants: room.max_occupants,
+                      amenities: room.amenities ?? [],
+                      description: room.description,
+                    }}
+                  />
+                ) : null}
+                <RoomQrButton roomId={room.id} roomCode={room.code} buildingName={room.buildingName} />
+              </div>
+            ) : null}
           </div>
           <dl className="relative mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-hero-foreground/10 p-3 ring-1 ring-inset ring-hero-foreground/15 sm:max-w-xl sm:gap-4 sm:p-4">
             <div>
@@ -171,21 +194,25 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
           </CardHeader>
           {room.recentInvoices.length ? (
             <ul className="divide-y divide-border px-2 pb-2">
-              {room.recentInvoices.map((i) => (
+              {room.recentInvoices.map((i) => {
+                // derived status: an unpaid invoice past its due date shows "Quá hạn" even before the nightly job runs
+                const shown = displayInvoiceStatus(i);
+                return (
                 <li key={i.id}>
-                  <Link href={`/dashboard/invoices/${i.id}`} aria-label={`${i.invoice_no}, ${formatPeriod(i.period)}, ${formatVND(i.total_amount)}, ${INVOICE_STATUS[i.status].label}`} className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-muted">
+                  <Link href={`/dashboard/invoices/${i.id}`} aria-label={`${i.invoice_no}, ${formatPeriod(i.period)}, ${formatVND(i.total_amount)}, ${shown.label}`} className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-muted">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{formatPeriod(i.period)}</span>
                       <span className="block text-[13px] text-muted-foreground-subtle">{i.invoice_no}</span>
                     </span>
                     <span className="text-right">
                       <span className="block font-semibold tabular-nums">{formatVND(i.total_amount)}</span>
-                      <StatusBadge status={i.status} map={INVOICE_STATUS} />
+                      <StatusBadge status={shown.status} map={INVOICE_STATUS} />
                     </span>
                     <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                   </Link>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           ) : (
             <EmptyState icon={ReceiptText} title="Chưa có hóa đơn" />

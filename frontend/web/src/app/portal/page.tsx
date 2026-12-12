@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   Bell, CalendarClock, ChevronRight, Droplets, FileSignature, Gauge, QrCode, ReceiptText, Sparkles, Wallet, Wrench, Zap,
 } from "lucide-react";
-import { formatDate, formatDateTime, formatPeriod, formatRelative, formatVND, INVOICE_STATUS, MAINTENANCE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatDateTime, formatPeriod, formatRelative, formatVND, invoiceDaysToDue, MAINTENANCE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusBadge, StatusIcon } from "@/components/ui/badge";
@@ -16,18 +16,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { PortalShortcut, SeeAll } from "@/components/portal/portal-ui";
 import { CategoryTile } from "@/components/portal/category-tile";
 import { tenantContext } from "@/lib/page";
+import { getMyInvitations } from "@/lib/invitations";
+import { InvitationList } from "@/components/shared/invitation-list";
+import { isAiConfigured } from "@/lib/env";
 import { isBankMatched, sealTime } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Cổng người thuê" };
 
 const OPEN_REPAIR = new Set(["open", "assigned", "in_progress"]);
-const DAY = 86_400_000;
-
-/** Whole days from today (VN) to the due date: positive = days left, negative = days late. */
-function daysToDue(due: string) {
-  return Math.ceil((new Date(`${due}T23:59:59+07:00`).getTime() - Date.now()) / DAY) - 1;
-}
 
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()));
@@ -38,7 +35,22 @@ export default async function PortalHome() {
   const { user, ds } = await tenantContext();
   const [home, payments, repairs] = await Promise.all([ds.getTenantHome(user.id), ds.listTenantPayments(user.id), ds.listTenantMaintenance(user.id)]);
   if (!home) {
-    return <EmptyState icon={FileSignature} title="Chưa liên kết phòng thuê" description="Nhờ chủ nhà thêm bạn vào hợp đồng để xem hóa đơn và báo sửa chữa." />;
+    // Signed up as a renter but not linked yet: the owner's invitation (to this confirmed email) links the account.
+    const invitations = (await getMyInvitations()).filter((i) => i.kind === "tenant");
+    return (
+      <div className="mx-auto w-full max-w-xl space-y-4">
+        <EmptyState
+          icon={FileSignature}
+          title="Chưa liên kết phòng thuê"
+          description={
+            invitations.length
+              ? "Chủ nhà đã mời bạn. Nhận lời mời bên dưới để xem phòng, hóa đơn và báo sửa chữa."
+              : "Nhờ chủ nhà gửi lời mời tới email bạn dùng để đăng nhập (email đã xác nhận), rồi tải lại trang này."
+          }
+        />
+        {invitations.length ? <InvitationList items={invitations} /> : null}
+      </div>
+    );
   }
   const inv = home.currentInvoice;
   const due = home.outstandingAmount;
@@ -47,8 +59,11 @@ export default async function PortalHome() {
     inv && inv.status === "paid"
       ? payments.filter((p) => p.invoice_id === inv.id && isBankMatched(p)).sort((a, b) => b.paid_at.localeCompare(a.paid_at))[0]
       : undefined;
-  const left = inv?.due_date ? daysToDue(inv.due_date) : null;
-  const late = left !== null && left < 0;
+  // Badge + due chip come from one rule (same as the overdue job), so the chip never says "Chờ thanh toán" next to "quá hạn".
+  const shown = inv ? displayInvoiceStatus(inv) : null;
+  const left = invoiceDaysToDue(inv?.due_date);
+  const late = shown?.status === "overdue";
+  const aiOn = isAiConfigured();
   const openRepairs = repairs.filter((m) => OPEN_REPAIR.has(m.status));
   const firstName = home.tenant.full_name.trim().split(/\s+/).at(-1);
 
@@ -81,10 +96,10 @@ export default async function PortalHome() {
               <ReceiptText className="size-5" aria-hidden />
               {inv ? `Hóa đơn ${formatPeriod(inv.period).toLocaleLowerCase("vi-VN")}` : "Hóa đơn tháng này"}
             </h2>
-            {inv ? (
-              <HeroChip>
-                <StatusIcon tone={INVOICE_STATUS[inv.status].tone} className="size-4" />
-                {INVOICE_STATUS[inv.status].label}
+            {shown ? (
+              <HeroChip tone={late ? "danger" : "default"}>
+                <StatusIcon tone={shown.tone} className="size-4" />
+                {shown.label}
               </HeroChip>
             ) : null}
           </div>
@@ -98,10 +113,10 @@ export default async function PortalHome() {
               </p>
               {inv.due_date ? (
                 <p className="mt-3">
-                  <HeroChip className={cn(late && "bg-danger text-danger-foreground ring-danger")}>
+                  <HeroChip tone={late ? "danger" : "default"}>
                     <CalendarClock className="size-4" aria-hidden />
                     Hạn {formatDate(inv.due_date)}
-                    {left === null ? "" : late ? ` · quá hạn ${-left} ngày` : left === 0 ? " · hôm nay" : ` · còn ${left} ngày`}
+                    {left === null ? "" : late ? ` · quá hạn ${shown?.overdueDays ?? 0} ngày` : left === 0 ? " · hôm nay" : left > 0 ? ` · còn ${left} ngày` : ""}
                   </HeroChip>
                 </p>
               ) : null}
@@ -141,34 +156,34 @@ export default async function PortalHome() {
           )}
         </HeroCard>
 
-        {/* AI assistant — warm mint card */}
-        <Link
-          href="/portal/assistant"
-          className="motion-press motion-lift group relative flex flex-col justify-between gap-4 overflow-hidden rounded-3xl border border-brand/25 bg-brand-soft p-6 shadow-card"
-        >
-          <span aria-hidden className="absolute -right-8 -top-8 size-36 rounded-full bg-brand-bright/25 transition-transform duration-(--dur-slow) group-hover:scale-110" />
-          <span className="relative grid size-12 place-items-center rounded-2xl bg-secondary text-secondary-foreground shadow-button">
-            <Sparkles className="size-6" aria-hidden />
-          </span>
-          <span className="relative">
-            <span className="block font-display text-xl font-extrabold text-primary">Hỏi Trợ lý Homi</span>
-            <span className="mt-1 block text-[15px] text-muted-foreground-subtle">“Tháng này mình phải đóng bao nhiêu?” — hỏi bằng lời thường, trả lời ngay.</span>
-          </span>
-          <span className="relative inline-flex items-center gap-1 text-[15px] font-bold text-secondary-hover">
-            Bắt đầu hỏi <ChevronRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
-          </span>
-        </Link>
+        {/* Shortcuts sit next to the bill on desktop, right under it on phones — bill + shortcuts come first. */}
+        <nav aria-label="Lối tắt">
+          <Stagger as="ul" className="grid h-full grid-cols-3 gap-3">
+            {shortcuts.map((s) => (
+              <li key={s.href}>
+                <PortalShortcut {...s} />
+              </li>
+            ))}
+          </Stagger>
+        </nav>
       </div>
 
-      <nav aria-label="Lối tắt">
-        <Stagger as="ul" className="grid grid-cols-3 gap-3 lg:grid-cols-6">
-          {shortcuts.map((s) => (
-            <li key={s.href}>
-              <PortalShortcut {...s} />
-            </li>
-          ))}
-        </Stagger>
-      </nav>
+      {/* Assistant: a compact row below the shortcuts, and only when the assistant is actually configured. */}
+      {aiOn ? (
+        <Link
+          href="/portal/assistant"
+          className="motion-press group flex min-h-16 items-center gap-3.5 rounded-2xl border border-brand/25 bg-brand-soft px-4 py-3 shadow-card hover:border-brand/45"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground">
+            <Sparkles className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-[17px] font-bold text-primary">Hỏi Trợ lý Homi</span>
+            <span className="block truncate text-[14px] text-muted-foreground-subtle">“Tháng này mình phải đóng bao nhiêu?” — hỏi bằng lời thường</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-secondary transition-transform group-hover:translate-x-1" aria-hidden />
+        </Link>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>

@@ -10,6 +10,8 @@ import { Logo } from "@/components/layout/logo";
 import { FadeIn, Stagger } from "@/components/motion/stagger";
 import { requireUser } from "@/lib/auth/session";
 import { signOutAction } from "@/lib/server/auth-actions";
+import { getMyInvitations } from "@/lib/invitations";
+import { InvitationList } from "@/components/shared/invitation-list";
 
 export const metadata = { title: "Hoàn tất tài khoản" };
 
@@ -26,20 +28,27 @@ export default function OnboardingPage() {
 }
 
 const WAYS = [
-  { icon: UserRound, tone: "bg-success-strong text-on-strong", title: "Bạn là người thuê", text: "Nhờ chủ nhà thêm email của bạn vào hợp đồng thuê phòng, rồi đăng nhập lại." },
+  { icon: UserRound, tone: "bg-success-strong text-on-strong", title: "Bạn là người thuê", text: "Nhờ chủ nhà tạo lời mời bằng đúng email bạn đăng nhập. Lời mời sẽ hiện ở trang này (mục Lời mời) để bạn bấm nhận." },
   { icon: QrCode, tone: "bg-info text-on-strong", title: "Có mã QR dán ở phòng", text: "Quét mã bằng camera điện thoại để mở đúng phòng của bạn." },
-  { icon: Mail, tone: "bg-brand text-brand-foreground", title: "Bạn là nhân viên", text: "Mở lại liên kết mời trong email chủ nhà đã gửi để nhận vai trò." },
+  { icon: Mail, tone: "bg-brand text-brand-foreground", title: "Bạn là nhân viên", text: "Chủ nhà tạo lời mời bằng email của bạn rồi gửi bạn liên kết (Homi không tự gửi email). Đăng nhập bằng email đó và nhận lời mời." },
 ];
 
 async function OnboardingBody() {
   const user = await requireUser();
   const home = homePathFor(user.roles);
   if (home !== "/onboarding") redirect(home);
+  const invitations = await getMyInvitations();
   return (
     <FadeIn className="mt-6 w-full max-w-lg rounded-3xl border border-border bg-surface px-5 py-8 text-center shadow-lift sm:px-8">
       <EmptyIllustration className="mx-auto h-28 w-auto" />
       <h1 className="mt-3 font-display text-[28px] font-extrabold tracking-tight text-primary">Tài khoản chưa có vai trò</h1>
-      <p className="mt-1.5 text-[15px] text-muted-foreground-subtle">Xin chào {user.fullName}. Chọn trường hợp của bạn để tiếp tục:</p>
+      {invitations.length ? (
+        <section className="mt-5 text-left" aria-labelledby="onb-inv">
+          <h2 id="onb-inv" className="mb-2.5 text-[17px] font-bold text-foreground">Bạn có {invitations.length} lời mời</h2>
+          <InvitationList items={invitations} />
+        </section>
+      ) : null}
+      <p className="mt-5 text-[15px] text-muted-foreground-subtle">Xin chào {user.fullName}. {invitations.length ? "Hoặc chọn trường hợp của bạn:" : "Chọn trường hợp của bạn để tiếp tục:"}</p>
       <Stagger as="ol" className="mt-6 space-y-2.5 text-left">
         {WAYS.map((w) => (
           <li key={w.title} className="flex items-start gap-3 rounded-2xl bg-surface-muted p-4">

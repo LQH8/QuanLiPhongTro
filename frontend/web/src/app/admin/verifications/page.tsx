@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/states";
 import { VerifiedBadge } from "@/components/ui/seal";
 import { Stagger } from "@/components/motion/stagger";
 import { ReviewActions } from "@/components/admin/review-actions";
+import { VerificationDocs } from "@/components/shared/verification-docs";
 import { adminContext } from "@/lib/page";
 
 export const metadata = { title: "Xác minh hồ sơ" };
@@ -65,6 +66,9 @@ export default async function AdminVerificationsPage() {
                       </dd>
                     </div>
                   </dl>
+                  <div className="px-5 pt-4">
+                    <VerificationDocs verificationId={v.id} count={v.document_paths.length} />
+                  </div>
                   <div className="p-5 pt-4">
                     <ReviewActions verificationId={v.id} ownerName={v.ownerName} />
                   </div>

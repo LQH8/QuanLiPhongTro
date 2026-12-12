@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { ArchivePropertyButton, CreatePropertyDialog } from "@/components/forms/property-forms";
+import { ArchivePropertyButton, CreatePropertyDialog, EditPropertyDialog } from "@/components/forms/property-forms";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { Stagger } from "@/components/motion/stagger";
 import { ownerContext } from "@/lib/page";
@@ -83,6 +83,11 @@ export default async function PropertiesPage() {
                       <Link className={buttonVariants({ variant: "secondary" })} href={`/dashboard/rooms?property=${p.id}`}>
                         <DoorOpen /> Xem phòng
                       </Link>
+                      {p.status === "active" ? (
+                        <EditPropertyDialog
+                          property={{ propertyId: p.id, name: p.name, address: p.address, ward: p.ward, district: p.district, province: p.province, description: p.description }}
+                        />
+                      ) : null}
                       {p.status === "active" ? <ArchivePropertyButton propertyId={p.id} name={p.name} /> : null}
                     </div>
                   </div>

@@ -19,11 +19,21 @@ export function RoomMapLegend({ className }: { className?: string }) {
     <ul className={cn("flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground-subtle", className)} aria-label="Chú thích màu">
       {(Object.keys(ROOM_KIND) as RoomKind[]).map((k) => (
         <li key={k} className="inline-flex items-center gap-1.5">
-          <span className={cn("size-2.5 rounded-full", ROOM_KIND[k].dot)} aria-hidden />
+          <LegendMark kind={k} />
           {ROOM_KIND[k].label}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Legend swatch: the tile's dot, or its icon (Bảo trì) — the legend shows exactly what the tiles show. */
+export function LegendMark({ kind, className }: { kind: RoomKind; className?: string }) {
+  const meta = ROOM_KIND[kind];
+  return meta.icon ? (
+    <meta.icon className={cn("size-3.5", meta.iconClass, className)} aria-hidden />
+  ) : (
+    <span className={cn("size-2.5 rounded-full", meta.dot, className)} aria-hidden />
   );
 }
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, QrCode, ReceiptText } from "lucide-react";
-import { formatDate, formatPeriod, formatVND, INVOICE_STATUS } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatPeriod, formatVND, INVOICE_STATUS } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { Stagger } from "@/components/motion/stagger";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -36,29 +36,34 @@ export default async function PortalInvoicesPage() {
             <section>
               <SectionTitle>Cần thanh toán</SectionTitle>
               <Stagger as="ul" className="grid gap-3 md:grid-cols-2">
-                {unpaid.map((i) => (
+                {unpaid.map((i) => {
+                  // Effective status: past due = "Quá hạn" even before the nightly overdue job flips the row.
+                  const shown = displayInvoiceStatus(i);
+                  const late = shown.status === "overdue";
+                  return (
                   <li key={i.id}>
                     <Link
                       href={`/portal/invoices/${i.id}`}
                       className={cn(
                         "motion-press motion-lift flex h-full flex-col gap-4 rounded-3xl border bg-surface p-5 shadow-card",
-                        i.status === "overdue" ? "border-danger/35" : "border-brand/30",
+                        late ? "border-danger/35" : "border-brand/30",
                       )}
                     >
                       <span className="flex items-center justify-between gap-3">
                         <span className="text-[17px] font-bold">{formatPeriod(i.period)}</span>
-                        <AnimatedStatusBadge status={i.status} map={INVOICE_STATUS} />
+                        <AnimatedStatusBadge status={shown.status} map={INVOICE_STATUS} />
                       </span>
                       <span>
                         <span className="block font-display text-[30px] font-extrabold leading-none tabular-nums text-primary">{formatVND(i.outstandingAmount)}</span>
-                        {i.due_date ? <span className={cn("mt-1.5 block text-[15px]", i.status === "overdue" ? "font-semibold text-danger-strong" : "text-muted-foreground-subtle")}>Hạn {formatDate(i.due_date)}</span> : null}
+                        {i.due_date ? <span className={cn("mt-1.5 block text-[15px]", late ? "font-semibold text-danger-strong" : "text-muted-foreground-subtle")}>Hạn {formatDate(i.due_date)}{late ? ` · quá hạn ${shown.overdueDays} ngày` : ""}</span> : null}
                       </span>
                       <span className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-secondary text-[15px] font-semibold text-secondary-foreground shadow-button">
                         <QrCode className="size-5" aria-hidden /> Thanh toán bằng QR
                       </span>
                     </Link>
                   </li>
-                ))}
+                  );
+                })}
               </Stagger>
             </section>
           ) : null}
@@ -72,12 +77,12 @@ export default async function PortalInvoicesPage() {
                       <Link href={`/portal/invoices/${i.id}`} className="group flex items-center gap-3 px-4 py-4 transition-colors hover:bg-surface-muted/60 sm:px-5">
                         <IconTile icon={ReceiptText} tone={i.status === "void" ? "gray" : "green"} />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[17px] font-semibold">{formatPeriod(i.period)}</span>
+                          <span className="block whitespace-nowrap text-[17px] font-semibold">{formatPeriod(i.period)}</span>
                           <span className="block text-[15px] text-muted-foreground-subtle">{i.invoice_no}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
                           <span className="text-[17px] font-semibold tabular-nums">{formatVND(i.total_amount)}</span>
-                          <AnimatedStatusBadge status={i.status} map={INVOICE_STATUS} />
+                          <AnimatedStatusBadge status={displayInvoiceStatus(i).status} map={INVOICE_STATUS} />
                         </span>
                         <ChevronRight className="hidden size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden />
                       </Link>

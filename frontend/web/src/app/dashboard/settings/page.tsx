@@ -1,5 +1,9 @@
-import { BadgeCheck, Droplets, Landmark, ListChecks, Mail, Palette, ShieldCheck, Sparkles, Trash2, UserRound, Users, Wifi, Zap } from "lucide-react";
-import { formatVND, ROLE_LABEL } from "@smarthost/shared";
+import { BadgeCheck, Droplets, FileCheck2, Landmark, ListChecks, Mail, Palette, ShieldCheck, Sparkles, Trash2, UserRound, Users, Wifi, Zap } from "lucide-react";
+import { formatDate, formatVND, ROLE_LABEL, type StatusMeta } from "@smarthost/shared";
+import type { OwnerVerificationListItem } from "@smarthost/types";
+import { StatusBadge } from "@/components/ui/badge";
+import { OwnerVerificationForm } from "@/components/owner/verification-form";
+import { VerificationDocs } from "@/components/shared/verification-docs";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
@@ -25,9 +29,82 @@ function groupDigits(n: string) {
   return n.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ");
 }
 
+type VerificationState = "none" | "pending" | "approved" | "rejected";
+const VERIFICATION: Record<VerificationState, StatusMeta> = {
+  none: { label: "Chưa gửi hồ sơ", tone: "neutral" },
+  pending: { label: "Đang chờ duyệt", tone: "warning" },
+  approved: { label: "Đã xác minh", tone: "success" },
+  rejected: { label: "Bị từ chối", tone: "danger" },
+};
+
+/** Owner verification: latest request status, and the upload form when there is none or it was rejected. */
+function VerificationCard({ ownerId, latest }: { ownerId: string; latest: OwnerVerificationListItem | undefined }) {
+  const state: VerificationState = latest?.status ?? "none";
+  return (
+    <Card className="lg:col-span-5">
+      <CardHeader>
+        <CardTitle>
+          <IconTile icon={FileCheck2} tone="green" size="sm" /> Xác minh chủ nhà
+        </CardTitle>
+        <StatusBadge status={state} map={VERIFICATION} />
+      </CardHeader>
+      <div className="space-y-4 px-5 pb-5 pt-3">
+        {latest && latest.document_paths.length ? (
+          <div>
+            <p className="mb-2 text-[14px] font-semibold text-muted-foreground-subtle">Giấy tờ đã gửi lần gần nhất</p>
+            <VerificationDocs verificationId={latest.id} count={latest.document_paths.length} />
+          </div>
+        ) : null}
+        {state === "approved" ? (
+          <>
+            <p className="text-[15px] text-muted-foreground-subtle">
+              Tài khoản đã được xác minh{latest?.reviewed_at ? ` ngày ${formatDate(latest.reviewed_at)}` : ""}.
+            </p>
+            {/* e.g. new business licence: a fresh request goes back to the admin queue (DB allows one pending at a time) */}
+            <details className="group rounded-2xl border border-border">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[15px] font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+                Cập nhật giấy tờ
+                <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none">▾</span>
+              </summary>
+              <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">
+                <p className="text-[14px] text-muted-foreground-subtle">Gửi giấy tờ mới (ví dụ giấy phép kinh doanh mới). Quản trị Homi sẽ xem xét lại hồ sơ.</p>
+                <OwnerVerificationForm ownerId={ownerId} resubmit />
+              </div>
+            </details>
+          </>
+        ) : state === "pending" ? (
+          <p className="text-[15px] text-muted-foreground-subtle">
+            Đã gửi hồ sơ{latest ? ` ngày ${formatDate(latest.submitted_at)}` : ""} ({latest?.document_paths.length ?? 0} giấy tờ). Quản trị Homi đang xem xét.
+          </p>
+        ) : (
+          <>
+            {state === "rejected" ? (
+              <p className="rounded-xl bg-danger-soft px-3 py-2.5 text-[15px] text-danger-strong" role="note">
+                Lý do từ chối: {latest?.rejection_reason ?? "Không ghi lý do"}. Bổ sung giấy tờ rồi gửi lại.
+              </p>
+            ) : (
+              <p className="text-[15px] text-muted-foreground-subtle">Gửi giấy tờ để quản trị Homi xác minh bạn là chủ nhà thật.</p>
+            )}
+            <OwnerVerificationForm ownerId={ownerId} resubmit={state === "rejected"} />
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export default async function SettingsPage() {
   const { user, ds, ownerId } = await ownerContext("settings.manage");
-  const [accounts, services] = await Promise.all([ds.listBankAccounts(ownerId), ds.listServices(ownerId)]);
+  const isOwner = user.roles.includes("OWNER");
+  const [accounts, services, verifications] = await Promise.all([
+    ds.listBankAccounts(ownerId),
+    ds.listServices(ownerId),
+    isOwner ? ds.listOwnerVerifications() : Promise.resolve([]),
+  ]);
+  // RLS already limits an owner to their own rows; the filter also keeps the demo (all owners) correct
+  const latestVerification = verifications
+    .filter((v) => v.owner_id === ownerId)
+    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))[0];
   const role = user.roles.find((r) => r === "OWNER" || r === "MANAGER" || r === "STAFF") ?? "OWNER";
   return (
     <>
@@ -158,6 +235,8 @@ export default async function SettingsPage() {
             </p>
           </div>
         </Card>
+
+        {isOwner ? <VerificationCard ownerId={ownerId} latest={latestVerification} /> : null}
       </div>
     </>
   );

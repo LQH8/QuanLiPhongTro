@@ -57,30 +57,30 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <span className="h-full bg-brand-bright transition-[width] duration-(--dur-fill) ease-(--ease-enter)" style={{ width: `${share(bank)}%` }} />
           <span className="h-full bg-window transition-[width] duration-(--dur-fill) ease-(--ease-enter)" style={{ width: `${share(cash)}%` }} />
         </div>
-        <dl className="relative mt-4 grid grid-cols-2 gap-3 sm:max-w-lg">
+        <div className="relative mt-4 grid grid-cols-2 gap-3 sm:max-w-lg">
           <div className="flex items-center gap-3 rounded-2xl bg-hero-foreground/10 p-3 ring-1 ring-inset ring-hero-foreground/15">
             <span className="grid size-10 place-items-center rounded-xl bg-brand-bright text-primary">
               <Landmark className="size-5" aria-hidden />
             </span>
-            <div>
+            <dl>
               <dt className="text-[13px] text-hero-muted">Chuyển khoản</dt>
               <dd className="font-bold tabular-nums">
                 <AnimatedNumber value={bank} />
               </dd>
-            </div>
+            </dl>
           </div>
           <div className="flex items-center gap-3 rounded-2xl bg-hero-foreground/10 p-3 ring-1 ring-inset ring-hero-foreground/15">
             <span className="grid size-10 place-items-center rounded-xl bg-window text-primary">
               <Banknote className="size-5" aria-hidden />
             </span>
-            <div>
+            <dl>
               <dt className="text-[13px] text-hero-muted">Tiền mặt{other ? " & khác" : ""}</dt>
               <dd className="font-bold tabular-nums">
                 <AnimatedNumber value={cash + other} />
               </dd>
-            </div>
+            </dl>
           </div>
-        </dl>
+        </div>
       </HeroCard>
 
       <Card>

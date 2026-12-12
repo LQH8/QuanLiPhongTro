@@ -1,5 +1,5 @@
 import type { InvoiceDetail, InvoiceItemType } from "@smarthost/types";
-import { formatDate, formatDateTime, formatPeriod, formatVND, INVOICE_STATUS, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatDateTime, formatPeriod, formatVND, INVOICE_STATUS, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
 import { BadgePercent, Banknote, Droplets, History, Home, Landmark, Layers, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { HeroCard } from "@/components/ui/hero-card";
 import { Receipt, ReceiptDivider } from "@/components/ui/receipt";
@@ -30,6 +30,7 @@ const ITEM_LOOK: Record<InvoiceItemType, { icon: typeof Zap; cls: string }> = {
  */
 export async function InvoiceDetailView({ invoice, actions }: { invoice: InvoiceDetail; actions?: React.ReactNode }) {
   // "Đã thu đủ · khớp ngân hàng" only when fully paid AND the last money in was bank-matched (system-verified).
+  const shown = displayInvoiceStatus(invoice);
   const lastBank = invoice.status === "paid" ? [...invoice.payments].filter(isBankMatched).sort((a, b) => b.paid_at.localeCompare(a.paid_at))[0] : undefined;
   const qr = invoice.bankAccount && invoice.outstandingAmount > 0 ? await invoiceQrDataUrl(invoice.bankAccount, invoice.outstandingAmount, invoice.payment_code) : null;
   // Partly paid: show how much of the total is in (truthful: paid_amount / total_amount from the invoice row).
@@ -55,14 +56,19 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
                 </p>
               </div>
             </div>
-            <AnimatedStatusBadge status={invoice.status} map={INVOICE_STATUS} />
+            {/* past due but not yet flipped by the nightly job → shown as "Quá hạn" (display only) */}
+            <AnimatedStatusBadge status={shown.status} map={INVOICE_STATUS} />
           </div>
           {actions ? <div className="mt-5">{actions}</div> : null}
           <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-surface-muted p-4 text-[15px] sm:grid-cols-4">
             <Meta label="Phòng" value={invoice.roomCode} strong />
             <Meta label="Khách thuê" value={invoice.tenantName} />
             <Meta label="Ngày lập" value={invoice.issue_date ? formatDate(invoice.issue_date) : "Chưa phát hành"} />
-            <Meta label="Hạn đóng" value={invoice.due_date ? formatDate(invoice.due_date) : "Chưa có"} tone={invoice.status === "overdue" ? "danger" : undefined} />
+            <Meta
+              label="Hạn đóng"
+              value={invoice.due_date ? `${formatDate(invoice.due_date)}${shown.status === "overdue" && shown.overdueDays ? ` · quá hạn ${shown.overdueDays} ngày` : ""}` : "Chưa có"}
+              tone={shown.status === "overdue" ? "danger" : undefined}
+            />
           </dl>
         </div>
 

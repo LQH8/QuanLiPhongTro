@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { FileSignature, LayoutGrid, List, UserCheck, UserMinus, Users, Wallet } from "lucide-react";
+import { FileSignature, LayoutGrid, List, MailCheck, Smartphone, UserCheck, UserMinus, Users, Wallet } from "lucide-react";
 import { can, formatVND, type StatusMeta } from "@smarthost/shared";
+import type { TenantListItem } from "@smarthost/types";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Segmented } from "@/components/ui/segmented";
 import { DataTable } from "@/components/ui/table";
 import { Pagination, paginate } from "@/components/ui/pagination";
-import { CreateTenantDialog } from "@/components/forms/people-forms";
+import { CreateTenantDialog, EditTenantDialog, InviteTenantDialog, type TenantEditValues } from "@/components/forms/people-forms";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { Stagger } from "@/components/motion/stagger";
 import { ContactButtons } from "@/components/owner/contact-buttons";
@@ -27,6 +28,59 @@ const RESIDENCY: Record<Residency, StatusMeta> = {
   none: { label: "Không có hợp đồng", tone: "neutral" },
 };
 
+/** App/portal account state: linked (user_id) · invited (pending, unexpired invitation) · none. Word + colour + icon. */
+function AccountBadge({ tenant }: { tenant: TenantListItem }) {
+  if (tenant.user_id) {
+    return (
+      <Badge tone="success">
+        <Smartphone className="size-3.5" aria-hidden /> Đã có tài khoản
+      </Badge>
+    );
+  }
+  if (tenant.pendingInvitationEmail) {
+    return (
+      <Badge tone="info" className="max-w-full">
+        <MailCheck className="size-3.5 shrink-0" aria-hidden />
+        <span className="truncate">Đã mời · {tenant.pendingInvitationEmail}</span>
+      </Badge>
+    );
+  }
+  return (
+    <Badge tone="neutral">
+      <UserMinus className="size-3.5" aria-hidden /> Chưa có tài khoản
+    </Badge>
+  );
+}
+
+function editValues(t: TenantListItem): TenantEditValues {
+  return {
+    tenantId: t.id,
+    fullName: t.full_name,
+    phone: t.phone,
+    email: t.email,
+    dateOfBirth: t.date_of_birth,
+    gender: t.gender,
+    permanentAddress: t.permanent_address,
+    occupation: t.occupation,
+    emergencyContactName: t.emergency_contact_name,
+    emergencyContactPhone: t.emergency_contact_phone,
+    notes: t.notes,
+    idNumberLast4: t.id_number_last4,
+  };
+}
+
+/** Owner/manager actions on one renter: edit + invite (hidden once the account is linked). */
+function TenantActions({ tenant }: { tenant: TenantListItem }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      <EditTenantDialog tenant={editValues(tenant)} />
+      {tenant.user_id ? null : (
+        <InviteTenantDialog tenantId={tenant.id} tenantName={tenant.full_name} email={tenant.pendingInvitationEmail ?? tenant.email} reinvite={!!tenant.pendingInvitationEmail} />
+      )}
+    </span>
+  );
+}
+
 export default async function TenantsPage({ searchParams }: { searchParams: SearchParams }) {
   const { user, ds, ownerId } = await ownerContext("tenant.view");
   const params = await searchParams;
@@ -35,7 +89,8 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
   const view = sp(params, "view") === "table" ? "table" : "cards";
   const [tenants, everyone] = await Promise.all([ds.listTenants(ownerId, { search: q, status }), ds.listTenants(ownerId)]);
   const page = paginate(tenants, sp(params, "page"));
-  const createBtn = can(user.roles, "tenant.manage") ? <CreateTenantDialog /> : null;
+  const canManage = can(user.roles, "tenant.manage");
+  const createBtn = canManage ? <CreateTenantDialog /> : null;
   const href = (next: { status?: string; view?: string }) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
@@ -141,12 +196,14 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                 { key: "room", header: "Phòng", cell: (t) => (t.roomCode ? <span className="font-semibold">{t.roomCode}</span> : "—") },
                 { key: "id", header: "Giấy tờ", hideOnMobile: true, cell: (t) => <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} /> },
                 { key: "status", header: "Trạng thái", cell: (t) => <StatusBadge status={t.activeContractId ? "renting" : "none"} map={RESIDENCY} /> },
+                { key: "account", header: "Tài khoản app", hideOnMobile: true, cell: (t) => <AccountBadge tenant={t} /> },
                 {
                   key: "debt",
                   header: "Còn nợ",
                   align: "right",
                   cell: (t) => (t.outstandingAmount ? <span className="font-semibold tabular-nums text-danger-strong">{formatVND(t.outstandingAmount)}</span> : <span className="text-muted-foreground">—</span>),
                 },
+                ...(canManage ? [{ key: "actions", header: "Thao tác", cell: (t: TenantListItem) => <TenantActions tenant={t} /> }] : []),
               ]}
             />
             <Pagination {...page} basePath="/dashboard/tenants" params={{ q, status, view: "table" }} />
@@ -155,8 +212,8 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
           <>
             <Stagger as="ul" className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Danh sách khách thuê">
               {page.items.map((t) => (
-                <li key={t.id}>
-                  <article className="motion-lift flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
+                <li key={t.id} className="min-w-0">
+                  <article className="motion-lift flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
                     <div className="flex items-start gap-3">
                       <Avatar name={t.full_name} className="size-12 text-[15px]" />
                       <div className="min-w-0 flex-1">
@@ -174,6 +231,10 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                       ) : null}
                     </div>
                     <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} />
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <AccountBadge tenant={t} />
+                    </div>
+                    {canManage ? <TenantActions tenant={t} /> : null}
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                       <ContactButtons phone={t.phone} name={t.full_name} />
                       {t.activeContractId ? (

@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { VerifiedBadge } from "@/components/ui/seal";
-import { CreateContractDialog, TerminateContractButton } from "@/components/forms/people-forms";
+import { CreateContractDialog, InviteTenantDialog, TerminateContractButton } from "@/components/forms/people-forms";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Stagger } from "@/components/motion/stagger";
 import { ContactButtons } from "@/components/owner/contact-buttons";
@@ -33,6 +33,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
   const expiringFilter = raw === "expiring";
   const status = raw && (CONTRACT_STATUSES as readonly string[]).includes(raw) ? (raw as ContractStatus) : undefined;
   const [all, rooms, tenants] = await Promise.all([ds.listContracts(ownerId), ds.listRooms(ownerId, { status: "vacant" }), ds.listTenants(ownerId)]);
+  const tenantById = new Map(tenants.map((t) => [t.id, t]));
   const isExpiring = (c: (typeof all)[number]) => c.status === "active" && c.daysUntilEnd <= EXPIRING_DAYS;
   const expiring = all.filter(isExpiring);
   const contracts = expiringFilter
@@ -163,6 +164,13 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                     {c.status === "active" ? (
                       <span className="flex flex-wrap items-center gap-1">
                         <ContactButtons phone={c.primaryTenantPhone} name={c.primaryTenantName} />
+                        {(() => {
+                          // primary renter without an app account yet → invite from here too (tenants page stays the main place)
+                          const t = tenantById.get(c.primary_tenant_id);
+                          return t && !t.user_id ? (
+                            <InviteTenantDialog tenantId={t.id} tenantName={t.full_name} email={t.pendingInvitationEmail ?? t.email} reinvite={!!t.pendingInvitationEmail} />
+                          ) : null;
+                        })()}
                         {canManage ? <TerminateContractButton contractId={c.id} label={`Hợp đồng ${c.contract_no} (phòng ${c.roomCode})`} /> : null}
                       </span>
                     ) : null}

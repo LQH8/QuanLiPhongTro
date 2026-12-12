@@ -24,7 +24,7 @@ export function PaidPreview({ amount, period }: { amount: number; period: string
           buzz([40, 60, 40]);
         }}
       >
-        <PartyPopper aria-hidden /> Xem thử khi đã thanh toán
+        <PartyPopper aria-hidden /> Xem trước màn hình khi tiền về (mẫu)
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title="Thanh toán thành công" size="sm">

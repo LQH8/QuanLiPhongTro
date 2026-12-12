@@ -11,7 +11,7 @@ import {
   type UtilityReadingInput,
 } from "@smarthost/schemas";
 import type { z } from "zod";
-import { addDays, formatPeriod, formatVND, todayVN, UTILITY_LABEL } from "@smarthost/shared";
+import { addDays, detectUsageAnomaly, formatPeriod, formatVND, todayVN, UTILITY_LABEL } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -201,9 +201,10 @@ function focusNextMeter(from: HTMLInputElement) {
   next.select();
 }
 
-/** Usage above twice last month's (only when last month's usage is known) is flagged — never blocked. */
-function isAbnormal(usage: number | null, previousUsage: number | undefined) {
-  return usage !== null && previousUsage !== undefined && previousUsage > 0 && usage > 2 * previousUsage;
+/** Shared anomaly rules (@smarthost/shared detectUsageAnomaly): flagged with a short note, never blocked. */
+function anomalyOf(usage: number | null, previousValue: number, previousUsage: number | undefined, utilityType: "electricity" | "water") {
+  if (usage === null || usage < 0) return null;
+  return detectUsageAnomaly({ utilityType, previousValue, currentValue: previousValue + usage, previousUsage, occupied: true });
 }
 
 /**
@@ -238,7 +239,8 @@ export function QuickReadingForm({
   const cur = useWatch({ control: form.control, name: "currentValue" });
   const unit = UTILITY_LABEL[utilityType].unit;
   const usage = typeof cur === "number" && !Number.isNaN(cur) ? cur - previousValue : null;
-  const abnormal = isAbnormal(usage, previousUsage);
+  const anomaly = anomalyOf(usage, previousValue, previousUsage, utilityType);
+  const abnormal = anomaly !== null;
   const [shake, setShake] = useState(false);
   const id = `q-${roomId}-${utilityType}`;
   const error = errorOf("currentValue");
@@ -275,7 +277,7 @@ export function QuickReadingForm({
             )}
             {...field}
             onChange={(e) => {
-              if (isAbnormal(usageOf(e.target.value), previousUsage) && !abnormal) setShake(true);
+              if (anomalyOf(usageOf(e.target.value), previousValue, previousUsage, utilityType) && !abnormal) setShake(true);
               return field.onChange(e);
             }}
             onKeyDown={(e) => {
@@ -301,7 +303,7 @@ export function QuickReadingForm({
             {abnormal ? <TriangleAlert className="size-3.5 shrink-0" aria-hidden /> : null}
             <span>
               Dùng <strong className="tabular-nums text-foreground">{usage.toLocaleString("vi-VN")}</strong> {unit}
-              {abnormal && previousUsage ? ` · gấp ${(usage / previousUsage).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} lần tháng trước` : ""}
+              {anomaly ? ` · ${anomaly.message}` : ""}
             </span>
           </span>
         ) : null}

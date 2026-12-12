@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   ArrowRight, CalendarClock, ChevronRight, DoorOpen, Gauge, ReceiptText, TrendingDown, TrendingUp, UserPlus, Wallet, Wrench,
 } from "lucide-react";
-import { formatDateTime, formatPeriod, formatVND, MAINTENANCE_STATUS, periodOf } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDateTime, formatPeriod, formatVND, MAINTENANCE_STATUS, periodOf } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -14,9 +14,10 @@ import { RevenueTrend } from "@/components/charts/charts";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { Stagger } from "@/components/motion/stagger";
-import { ContactButtons } from "@/components/owner/contact-buttons";
+import { RemindButton } from "@/components/owner/remind-button";
 import { RoomChip } from "@/components/owner/room-chip";
 import { RoomMap, RoomMapLegend } from "@/components/owner/room-map";
+import { RoomSummary } from "@/components/owner/room-summary";
 import { ownerContext } from "@/lib/page";
 import { isBankMatched } from "@/lib/payments";
 import { cn } from "@/lib/utils";
@@ -26,14 +27,8 @@ export const metadata = { title: "Tổng quan" };
 const OPEN_INVOICE = new Set(["issued", "partially_paid", "overdue"]);
 const OPEN_REPAIR = new Set(["open", "assigned", "in_progress"]);
 const RANK: Record<string, number> = { overdue: 0, partially_paid: 1, issued: 2 };
-const DAY = 86_400_000;
 /** Overdue this long → the "Quá hạn" line pulses once when it first appears (attention, not alarm). */
 const VERY_LATE_DAYS = 7;
-
-function daysLate(due: string | null) {
-  if (!due) return 0;
-  return Math.floor((Date.now() - new Date(`${due}T23:59:59+07:00`).getTime()) / DAY) + 1;
-}
 
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()));
@@ -58,9 +53,13 @@ export default async function OwnerHomePage() {
   const firstName = user.fullName.trim().split(/\s+/).at(-1);
   const phoneByRoom = new Map(contracts.map((c) => [c.room_id, c.primaryTenantPhone]));
   const toRead = Math.max(o.occupiedRooms - new Set(readings.map((r) => r.room_id)).size, 0);
+  // Displayed status (overdue as soon as the due date has passed, before the nightly job) — display only, never written back.
+  const now = new Date();
   const unpaid = invoices
     .filter((i) => OPEN_INVOICE.has(i.status))
-    .sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || (a.due_date ?? "").localeCompare(b.due_date ?? ""));
+    .map((i) => ({ ...i, shown: displayInvoiceStatus(i, now) }))
+    .sort((a, b) => (RANK[a.shown.status] ?? 9) - (RANK[b.shown.status] ?? 9) || (a.due_date ?? "").localeCompare(b.due_date ?? ""));
+  const overdueCount = unpaid.filter((i) => i.shown.status === "overdue").length;
   const openRepairs = repairs.filter((m) => OPEN_REPAIR.has(m.status));
   const newRepairs = repairs.filter((m) => m.status === "open").length;
   const recent = payments.filter((p) => p.status === "confirmed").slice(0, 4);
@@ -74,7 +73,7 @@ export default async function OwnerHomePage() {
   // "Việc hôm nay": each row is one job with its own colour + icon + words (never colour alone).
   const tasks: Array<{ href: string; label: string; count: number; icon: typeof Gauge; tone: TileTone; done: string }> = [
     { href: "/dashboard/utilities", label: "phòng chưa ghi điện nước", count: toRead, icon: Gauge, tone: "coral", done: "Đã ghi đủ điện nước" },
-    { href: "/dashboard/invoices?status=overdue", label: "hóa đơn quá hạn", count: o.overdueInvoices, icon: ReceiptText, tone: "red", done: "Không có hóa đơn quá hạn" },
+    { href: "/dashboard/invoices?status=overdue", label: "hóa đơn quá hạn", count: overdueCount, icon: ReceiptText, tone: "red", done: "Không có hóa đơn quá hạn" },
     { href: "/dashboard/contracts?status=expiring", label: "hợp đồng sắp hết hạn", count: o.expiringContracts, icon: CalendarClock, tone: "amber", done: "Không hợp đồng nào sắp hết" },
     { href: "/dashboard/maintenance", label: "yêu cầu sửa chữa mới", count: newRepairs, icon: Wrench, tone: "sky", done: "Không có yêu cầu mới" },
     { href: "/dashboard/rooms?status=vacant", label: "phòng đang trống", count: o.vacantRooms, icon: DoorOpen, tone: "teal", done: "Kín phòng" },
@@ -93,8 +92,9 @@ export default async function OwnerHomePage() {
     <div className="space-y-5">
       <header className="flex animate-fade-up flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <p className="text-[15px] font-semibold text-secondary">{greeting()},</p>
-          <h1 className="font-display text-[28px] font-extrabold tracking-tight text-primary sm:text-[34px]">{firstName}</h1>
+          <h1 className="font-display text-[28px] font-extrabold tracking-tight text-primary sm:text-[34px]">
+            <span className="block font-sans text-[15px] font-semibold tracking-normal text-secondary">{greeting()},</span> {firstName}
+          </h1>
           <p className="mt-0.5 text-[15px] text-muted-foreground-subtle">
             {formatPeriod(period)} · {o.occupiedRooms}/{o.totalRooms} phòng đang thuê
           </p>
@@ -153,16 +153,16 @@ export default async function OwnerHomePage() {
             </div>
             <ProgressFill percent={pct} label="Tỷ lệ đã thu" className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
           </div>
-          <dl className="relative mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-hero-foreground/10 p-3 ring-1 ring-inset ring-hero-foreground/15 sm:gap-4 sm:p-4">
-            <div>
+          <dl className="relative mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-hero-foreground/10 p-3 ring-1 ring-inset ring-hero-foreground/15 sm:grid-cols-3 sm:gap-4 sm:p-4">
+            <div className="col-span-2 border-b border-hero-foreground/15 pb-3 sm:col-span-1 sm:border-0 sm:pb-0">
               <dt className="text-[13px] text-hero-muted">Còn phải thu</dt>
-              <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-hero-foreground sm:text-[17px]">
+              <dd className="mt-0.5 text-[19px] font-bold tabular-nums text-hero-foreground sm:text-[17px]">
                 <AnimatedNumber value={o.outstandingAmount} />
               </dd>
             </div>
             <div>
               <dt className="text-[13px] text-hero-muted">Quá hạn</dt>
-              <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-hero-foreground sm:text-[17px]">{o.overdueInvoices} hóa đơn</dd>
+              <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-hero-foreground sm:text-[17px]">{overdueCount} hóa đơn</dd>
             </div>
             <div>
               <dt className="text-[13px] text-hero-muted">Lấp đầy</dt>
@@ -230,13 +230,13 @@ export default async function OwnerHomePage() {
           ) : (
             <Stagger as="ul" className="divide-y divide-border px-2 pb-2">
               {unpaid.slice(0, 5).map((i) => {
-                const late = daysLate(i.due_date);
+                const late = i.shown.overdueDays;
                 return (
-                  <li key={i.id} className="group/row flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:gap-4">
-                    <Link href={`/dashboard/invoices/${i.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                  <li key={i.id} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:gap-3">
+                    <Link href={`/dashboard/invoices/${i.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl">
                       <RoomChip code={i.roomCode} tone={late > 0 ? "red" : "amber"} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{i.tenantName}</span>
+                        <span className="block font-semibold leading-snug">{i.tenantName}</span>
                         <span className={cn("block whitespace-nowrap text-[13px]", late > 0 ? "font-semibold text-danger-strong" : "text-warning-strong")}>
                           {late >= VERY_LATE_DAYS ? (
                             <span className="inline-block origin-left animate-pulse-once [animation-delay:var(--dur-slow)]">Quá hạn {late} ngày</span>
@@ -247,14 +247,26 @@ export default async function OwnerHomePage() {
                           )}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[17px] font-bold tabular-nums">{formatVND(i.outstandingAmount)}</span>
+                      <span className="shrink-0 text-right text-[17px] font-bold tabular-nums sm:w-32">{formatVND(i.outstandingAmount)}</span>
                     </Link>
-                    {/* Mouse users: call/Zalo appear on row hover or keyboard focus. Touch (coarse pointer): always shown. */}
-                    <ContactButtons
-                      phone={phoneByRoom.get(i.room_id)}
-                      name={i.tenantName}
-                      className="justify-end transition-opacity duration-(--dur-fast) ease-(--ease-standard) pointer-fine:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-                    />
+                    <div className="flex shrink-0 justify-end gap-2">
+                      <RemindButton
+                        tenantName={i.tenantName}
+                        roomCode={i.roomCode}
+                        period={i.period}
+                        invoiceNo={i.invoice_no}
+                        amount={i.outstandingAmount}
+                        dueDate={i.due_date}
+                        paymentCode={i.payment_code}
+                        daysLate={late}
+                        phone={phoneByRoom.get(i.room_id)}
+                      />
+                      <Button asChild variant="soft" size="sm" className="h-11 sm:h-9">
+                        <Link href={`/dashboard/invoices/${i.id}`} aria-label={`Thu tiền phòng ${i.roomCode}, ${i.tenantName}`}>
+                          <Wallet aria-hidden /> Thu tiền
+                        </Link>
+                      </Button>
+                    </div>
                   </li>
                 );
               })}
@@ -275,8 +287,19 @@ export default async function OwnerHomePage() {
         </Card>
       </div>
 
-      {/* Room map */}
-      <Card>
+      {/* Room map — phones get a per-status count card instead (the full map is ~2.000px tall at 390px) */}
+      {rooms.length ? (
+        <Card className="md:hidden">
+          <CardHeader>
+            <CardTitle>Phòng</CardTitle>
+            <span className="text-[13px] font-semibold text-muted-foreground-subtle">
+              {o.occupiedRooms}/{o.totalRooms} đang thuê
+            </span>
+          </CardHeader>
+          <RoomSummary rooms={rooms} className="px-4 pb-4" />
+        </Card>
+      ) : null}
+      <Card className={rooms.length ? "hidden md:block" : undefined}>
         <CardHeader>
           <CardTitle>Sơ đồ phòng</CardTitle>
           <RoomMapLegend />

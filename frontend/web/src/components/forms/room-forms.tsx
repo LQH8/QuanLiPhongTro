@@ -6,12 +6,12 @@ import { ROOM_STATUS } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { createRoomAction, createRoomQrAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
-import { Download, Printer, QrCode } from "lucide-react";
+import { createRoomAction, createRoomQrAction, updateRoomAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
+import { Download, Pencil, Printer, QrCode } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberOrNull, numberValue, toastResult, useActionForm } from "./use-action-form";
+import { numberOrNull, numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
 import { useState, useTransition } from "react";
 
 export interface BuildingOption {
@@ -29,26 +29,81 @@ export function CreateRoomDialog({ buildings }: { buildings: BuildingOption[] })
   );
 }
 
-function RoomForm({ buildings, onDone }: { buildings: BuildingOption[]; onDone: () => void }) {
-  const { form, onSubmit, pending, errorOf } = useActionForm<RoomInput, { id: string }>(roomInputSchema, createRoomAction, {
-    successMessage: "Đã thêm phòng",
+/** Values of an existing room for the edit dialog (building is fixed — contracts/invoices hang off it). */
+export interface RoomEditValues {
+  roomId: string;
+  buildingId: string;
+  floorId: string | null;
+  code: string;
+  areaM2: number | null;
+  baseRentAmount: number;
+  depositAmount: number;
+  maxOccupants: number;
+  amenities: string[];
+  description: string | null;
+}
+
+export function EditRoomDialog({ room, building }: { room: RoomEditValues; building: BuildingOption }) {
+  return (
+    <FormDialog
+      triggerLabel="Sửa phòng"
+      title={`Sửa phòng ${room.code}`}
+      description="Tòa nhà của phòng không đổi được vì hợp đồng và hóa đơn gắn với nó."
+      size="lg"
+      variant="hero"
+      icon={<Pencil />}
+    >
+      {(close) => <RoomForm buildings={[building]} onDone={close} edit={room} />}
+    </FormDialog>
+  );
+}
+
+function RoomForm({ buildings, onDone, edit }: { buildings: BuildingOption[]; onDone: () => void; edit?: RoomEditValues }) {
+  const action = edit
+    ? async (values: RoomInput) => unwrapDataErrors(await updateRoomAction({ roomId: edit.roomId, data: values }))
+    : createRoomAction;
+  const { form, onSubmit, pending, errorOf } = useActionForm<RoomInput, { id: string }>(roomInputSchema, action, {
+    successMessage: edit ? "Đã lưu thay đổi phòng" : "Đã thêm phòng",
     onSuccess: onDone,
-    defaultValues: { buildingId: buildings[0]?.id ?? "", floorId: buildings[0]?.floors[0]?.id ?? null, maxOccupants: 2, amenities: [], baseRentAmount: 3_000_000, depositAmount: 3_000_000 },
+    defaultValues: edit
+      ? {
+          buildingId: edit.buildingId,
+          floorId: edit.floorId,
+          code: edit.code,
+          areaM2: edit.areaM2,
+          baseRentAmount: edit.baseRentAmount,
+          depositAmount: edit.depositAmount,
+          maxOccupants: edit.maxOccupants,
+          amenities: edit.amenities,
+          description: edit.description ?? "",
+        }
+      : { buildingId: buildings[0]?.id ?? "", floorId: buildings[0]?.floors[0]?.id ?? null, maxOccupants: 2, amenities: [], baseRentAmount: 3_000_000, depositAmount: 3_000_000 },
   });
   const r = form.register;
   const buildingId = useWatch({ control: form.control, name: "buildingId" });
   const floors = buildings.find((b) => b.id === buildingId)?.floors ?? [];
+  const fixedBuilding = edit ? buildings[0] : undefined;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
-      <FormField id="r-building" label="Tòa nhà" required error={errorOf("buildingId")}>
-        <Select {...r("buildingId")}>
-          {buildings.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.propertyName} · {b.name}
-            </option>
-          ))}
-        </Select>
-      </FormField>
+      {fixedBuilding ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">Tòa nhà</span>
+          <p className="flex min-h-11 items-center rounded-xl border border-border bg-surface-muted px-3 text-[15px] text-muted-foreground-subtle">
+            {fixedBuilding.propertyName} · {fixedBuilding.name}
+          </p>
+          <input type="hidden" {...r("buildingId")} />
+        </div>
+      ) : (
+        <FormField id="r-building" label="Tòa nhà" required error={errorOf("buildingId")}>
+          <Select {...r("buildingId")}>
+            {buildings.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.propertyName} · {b.name}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      )}
       <FormField id="r-floor" label="Tầng" error={errorOf("floorId")}>
         <Select {...r("floorId", { setValueAs: (v: string) => (v ? v : null) })}>
           <option value="">Không chọn</option>
@@ -83,8 +138,13 @@ function RoomForm({ buildings, onDone }: { buildings: BuildingOption[]; onDone: 
       <FormField id="r-desc" label="Mô tả" error={errorOf("description")} className="sm:col-span-2">
         <Textarea {...r("description")} />
       </FormField>
+      {edit ? (
+        <p className="text-[13px] text-muted-foreground-subtle sm:col-span-2">
+          Đổi giá thuê chỉ áp dụng cho hợp đồng mới; hợp đồng đang chạy giữ giá đã ký.
+        </p>
+      ) : null}
       <div className="sm:col-span-2">
-        <FormActions pending={pending} submitLabel="Lưu phòng" onCancel={onDone} />
+        <FormActions pending={pending} submitLabel={edit ? "Lưu thay đổi" : "Lưu phòng"} onCancel={onDone} />
       </div>
     </form>
   );

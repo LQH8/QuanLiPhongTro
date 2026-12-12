@@ -44,7 +44,7 @@ export function SeeAll({ href, children = "Xem hết" }: { href: string; childre
  */
 export function FigureStrip({ items, className }: { items: Array<{ label: string; value: React.ReactNode; icon: React.ComponentType<{ className?: string }>; tone: TileTone; hint?: string }>; className?: string }) {
   return (
-    <dl className={cn("grid grid-cols-2 overflow-hidden rounded-3xl border border-border bg-surface shadow-card lg:grid-cols-4", className)}>
+    <div className={cn("grid grid-cols-2 overflow-hidden rounded-3xl border border-border bg-surface shadow-card lg:grid-cols-4", className)}>
       {items.map((it, i) => (
         <div
           key={it.label}
@@ -56,14 +56,15 @@ export function FigureStrip({ items, className }: { items: Array<{ label: string
           )}
         >
           <IconTile icon={it.icon} tone={it.tone} />
-          <div className="min-w-0">
+          {/* one <dl> per figure: the icon tile sits outside it (a <dl> may only hold dt/dd groups) */}
+          <dl className="min-w-0">
             <dt className="text-[13px] text-muted-foreground-subtle">{it.label}</dt>
             <dd className="font-display text-[22px] font-extrabold tabular-nums leading-tight text-foreground sm:text-[24px]">{it.value}</dd>
-            {it.hint ? <p className="truncate text-[12px] text-muted-foreground">{it.hint}</p> : null}
-          </div>
+            {it.hint ? <dd className="truncate text-[12px] text-muted-foreground">{it.hint}</dd> : null}
+          </dl>
         </div>
       ))}
-    </dl>
+    </div>
   );
 }
 

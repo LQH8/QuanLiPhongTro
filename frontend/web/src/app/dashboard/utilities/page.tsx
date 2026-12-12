@@ -1,6 +1,7 @@
-import { CircleCheck, Droplets, Gauge, Layers, Zap } from "lucide-react";
+import Link from "next/link";
+import { CircleCheck, Droplets, Gauge, LayoutList, Layers, Table2, TriangleAlert, Zap } from "lucide-react";
 import type { UtilityReadingListItem } from "@smarthost/types";
-import { addMonthsToPeriod, can, formatPeriod, periodOf, UTILITY_LABEL } from "@smarthost/shared";
+import { addMonthsToPeriod, can, detectUsageAnomaly, formatPeriod, periodOf, UTILITY_LABEL } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
@@ -14,6 +15,8 @@ import { RoomChip } from "@/components/owner/room-chip";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { MeterList, MeterRow } from "./meter-rows";
+import { MeterTable, type MeterTableRow } from "./meter-table";
+import { PendingToggle } from "./pending-toggle";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -30,13 +33,19 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   const typeParam = sp(params, "type");
   const utilityType = typeParam === "electricity" || typeParam === "water" ? typeParam : undefined;
   const canInvoice = can(user.roles, "invoice.manage");
+  const view = sp(params, "view") === "cards" ? "cards" : "table";
+  const buildingId = sp(params, "building");
+  const floor = sp(params, "floor");
+  const onlyPending = sp(params, "pending") === "1";
 
-  const [readings, prevReadings, rooms, properties] = await Promise.all([
+  const [readings, prevReadings, allRooms, properties] = await Promise.all([
     ds.listUtilityReadings(ownerId, { period, utilityType }),
     ds.listUtilityReadings(ownerId, { period: addMonthsToPeriod(period, -1) }),
-    ds.listRooms(ownerId, { status: "occupied" }),
+    ds.listRooms(ownerId),
     canInvoice ? ds.listProperties(ownerId) : Promise.resolve([]),
   ]);
+  const rooms = allRooms.filter((r) => r.status === "occupied");
+  const roomById = new Map(allRooms.map((r) => [r.id, r]));
   const prevOf = (roomId: string, t: UType) => prevReadings.find((r) => r.room_id === roomId && r.utility_type === t);
   const last = (roomId: string, t: UType) => prevOf(roomId, t)?.current_value;
   const saved = (roomId: string, t: UType) => readings.find((r) => r.room_id === roomId && r.utility_type === t);
@@ -45,9 +54,46 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
 
   // Occupied rooms first, then any room that already has a reading this period but is no longer occupied.
   const rows = [
-    ...[...rooms].sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true })).map((r) => ({ id: r.id, code: r.code, building: r.buildingName, tenant: r.currentTenantName })),
-    ...[...new Map(readings.filter((r) => !rooms.some((x) => x.id === r.room_id)).map((r) => [r.room_id, r])).values()].map((r) => ({ id: r.room_id, code: r.roomCode, building: r.buildingName, tenant: null })),
+    ...[...rooms]
+      .sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true }))
+      .map((r) => ({ id: r.id, code: r.code, building: r.buildingName, buildingId: r.building_id, floor: r.floorName, tenant: r.currentTenantName, occupied: true })),
+    ...[...new Map(readings.filter((r) => !rooms.some((x) => x.id === r.room_id)).map((r) => [r.room_id, r])).values()].map((r) => {
+      const room = roomById.get(r.room_id);
+      return { id: r.room_id, code: r.roomCode, building: r.buildingName, buildingId: room?.building_id ?? "", floor: room?.floorName ?? null, tenant: null, occupied: false };
+    }),
   ];
+  const isPending = (id: string) => types.some((t) => !saved(id, t));
+  // Building / floor / "chưa ghi" filters apply to both views; progress above always counts every occupied room.
+  const shownRows = rows.filter(
+    (r) => (!buildingId || r.buildingId === buildingId) && (!floor || (r.floor ?? "Chưa xếp tầng") === floor) && (!onlyPending || isPending(r.id)),
+  );
+  const pendingCount = rows.filter((r) => (!buildingId || r.buildingId === buildingId) && (!floor || (r.floor ?? "Chưa xếp tầng") === floor) && isPending(r.id)).length;
+  const buildingOptions = [...new Map(rows.map((r) => [r.buildingId, roomById.get(r.id)])).entries()]
+    .filter(([id]) => id)
+    .map(([id, room]) => ({ value: id, label: room ? `${room.buildingName} · ${room.propertyName}` : id }));
+  const floorOptions = [...new Set(rows.filter((r) => !buildingId || r.buildingId === buildingId).map((r) => r.floor ?? "Chưa xếp tầng"))]
+    .sort((a, b) => a.localeCompare(b, "vi", { numeric: true }))
+    .map((f) => ({ value: f, label: f }));
+  const tableRows: MeterTableRow[] = rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    tenant: r.tenant,
+    place: `${r.building} · ${r.floor ?? "Chưa xếp tầng"}`,
+    occupied: r.occupied,
+    meters: Object.fromEntries(
+      types.map((t) => {
+        const s = saved(r.id, t);
+        return [
+          t,
+          {
+            previousValue: s ? s.previous_value : (last(r.id, t) ?? 0),
+            previousUsage: prevOf(r.id, t)?.consumption,
+            saved: s ? { value: s.current_value, previousValue: s.previous_value, usage: s.consumption, confirmed: Boolean(s.confirmed_at), meterReset: s.meter_reset } : undefined,
+          },
+        ];
+      }),
+    ),
+  }));
   const missing = Math.max(rooms.length * types.length - readings.filter((r) => rooms.some((x) => x.id === r.room_id)).length, 0);
   // Rooms (occupied) whose every shown meter is recorded for this period — drives "Đã ghi x/y phòng".
   const doneRooms = rooms.filter((r) => types.every((t) => saved(r.id, t))).length;
@@ -74,7 +120,14 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   );
   const doneOf = (t: UType) => rooms.filter((r) => saved(r.id, t)).length;
   const genBtn = canInvoice ? <GenerateInvoicesDialog period={period} properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
-  const href = (t?: UType) => `/dashboard/utilities?period=${period}${t ? `&type=${t}` : ""}`;
+  const qs = (over: Record<string, string | undefined>) => {
+    const p = new URLSearchParams();
+    const all = { period, type: utilityType, view: view === "cards" ? "cards" : undefined, building: buildingId, floor, pending: onlyPending ? "1" : undefined, ...over };
+    for (const [k, v] of Object.entries(all)) if (v) p.set(k, v);
+    return `/dashboard/utilities?${p.toString()}`;
+  };
+  const href = (t?: UType) => qs({ type: t });
+  const filtered = Boolean(buildingId || floor || onlyPending);
 
   return (
     <>
@@ -127,33 +180,72 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
         </Card>
       ) : null}
 
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Segmented
           label="Loại chỉ số"
           value={utilityType ?? "all"}
-          className="self-start"
           items={[
             { value: "all", href: href(), label: "Điện và nước", icon: <Layers className="size-4" aria-hidden />, tone: "brand" },
             { value: "electricity", href: href("electricity"), label: "Điện", icon: <Zap className="size-4" aria-hidden />, tone: "coral" },
             { value: "water", href: href("water"), label: "Nước", icon: <Droplets className="size-4" aria-hidden />, tone: "info" },
           ]}
         />
-        <div className="[&>form]:border-0 [&>form]:p-0">
+        <Segmented
+          label="Cách xem"
+          value={view}
+          items={[
+            { value: "table", href: qs({ view: undefined }), label: "Bảng", icon: <Table2 className="size-4" aria-hidden /> },
+            { value: "cards", href: qs({ view: "cards" }), label: "Thẻ", icon: <LayoutList className="size-4" aria-hidden /> },
+          ]}
+        />
+      </div>
+      <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 [&>form]:border-0 [&>form]:p-0">
           <FilterBar
             action="/dashboard/utilities"
-            selects={[{ name: "period", label: "Kỳ", required: true, defaultValue: period, options: periods.map((p) => ({ value: p, label: formatPeriod(p) })) }]}
-            extra={utilityType ? <input type="hidden" name="type" value={utilityType} /> : null}
+            inline
+            selects={[
+              { name: "period", label: "Kỳ", required: true, defaultValue: period, options: periods.map((p) => ({ value: p, label: formatPeriod(p) })) },
+              { name: "building", label: "Tòa nhà", allLabel: "Tất cả tòa nhà", defaultValue: buildingId, options: buildingOptions },
+              { name: "floor", label: "Tầng", allLabel: "Tất cả tầng", defaultValue: floor, options: floorOptions },
+            ]}
+            extra={
+              <>
+                {utilityType ? <input type="hidden" name="type" value={utilityType} /> : null}
+                {view === "cards" ? <input type="hidden" name="view" value="cards" /> : null}
+                {onlyPending ? <input type="hidden" name="pending" value="1" /> : null}
+              </>
+            }
           />
         </div>
+        <PendingToggle checked={onlyPending} href={qs({ pending: onlyPending ? undefined : "1" })} count={pendingCount} />
       </div>
 
       {rows.length === 0 ? (
         <Card>
           <EmptyState icon={Gauge} title="Chưa có phòng đang thuê" />
         </Card>
+      ) : shownRows.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={onlyPending ? CircleCheck : Gauge}
+            title={onlyPending ? "Các phòng đã ghi đủ chỉ số" : "Không có phòng khớp bộ lọc"}
+            action={
+              filtered ? (
+                <Link href={qs({ building: undefined, floor: undefined, pending: undefined })} className="font-semibold text-secondary hover:underline">
+                  Xem tất cả phòng
+                </Link>
+              ) : null
+            }
+          />
+        </Card>
+      ) : view === "table" ? (
+        <Card className="overflow-clip p-0">
+          <MeterTable rows={tableRows} shownIds={shownRows.map((r) => r.id)} types={types} period={period} />
+        </Card>
       ) : (
         <MeterList className="grid gap-3 2xl:grid-cols-2">
-          {rows.map((room) => (
+          {shownRows.map((room) => (
             <MeterRow key={room.id} id={room.id}>
               <Card className="flex flex-col gap-4 p-4 transition-shadow focus-within:shadow-lift sm:flex-row">
                 <div className="flex items-center gap-3 sm:w-44 sm:flex-col sm:items-start sm:gap-1.5">
@@ -167,7 +259,7 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
                   {types.map((t) => {
                     const r = saved(room.id, t);
                     return r ? (
-                      <SavedReading key={t} reading={r} />
+                      <SavedReading key={t} reading={r} previousUsage={prevOf(room.id, t)?.consumption} occupied={room.occupied} />
                     ) : (
                       <QuickReadingForm
                         key={t}
@@ -191,8 +283,16 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   );
 }
 
-function SavedReading({ reading: r }: { reading: UtilityReadingListItem }) {
+function SavedReading({ reading: r, previousUsage, occupied }: { reading: UtilityReadingListItem; previousUsage?: number; occupied: boolean }) {
   const meta = UTILITY_LABEL[r.utility_type];
+  const anomaly = detectUsageAnomaly({
+    utilityType: r.utility_type,
+    previousValue: r.previous_value,
+    currentValue: r.current_value,
+    previousUsage,
+    occupied,
+    meterReset: r.meter_reset,
+  });
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
@@ -220,6 +320,12 @@ function SavedReading({ reading: r }: { reading: UtilityReadingListItem }) {
           <Badge tone="warning">Chờ xác nhận</Badge>
         )}
       </p>
+      {anomaly ? (
+        <p className="mt-0.5 flex items-center gap-1 text-[13px] font-semibold text-warning-strong">
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+          {anomaly.message}
+        </p>
+      ) : null}
     </div>
   );
 }
