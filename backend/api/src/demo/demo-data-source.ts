@@ -60,6 +60,16 @@ export class DemoDataSource implements SmartHostDataSource {
   private today() {
     return todayVN(this.d.now);
   }
+  /** tenant_id → email of a pending, unexpired invitation */
+  private pendingInvites() {
+    const now = this.d.now.getTime();
+    return new Map(
+      this.d.tenantInvitations
+        .filter((i) => i.status === "pending" && new Date(i.expires_at).getTime() > now)
+        .map((i) => [i.tenant_id, i.email]),
+    );
+  }
+
   private room(id: string) {
     return this.d.rooms.find((r) => r.id === id);
   }
@@ -311,6 +321,7 @@ export class DemoDataSource implements SmartHostDataSource {
           propertyName: room ? (this.property(room.property_id)?.name ?? null) : null,
           activeContractId: contract?.id ?? null,
           outstandingAmount: this.d.invoices.filter((i) => i.tenant_id === t.id).reduce((s, i) => s + outstandingOf(i), 0),
+          pendingInvitationEmail: t.user_id ? null : (this.pendingInvites().get(t.id) ?? null),
         };
       });
   }
@@ -548,7 +559,8 @@ export class DemoDataSource implements SmartHostDataSource {
         business_name: `Nhà trọ ${o.fullName.split(" ").at(-1)}`,
         tax_code: null,
         id_number_last4: String(3000 + i * 111),
-        document_paths: [],
+        // sample storage paths in the owner's own folder: the admin's "view" step is exercised; demo never signs a URL
+        document_paths: [`${o.ownerId}/verification/demo-cccd-front.jpg`, `${o.ownerId}/verification/demo-business-licence.pdf`],
         submitted_at: o.createdAt,
         reviewed_by: o.verificationStatus === "rejected" ? DEMO_IDS.admin : null,
         reviewed_at: o.verificationStatus === "rejected" ? o.createdAt : null,

@@ -57,6 +57,7 @@ import type {
   SubscriptionPlan,
   SubscriptionWithPlan,
   Tenant,
+  TenantInvitation,
   TenantHome,
   TenantListItem,
   TenantStatus,
@@ -590,14 +591,27 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         if (filters?.status) q = q.eq("status", filters.status);
         return q.order("full_name").order("id");
       };
-      const [tenants, links, contracts, rooms, properties, openInvoices] = await Promise.all([
+      const [tenants, links, contracts, rooms, properties, openInvoices, invitations] = await Promise.all([
         manyAll<Tenant>(tenantsQuery, "người thuê"),
         loadContractTenants(ownerId),
         loadActiveContracts(ownerId),
         loadRooms(ownerId),
         loadProperties(ownerId),
         loadOpenInvoices(ownerId),
+        // RLS: OWNER/MANAGER only — STAFF simply gets no rows (shown as "not invited")
+        manyAll<Pick<TenantInvitation, "id" | "tenant_id" | "email">>(
+          () =>
+            db
+              .from("tenant_invitations")
+              .select("id, tenant_id, email")
+              .eq("owner_id", ownerId)
+              .eq("status", "pending")
+              .gt("expires_at", new Date().toISOString())
+              .order("id"),
+          "lời mời",
+        ),
       ]);
+      const inviteByTenant = new Map(invitations.map((i) => [i.tenant_id, i.email]));
       const cMap = byId(contracts);
       const rMap = byId(rooms);
       const pMap = byId(properties);
@@ -617,6 +631,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
             propertyName: room ? (pMap.get(room.property_id)?.name ?? null) : null,
             activeContractId: contractId,
             outstandingAmount: (owed.get(t.id) ?? []).reduce((s, i) => s + outstandingOf(i), 0),
+            pendingInvitationEmail: t.user_id ? null : (inviteByTenant.get(t.id) ?? null),
           };
         });
     },

@@ -122,6 +122,8 @@ export interface TenantListItem extends Tenant {
   propertyName: string | null;
   activeContractId: UUID | null;
   outstandingAmount: number;
+  /** Email of a pending, unexpired portal/app invitation (null if none). Account linked ⇔ `user_id` is set. */
+  pendingInvitationEmail: string | null;
 }
 
 export interface ContractListItem extends RentalContract {

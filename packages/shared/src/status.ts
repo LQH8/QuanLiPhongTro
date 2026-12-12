@@ -25,10 +25,12 @@ export interface StatusMeta {
 }
 
 export const ROOM_STATUS: Record<RoomStatus, StatusMeta> = {
-  vacant: { label: "Còn trống", tone: "info" },
+  // One name per status everywhere (web chips/tiles/tables/legend, mobile). Tones: vacant grey, occupied emerald,
+  // deposit amber, maintenance sky — sky keeps "Bảo trì" apart from amber (Đã cọc) and ruby (Còn nợ on the map).
+  vacant: { label: "Trống", tone: "neutral" },
   occupied: { label: "Đang thuê", tone: "success" },
-  reserved: { label: "Đã đặt cọc", tone: "warning" },
-  maintenance: { label: "Bảo trì", tone: "danger" },
+  reserved: { label: "Đã cọc", tone: "warning" },
+  maintenance: { label: "Bảo trì", tone: "info" },
 };
 
 export const INVOICE_STATUS: Record<InvoiceStatus, StatusMeta> = {

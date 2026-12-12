@@ -32,6 +32,13 @@ export const roomInputSchema = z.object({
 });
 export type RoomInput = z.input<typeof roomInputSchema>;
 
+/** Edit forms: `{ id, data }` so the create schema is reused unchanged (building is not movable — see updateRoom). */
+export const propertyUpdateSchema = z.object({ propertyId: uuidSchema, data: propertyInputSchema });
+export type PropertyUpdateInput = z.input<typeof propertyUpdateSchema>;
+
+export const roomUpdateSchema = z.object({ roomId: uuidSchema, data: roomInputSchema });
+export type RoomUpdateInput = z.input<typeof roomUpdateSchema>;
+
 export const roomStatusUpdateSchema = z.object({
   roomId: uuidSchema,
   status: z.enum(["vacant", "reserved", "maintenance"]), // "occupied" is set by contract activation only

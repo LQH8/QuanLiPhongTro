@@ -26,6 +26,7 @@ import type {
   Subscription,
   SubscriptionPlan,
   Tenant,
+  TenantInvitation,
   UserRole,
   UtilityRate,
   UtilityReading,
@@ -123,6 +124,7 @@ export interface DemoDataset {
   subscriptions: Subscription[];
   verifications: OwnerVerification[];
   auditLogs: AuditLog[];
+  tenantInvitations: TenantInvitation[];
 }
 
 export function buildDemoDataset(now: Date = new Date()): DemoDataset {
@@ -136,10 +138,10 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   const base = { owner_id: owner, created_at: created, updated_at: created };
 
   const profiles: Profile[] = [
-    { id: owner, full_name: "Nguyễn Minh Khoa", email: "chunha.demo@smarthost.vn", phone: "0912000001", avatar_url: null, created_at: created, updated_at: created },
-    { id: DEMO_IDS.admin, full_name: "Quản trị SmartHost", email: "admin.demo@smarthost.vn", phone: null, avatar_url: null, created_at: created, updated_at: created },
-    { id: DEMO_IDS.tenantUser, full_name: "Trần Thu Hà", email: "nguoithue.demo@smarthost.vn", phone: "0987000201", avatar_url: null, created_at: created, updated_at: created },
-    { id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", email: "quanly.demo@smarthost.vn", phone: "0903000301", avatar_url: null, created_at: created, updated_at: created },
+    { id: owner, full_name: "Nguyễn Minh Khoa", email: "chunha.demo@homi.example", phone: "0912000001", avatar_url: null, created_at: created, updated_at: created },
+    { id: DEMO_IDS.admin, full_name: "Quản trị Homi", email: "admin.demo@homi.example", phone: null, avatar_url: null, created_at: created, updated_at: created },
+    { id: DEMO_IDS.tenantUser, full_name: "Trần Thu Hà", email: "nguoithue.demo@homi.example", phone: "0987000201", avatar_url: null, created_at: created, updated_at: created },
+    { id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", email: "quanly.demo@homi.example", phone: "0903000301", avatar_url: null, created_at: created, updated_at: created },
   ];
   const userRoles: UserRole[] = [
     { id: id("misc"), user_id: owner, role: "OWNER", created_at: created },
@@ -404,9 +406,9 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   });
 
   const employees: Employee[] = [
-    { ...base, id: id("emp"), user_id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", phone: "0903000301", email: "quanly.demo@smarthost.vn", role: "MANAGER", status: "active", invited_at: created, joined_at: created },
-    { ...base, id: id("emp"), user_id: null, full_name: "Phạm Văn Tâm", phone: "0904000302", email: "kythuat.demo@smarthost.vn", role: "STAFF", status: "active", invited_at: created, joined_at: created },
-    { ...base, id: id("emp"), user_id: null, full_name: "Võ Ngọc Mai", phone: "0905000303", email: "letan.demo@smarthost.vn", role: "STAFF", status: "invited", invited_at: ts(today), joined_at: null },
+    { ...base, id: id("emp"), user_id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", phone: "0903000301", email: "quanly.demo@homi.example", role: "MANAGER", status: "active", invited_at: created, joined_at: created },
+    { ...base, id: id("emp"), user_id: null, full_name: "Phạm Văn Tâm", phone: "0904000302", email: "kythuat.demo@homi.example", role: "STAFF", status: "active", invited_at: created, joined_at: created },
+    { ...base, id: id("emp"), user_id: null, full_name: "Võ Ngọc Mai", phone: "0905000303", email: "letan.demo@homi.example", role: "STAFF", status: "invited", invited_at: ts(today), joined_at: null },
   ];
   const [eMgr, eTech, eRecep] = employees as [Employee, Employee, Employee];
   const employeeAssignments: EmployeeAssignment[] = [
@@ -450,7 +452,7 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   ];
 
   const verifications: OwnerVerification[] = [
-    { ...base, id: id("misc"), status: "approved", business_name: "Hộ kinh doanh Nhà trọ Minh Khoa", tax_code: "0109876543", id_number_last4: "4821", document_paths: [], submitted_at: created, reviewed_by: DEMO_IDS.admin, reviewed_at: created, rejection_reason: null },
+    { ...base, id: id("misc"), status: "approved", business_name: "Hộ kinh doanh Nhà trọ Minh Khoa", tax_code: "0109876543", id_number_last4: "4821", document_paths: [`${owner}/verification/demo-cccd-front.jpg`], submitted_at: created, reviewed_by: DEMO_IDS.admin, reviewed_at: created, rejection_reason: null },
   ];
 
   const demoTenant = tenants.find((t) => t.user_id === DEMO_IDS.tenantUser) as Tenant;
@@ -467,9 +469,18 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
     event_id: `00000000-0000-4000-8a10-${String(i + 1).padStart(12, "0")}`, request_id: null, metadata: {},
   }));
 
+  // Two renters without an app account have a pending invitation (the tenants list shows "Đã mời · email").
+  const tenantInvitations: TenantInvitation[] = tenants
+    .filter((t) => !t.user_id && t.status === "active")
+    .slice(0, 2)
+    .map((t, i) => ({
+      id: id("misc"), owner_id: owner, tenant_id: t.id, email: `nguoithue${i + 1}.moi@homi.example`, status: "pending" as const,
+      created_by: owner, created_at: ts(addDays(today, -1 - i)), expires_at: ts(addDays(today, 13 - i)), accepted_at: null,
+    }));
+
   return {
     now, currentPeriod, profiles, userRoles, properties, buildings, floors, rooms, tenants, contracts, contractTenants,
     utilityRates, readings, services, roomServices, bankAccounts, invoices, invoiceItems, payments, maintenance,
-    employees, employeeAssignments, notifications, plans, subscriptions, verifications, auditLogs,
+    employees, employeeAssignments, notifications, plans, subscriptions, verifications, auditLogs, tenantInvitations,
   };
 }

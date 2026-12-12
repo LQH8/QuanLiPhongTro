@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cashPaymentSchema, contractInputSchema, signUpSchema, tenantInputSchema, utilityReadingInputSchema } from "./index";
+import {
+  cashPaymentSchema,
+  contractInputSchema,
+  invitationAcceptSchema,
+  roomUpdateSchema,
+  signUpSchema,
+  tenantInputSchema,
+  tenantInviteSchema,
+  tenantUpdateSchema,
+  utilityReadingInputSchema,
+} from "./index";
 
 const uuid = "8b3c1c56-8f4e-4f0e-9d3e-1a2b3c4d5e6f";
 
@@ -33,5 +43,26 @@ describe("schemas", () => {
       confirmPassword: "abc12346", accountType: "OWNER", acceptTerms: true,
     });
     expect(r.success).toBe(false);
+  });
+
+  const ID = "11111111-1111-4111-8111-111111111111";
+
+  it("edit schemas wrap the create schema and keep its rules", () => {
+    const base = { fullName: "Lê Văn A", phone: "0912345678" };
+    expect(tenantUpdateSchema.safeParse({ tenantId: ID, data: base }).success).toBe(true);
+    // a new CCCD on edit still needs consent
+    expect(tenantUpdateSchema.safeParse({ tenantId: ID, data: { ...base, idNumber: "001099012345" } }).success).toBe(false);
+    expect(tenantUpdateSchema.safeParse({ tenantId: "x", data: base }).success).toBe(false);
+    const room = { buildingId: ID, code: "A101", baseRentAmount: 3_000_000, depositAmount: 3_000_000, maxOccupants: 2 };
+    expect(roomUpdateSchema.safeParse({ roomId: ID, data: room }).success).toBe(true);
+    expect(roomUpdateSchema.safeParse({ roomId: ID, data: { ...room, baseRentAmount: -1 } }).success).toBe(false);
+  });
+
+  it("tenant invitation normalises the email; acceptance only knows two kinds", () => {
+    const r = tenantInviteSchema.safeParse({ tenantId: ID, email: "  Ha.Tran@Example.COM " });
+    expect(r.success && r.data.email).toBe("ha.tran@example.com");
+    expect(tenantInviteSchema.safeParse({ tenantId: ID, email: "not-an-email" }).success).toBe(false);
+    expect(invitationAcceptSchema.safeParse({ kind: "tenant", invitationId: ID }).success).toBe(true);
+    expect(invitationAcceptSchema.safeParse({ kind: "owner", invitationId: ID }).success).toBe(false);
   });
 });
