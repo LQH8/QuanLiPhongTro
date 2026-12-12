@@ -5,6 +5,7 @@ import { ShellFallback } from "@/components/layout/shell-fallback";
 import { OWNER_NAV } from "@/components/layout/nav";
 import { requireOwnerUser } from "@/lib/auth/session";
 import { isDemoMode } from "@/lib/env";
+import { shellNotifications } from "@/lib/page";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -17,9 +18,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 async function OwnerShell({ children }: { children: React.ReactNode }) {
   const user = await requireOwnerUser();
   const nav = OWNER_NAV.filter((i) => !i.capability || can(user.roles, i.capability));
+  const notifications = await shellNotifications(user.id);
   const role = user.roles.find((r) => r === "OWNER" || r === "MANAGER" || r === "STAFF") ?? "OWNER";
   return (
-    <AppShell areaLabel="Quản lý nhà trọ" nav={nav} user={{ fullName: user.fullName, email: user.email, roleLabel: ROLE_LABEL[role] }} demo={isDemoMode()}>
+    <AppShell areaLabel="Quản lý nhà trọ" nav={nav} user={{ fullName: user.fullName, email: user.email, roleLabel: ROLE_LABEL[role] }} demo={isDemoMode()} notifications={notifications}>
       {children}
     </AppShell>
   );

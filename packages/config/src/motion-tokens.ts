@@ -29,18 +29,24 @@ export const duration = {
   highlight: 1200,
   /** success check is shown, then the control returns to idle */
   successHold: 900,
+  /** "paid" celebration: tick draw + confetti burst */
+  celebrate: 1600,
+  /** QR scanner beam, one sweep (loops while the camera is open) */
+  scanSweep: 2200,
+  /** verified-badge shine, one pass (then rests) */
+  shine: 2600,
 } as const;
 
 /** Cubic-bezier control points [x1, y1, x2, y2]. */
 export const bezier = {
-  /** default for state changes that stay on screen */
-  standard: [0.2, 0, 0, 1],
-  /** elements entering (ease-out) */
-  enter: [0, 0, 0.2, 1],
+  /** default for state changes that stay on screen — quick, decisive, spring-like settle (no overshoot) */
+  standard: [0.22, 1, 0.36, 1],
+  /** elements entering */
+  enter: [0.22, 1, 0.36, 1],
   /** elements leaving (ease-in) */
   exit: [0.4, 0, 1, 1],
   /** hero / emphasis moments */
-  emphasized: [0.3, 0, 0, 1],
+  emphasized: [0.16, 1, 0.3, 1],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 
 export type EasingName = keyof typeof bezier;
@@ -50,10 +56,11 @@ export const easing = Object.fromEntries(
   Object.entries(bezier).map(([k, [a, b, c, d]]) => [k, `cubic-bezier(${a}, ${b}, ${c}, ${d})`]),
 ) as Record<EasingName, string>;
 
-/** Springs for drag/drop, sheets, drawers. No cartoon overshoot. */
+/** Springs for drag/drop, sheets, drawers, sliding pills. Tactile: a hint of bounce on `bouncy` only. */
 export const spring = {
   snappy: { stiffness: 420, damping: 34, mass: 1 },
   gentle: { stiffness: 220, damping: 26, mass: 1 },
+  bouncy: { stiffness: 380, damping: 22, mass: 1 },
 } as const;
 
 /** List choreography: 30–50 ms per item, at most 12 items animated (the rest appear instantly). */
@@ -67,12 +74,12 @@ export const stagger = {
 export const distance = {
   page: 8,
   reveal: 16,
-  lift: 2,
+  lift: 3,
   shake: 4,
 } as const;
 
 /** Press feedback scale for buttons and tappable tiles. */
-export const pressScale = 0.97;
+export const pressScale = 0.96;
 
 /** Delay before a stagger item starts; items past `stagger.max` start immediately with the last slot's delay cap. */
 export function staggerDelay(index: number, step: number = stagger.step): number {

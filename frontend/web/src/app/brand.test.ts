@@ -52,6 +52,11 @@ const MAP = {
   "brand-soft": "brandSoft",
   "brand-strong": "brandStrong",
   "brand-foreground": "brandForeground",
+  "brand-bright": "brandBright",
+  window: "window",
+  coral: "coral",
+  "coral-soft": "coralSoft",
+  "coral-strong": "coralStrong",
 } as const;
 
 describe("brand.css mirrors design tokens", () => {
@@ -65,10 +70,12 @@ describe("brand.css mirrors design tokens", () => {
     },
   );
   it("uses the official brand colors", () => {
-    expect(light.primary).toBe(brand.navy.toLowerCase());
-    expect(light.secondary).toBe(brand.blue.toLowerCase());
+    expect(light.primary).toBe(brand.ink.toLowerCase());
+    expect(light.secondary).toBe(brand.tealDeep.toLowerCase());
     expect(light.brand).toBe(brand.teal.toLowerCase());
-    expect(light.sidebar).toBe(brand.navy.toLowerCase());
-    expect(light["chart-1"]).toBe(palette.navy[700].toLowerCase());
+    expect(light.sidebar).toBe(brand.ink.toLowerCase());
+    expect(light["sidebar-pill"]).toBe(brand.mint.toLowerCase());
+    expect(light["chart-1"]).toBe(palette.teal[600].toLowerCase());
+    expect(light["hero-from"]).toBe(brand.teal.toLowerCase());
   });
 });

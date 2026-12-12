@@ -37,6 +37,18 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-strong: var(--brand-strong);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-bright: var(--brand-bright);
+  --color-window: var(--window);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-coral-strong: var(--coral-strong);
+  --color-sidebar-pill: var(--sidebar-pill);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-pattern: var(--hero-pattern);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-strong: var(--success-strong);
@@ -53,6 +65,7 @@
   --color-info-soft: var(--info-soft);
   --color-info-strong: var(--info-strong);
   --color-on-strong: var(--on-strong);
+  --color-qr-paper: var(--qr-paper);
   --color-sidebar: var(--sidebar);
   --color-sidebar-strong: var(--sidebar-strong);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -64,16 +77,21 @@
   --color-overlay: var(--overlay);
 
   --font-sans: var(--font-brand-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-brand-display), var(--font-brand-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  /* Friendly, familiar geometry: soft corners, one gentle card shadow. */
+  /* Friendly geometry: soft corners; tinted (deep-pine) shadows that deepen on hover. */
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-2xl: 20px;
-  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.05), 0 2px 8px -2px rgb(var(--shadow-color) / 0.06);
-  --shadow-pop: 0 12px 32px -12px rgb(var(--shadow-color) / 0.28);
+  --radius-3xl: 28px;
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.06), 0 4px 14px -6px rgb(var(--shadow-color) / 0.12);
+  --shadow-lift: 0 2px 4px rgb(var(--shadow-color) / 0.06), 0 14px 30px -12px rgb(var(--shadow-color) / 0.22);
+  --shadow-pop: 0 18px 40px -14px rgb(var(--shadow-color) / 0.32);
+  --shadow-hero: 0 20px 44px -18px rgb(var(--shadow-brand) / 0.55), 0 2px 6px rgb(var(--shadow-color) / 0.10);
+  --shadow-button: 0 6px 16px -8px rgb(var(--shadow-brand) / 0.7);
 }
 
 @layer base {
@@ -89,6 +107,11 @@
   h2,
   h3 {
     text-wrap: balance;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -118,12 +141,15 @@
   --dur-loader-pulse: 900ms;
   --dur-shimmer: 1400ms;
   --dur-highlight: 1200ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --dur-celebrate: 1600ms;
+  --dur-scan-sweep: 2200ms;
+  --dur-shine: 2600ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   --stagger-step: 40ms;
-  --press-scale: 0.97;
+  --press-scale: 0.96;
 }
 
 @theme inline {
@@ -143,6 +169,11 @@
   --animate-fade-down: fade-down var(--dur-fast) var(--ease-enter) both;
   --animate-scan: scan-line 1400ms var(--ease-standard) 1 forwards;
   --animate-loader: loader-pulse var(--dur-loader-pulse) ease-in-out infinite alternate;
+  --animate-scan-loop: scan-loop var(--dur-scan-sweep) ease-in-out infinite alternate;
+  --animate-shine: shine var(--dur-shine) var(--ease-standard) 600ms infinite;
+  --animate-pop-in: pop-in var(--dur-slow) var(--ease-emphasized) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-thinking: thinking 1.2s ease-in-out infinite;
 }
 
 @keyframes shimmer {
@@ -203,11 +234,41 @@
   to { transform: translateY(0); opacity: 1; }
 }
 @keyframes logo-window {
-  from { opacity: 0; filter: drop-shadow(0 0 0 var(--brand)); }
-  60% { opacity: 1; filter: drop-shadow(0 0 4px var(--brand)); }
-  to { opacity: 1; filter: drop-shadow(0 0 0 var(--brand)); }
+  from { opacity: 0; filter: drop-shadow(0 0 0 var(--window)); }
+  60% { opacity: 1; filter: drop-shadow(0 0 6px var(--window)); }
+  to { opacity: 1; filter: drop-shadow(0 0 2px var(--window)); }
 }
 
+@keyframes scan-loop {
+  from { transform: translateY(0); }
+  to { transform: translateY(var(--scan-distance, 220px)); }
+}
+/* verified badge: a soft band sweeps once every few seconds */
+@keyframes shine {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  35%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes thinking {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0px), var(--dy, 260px), 0) rotate(var(--rot, 540deg)); opacity: 0; }
+}
+@keyframes tick-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
 @keyframes fade-down {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -265,15 +326,96 @@
     transform: scale(var(--press-scale));
   }
 
-  /* Card / tile hover lift: 2 px up + stronger shadow (hover-capable pointers only). */
+  /* Card / tile hover lift: 3 px up + deeper tinted shadow (hover-capable pointers only). */
   @media (hover: hover) {
     .motion-lift {
-      transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+      transition: transform var(--dur-base) var(--ease-standard), box-shadow var(--dur-base) var(--ease-standard);
     }
     .motion-lift:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-pop);
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-lift);
     }
+  }
+
+  /*
+   * Hero surface — the money moments (Tổng doanh thu, Hóa đơn tháng này, VietQR): deep teal gradient with a faint
+   * architectural pattern (roof lines + windows) and a teal-tinted shadow. Text uses text-hero-foreground / -muted.
+   */
+  .surface-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--hero-foreground);
+    background-color: var(--hero-via);
+    background-image:
+      radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.14), transparent 55%),
+      linear-gradient(135deg, var(--hero-from) 0%, var(--hero-via) 55%, var(--hero-to) 100%);
+    box-shadow: var(--shadow-hero);
+  }
+  .surface-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='96' viewBox='0 0 120 96'%3E%3Cg fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 44 34 22l26 22M16 38v34M52 38v34'/%3E%3Crect x='24' y='50' width='20' height='10' rx='2.5'/%3E%3Cpath d='M68 84l22-18 22 18'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 180px 144px;
+    background-position: right -24px top -12px;
+    mask-image: radial-gradient(70% 90% at 100% 0%, black 10%, transparent 75%);
+  }
+  /* Softer tinted hero (brand-soft) for secondary highlight cards. */
+  .surface-tint {
+    background-image: linear-gradient(160deg, var(--brand-soft), var(--surface) 70%);
+  }
+
+  /* Receipt edge: zig-zag teeth on the bottom of invoice "tickets". */
+  .receipt-edge {
+    --tooth: 10px;
+    mask-image:
+      linear-gradient(black, black),
+      conic-gradient(from -45deg at bottom, transparent 90deg, black 0) bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x;
+    mask-size: 100% calc(100% - var(--tooth) / 2), auto;
+    mask-repeat: no-repeat, repeat-x;
+    mask-position: top, bottom;
+    padding-bottom: calc(var(--tooth) / 2 + 1rem);
+  }
+
+  /* Verified shine: put on a relatively positioned pill. */
+  .shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .shine::after {
+    content: "";
+    position: absolute;
+    inset: -2px auto -2px 0;
+    width: 40%;
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+    animation: shine var(--dur-shine) var(--ease-standard) 600ms infinite;
+    pointer-events: none;
+  }
+  .dark .shine::after {
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.18), transparent);
+  }
+
+  /* Sliding pill indicator (nav, tabs, segmented controls): positioned by JS, glides on the spring curve. */
+  .pill-indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transition:
+      transform var(--dur-slow) var(--ease-emphasized),
+      width var(--dur-slow) var(--ease-emphasized),
+      height var(--dur-slow) var(--ease-emphasized),
+      opacity var(--dur-fast) var(--ease-standard);
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  /* Display type: headings and big figures. */
+  .font-display-tight {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 }
 
@@ -351,7 +493,7 @@ html[data-motion="reduce"]::view-transition-new(*) {
 
 /* Browser surfaces carry the brand too (selection, caret, native controls). */
 ::selection {
-  background: var(--secondary-soft);
+  background: var(--brand-soft);
   color: var(--foreground);
 }
 :root {
@@ -371,8 +513,9 @@ p, li, dd { text-wrap: pretty; }
     font-weight: 500;
   }
   .display {
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 }

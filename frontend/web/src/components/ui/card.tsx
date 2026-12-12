@@ -1,11 +1,40 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** Card — white, softly rounded, one gentle shadow. (`marks` is accepted for backward compatibility and ignored.) */
-export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement> & { marks?: boolean }) {
+/**
+ * Card — white, 16 px corners, tinted shadow. `interactive` lifts on hover; `accent` adds a coloured top rule that
+ * tells what the card is about (money = success, utilities = coral/info, repairs = danger…).
+ * (`marks` is accepted for backward compatibility and ignored.)
+ */
+const ACCENT = {
+  brand: "before:bg-brand",
+  success: "before:bg-success",
+  warning: "before:bg-warning",
+  danger: "before:bg-danger",
+  info: "before:bg-info",
+  coral: "before:bg-coral",
+} as const;
+
+export function Card({
+  className,
+  interactive,
+  accent,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { marks?: boolean; interactive?: boolean; accent?: keyof typeof ACCENT }) {
   const { marks, ...rest } = props;
   void marks;
-  return <div className={cn("min-w-0 rounded-xl border border-border bg-surface shadow-card", className)} {...rest} />;
+  return (
+    <div
+      className={cn(
+        "relative min-w-0 rounded-2xl border border-border bg-surface shadow-card",
+        interactive && "motion-lift",
+        accent && "overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-1 before:content-['']",
+        accent && ACCENT[accent],
+        className,
+      )}
+      {...rest}
+    />
+  );
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

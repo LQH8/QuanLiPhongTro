@@ -4,83 +4,95 @@
  * Brand rules: docs/BRAND_GUIDELINE.md. Do not add brand colors or hard-code hex values elsewhere.
  */
 
-/** Official brand colors (docs/BRAND_GUIDELINE.md §2). */
+/**
+ * Official brand colors (docs/BRAND_GUIDELINE.md §2) — "vibrant craft" palette, v4 (2026-12).
+ * Teal is the anchor; the companion hues each carry ONE meaning (see semanticColors + category colors).
+ */
 export const brand = {
-  navy: "#142B4A", // primary identity color
-  blue: "#2563EB", // actions & accents only
-  teal: "#0D9488", // Homi identity: logo window, brand highlights, positive thresholds
-  background: "#F5F7FA",
+  teal: "#0D9488", // anchor: logo, brand moments, focus, chart "collected"
+  tealDeep: "#0F766E", // action fill (white text on #0D9488 is only 3.7:1 — buttons use the deeper teal, 5.5:1)
+  mint: "#2DD4BF", // bright accent on dark/hero surfaces
+  ink: "#0E2A28", // deep pine: headings, identity text, sidebar
+  window: "#FBBF24", // the lit window in the H mark (warm)
+  background: "#F4F8F7",
   surface: "#FFFFFF",
-  textPrimary: "#1E293B",
-  textSecondary: "#64748B",
-  border: "#E2E8F0",
-  success: "#16A34A",
-  warning: "#D97706",
-  error: "#DC2626",
-  info: "#2563EB",
+  textPrimary: "#10201E",
+  textSecondary: "#5B6F6B",
+  border: "#DCE7E4",
+  success: "#10B981", // emerald: paid, ready, growth
+  warning: "#F59E0B", // amber: deposit, waiting for payment
+  error: "#E11D48", // ruby: overdue, urgent repair, void / reversal
+  info: "#0284C7", // sky: water, bank-verified (SePay), active contract
+  coral: "#F97316", // coral: expiring soon, electricity, standout actions
+  rose: "#FB7185",
 } as const;
 
-/** Tonal scales derived from the brand colors (for hover/active/soft backgrounds). */
+/** Tonal scales (hover / active / soft backgrounds / dark mode). */
 export const palette = {
-  navy: {
-    50: "#EEF2F7",
-    100: "#D6DFEA",
-    200: "#ADBED3",
-    300: "#7C95B3",
-    400: "#4D6C91",
-    500: "#2D4C72",
-    600: "#1E3A5F",
-    700: "#142B4A", // brand.navy
-    800: "#0F223B",
-    900: "#0A182B",
+  /** deep pine — identity text, sidebar */
+  ink: {
+    50: "#EEF5F4",
+    100: "#D5E6E3",
+    200: "#A9CBC6",
+    300: "#7FB2AA",
+    400: "#4E8D85",
+    500: "#2E6A63",
+    600: "#1B4D48",
+    700: "#133B37",
+    800: "#0E2A28", // brand.ink
+    900: "#081A19",
   },
-  /** Primary action blue. Kept under the key `royal` for backward compatibility. */
-  royal: {
-    50: "#EFF6FF",
-    100: "#DBEAFE",
-    200: "#BFDBFE",
-    300: "#93C5FD",
-    400: "#60A5FA",
-    500: "#3B82F6",
-    600: "#2563EB", // brand.blue
-    700: "#1D4ED8",
-    800: "#1E40AF",
-    900: "#1E3A8A",
-  },
+  /** teal-tinted neutrals (warm, never flat grey) */
   gray: {
-    50: "#F8FAFC",
-    100: "#F1F5F9",
-    200: "#E2E8F0", // brand.border
-    300: "#CBD5E1",
-    400: "#94A3B8",
-    500: "#64748B", // brand.textSecondary
-    600: "#475569",
-    700: "#334155",
-    800: "#1E293B", // brand.textPrimary
-    900: "#0F172A",
+    50: "#F8FBFA",
+    100: "#EDF4F2",
+    200: "#DCE7E4", // brand.border
+    300: "#B9CCC7",
+    400: "#8FA6A1",
+    500: "#5B6F6B", // brand.textSecondary
+    600: "#445753",
+    700: "#2C3D3A",
+    800: "#10201E", // brand.textPrimary
+    900: "#0B1416",
   },
-  /** Homi identity teal (logo "window", brand moments). */
   teal: {
     50: "#F0FDFA",
     100: "#CCFBF1",
     200: "#99F6E4",
     300: "#5EEAD4",
-    400: "#2DD4BF",
+    400: "#2DD4BF", // brand.mint
     500: "#14B8A6",
     600: "#0D9488", // brand.teal
-    700: "#0F766E",
+    700: "#0F766E", // brand.tealDeep
     800: "#115E59",
     900: "#134E4A",
   },
-  green: { 50: "#F0FDF4", 100: "#DCFCE7", 500: "#22C55E", 600: "#16A34A", 700: "#15803D" },
-  amber: { 50: "#FFFBEB", 100: "#FEF3C7", 500: "#F59E0B", 600: "#D97706", 700: "#B45309" },
-  red: { 50: "#FEF2F2", 100: "#FEE2E2", 500: "#DC2626", 600: "#B91C1C", 700: "#991B1B" },
+  emerald: { 50: "#ECFDF5", 100: "#D1FAE5", 300: "#6EE7B7", 400: "#34D399", 500: "#10B981", 600: "#059669", 700: "#047857" },
+  amber: { 50: "#FFFBEB", 100: "#FEF3C7", 300: "#FCD34D", 400: "#FBBF24", 500: "#F59E0B", 600: "#D97706", 700: "#B45309" },
+  ruby: { 50: "#FFF1F3", 100: "#FFE4E8", 300: "#FDA4AF", 400: "#FB7185", 500: "#F43F5E", 600: "#E11D48", 700: "#BE123C", 800: "#9F1239" },
+  sky: { 50: "#F0F9FF", 100: "#E0F2FE", 300: "#7DD3FC", 400: "#38BDF8", 500: "#0EA5E9", 600: "#0284C7", 700: "#0369A1" },
+  coral: { 50: "#FFF7ED", 100: "#FFEDD5", 300: "#FDBA74", 400: "#FB923C", 500: "#F97316", 600: "#EA580C", 700: "#C2410C" },
   white: "#FFFFFF",
+  /** @deprecated v3 names kept so older imports compile — navy → ink, royal → sky, green → emerald, red → ruby. */
+  get navy() {
+    return palette.ink;
+  },
+  get royal() {
+    return palette.sky;
+  },
+  get green() {
+    return palette.emerald;
+  },
+  get red() {
+    return palette.ruby;
+  },
 } as const;
 
 /**
  * Semantic roles. Components use these — never palette/brand directly.
- * `primary` = navy (identity: sidebar, headings, brand marks); `secondary`/`accent` = blue (actions, links, focus).
+ * primary = deep pine (identity text, headings, logo strokes); secondary/accent = teal (actions, links, focus, selection);
+ * brand = teal anchor (logo window glow, brand moments). Status hues: success emerald, warning amber, danger ruby,
+ * info sky. Category hues: electricity = coral, water = info (sky).
  */
 export const semanticColors = {
   light: {
@@ -90,65 +102,74 @@ export const semanticColors = {
     border: brand.border,
     text: brand.textPrimary,
     textMuted: brand.textSecondary,
-    /** Secondary text on grey surfaces (background / surfaceMuted): #64748B reaches only 4.3–4.4:1 there. 7.5:1. */
-    textMutedSubtle: palette.gray[600],
-    primary: brand.navy,
+    /** Secondary text on tinted surfaces (background / surfaceMuted) — AA there. */
+    textMutedSubtle: "#445753",
+    primary: brand.ink,
     primaryForeground: palette.white,
-    secondary: brand.blue,
+    secondary: brand.tealDeep,
     secondaryForeground: palette.white,
-    accent: brand.blue,
+    accent: brand.tealDeep,
     accentForeground: palette.white,
     success: brand.success,
-    successSoft: palette.green[50],
-    /** Status text on *Soft backgrounds — the base status colors reach only ~3:1 there (WCAG AA needs 4.5:1). */
-    successStrong: palette.green[700],
+    successSoft: palette.emerald[50],
+    /** Status text on *Soft backgrounds (WCAG AA 4.5:1). */
+    successStrong: palette.emerald[700],
     warning: brand.warning,
     warningSoft: palette.amber[50],
     warningStrong: palette.amber[700],
     danger: brand.error,
-    dangerSoft: palette.red[50],
-    dangerStrong: palette.red[600],
+    dangerSoft: palette.ruby[50],
+    dangerStrong: palette.ruby[700],
     info: brand.info,
-    infoSoft: palette.royal[50],
-    infoStrong: palette.royal[700],
-    focusRing: brand.blue,
-    /** Homi identity teal: logo window, brand highlights, "good" thresholds. Text on brandSoft uses brandStrong (AA). */
+    infoSoft: palette.sky[50],
+    infoStrong: palette.sky[700],
+    coral: brand.coral,
+    coralSoft: palette.coral[50],
+    coralStrong: palette.coral[700],
+    focusRing: brand.teal,
     brand: brand.teal,
     brandSoft: palette.teal[50],
     brandStrong: palette.teal[700],
     brandForeground: palette.white,
+    brandBright: brand.mint,
+    window: brand.window,
   },
   dark: {
-    background: palette.gray[900],
-    surface: "#16213A",
-    surfaceMuted: palette.navy[800],
-    border: palette.gray[700],
-    text: palette.gray[100],
-    textMuted: palette.gray[400],
-    textMutedSubtle: palette.gray[400],
-    primary: palette.navy[100],
-    primaryForeground: palette.navy[900],
-    secondary: palette.royal[500],
-    secondaryForeground: palette.white,
-    accent: palette.royal[400],
-    accentForeground: palette.navy[900],
-    success: "#4ADE80",
-    successSoft: "#0F2E1C",
-    successStrong: "#4ADE80",
-    warning: "#FBBF24",
-    warningSoft: "#33260A",
-    warningStrong: "#FBBF24",
-    danger: "#F87171",
-    dangerSoft: "#3A1212",
-    dangerStrong: "#F87171",
-    info: palette.royal[400],
-    infoSoft: "#14264A",
-    infoStrong: palette.royal[400],
-    focusRing: palette.royal[400],
+    background: "#0B1416",
+    surface: "#111E21",
+    surfaceMuted: "#16282B",
+    border: "#22363A",
+    text: "#E6F1EF",
+    textMuted: "#93A9A6",
+    textMutedSubtle: "#A9BDBA",
+    primary: "#E6F1EF",
+    primaryForeground: "#0B1416",
+    secondary: palette.teal[500],
+    secondaryForeground: "#04201D",
+    accent: palette.teal[400],
+    accentForeground: "#04201D",
+    success: palette.emerald[400],
+    successSoft: "#0E2C22",
+    successStrong: palette.emerald[300],
+    warning: palette.amber[400],
+    warningSoft: "#2E2410",
+    warningStrong: palette.amber[300],
+    danger: palette.ruby[400],
+    dangerSoft: "#35141C",
+    dangerStrong: palette.ruby[300],
+    info: palette.sky[400],
+    infoSoft: "#0C2533",
+    infoStrong: palette.sky[300],
+    coral: palette.coral[400],
+    coralSoft: "#33200F",
+    coralStrong: palette.coral[300],
+    focusRing: palette.teal[400],
     brand: palette.teal[400],
-    brandSoft: "#0B2E2B",
+    brandSoft: "#0F2F2C",
     brandStrong: palette.teal[300],
-    brandForeground: palette.navy[900],
+    brandForeground: "#04201D",
+    brandBright: palette.teal[300],
+    window: palette.amber[400],
   },
 } as const;
 
@@ -162,16 +183,18 @@ export const spacing = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10
 export const radius = { sm: 8, md: 12, lg: 16, xl: 20, full: 9999 } as const;
 
 /**
- * Typography — Be Vietnam Pro everywhere (first-class Vietnamese diacritics; brand guideline: "Inter or equivalent").
+ * Typography — Plus Jakarta Sans for display (headings, big figures: bold, confident) + Be Vietnam Pro for text
+ * (first-class Vietnamese diacritics). Both ship the Vietnamese subset.
  * Sentence case throughout: no uppercase tracked labels. Body ≥ 15–16 px for older users on phones.
  */
 export const typography = {
   fontFamily: "Be Vietnam Pro",
+  displayFamily: "Plus Jakarta Sans",
   size: { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, "2xl": 24, "3xl": 32, "4xl": 44, "5xl": 64 },
   lineHeight: { tight: 1.05, snug: 1.3, normal: 1.5, relaxed: 1.65 },
   weight: { regular: "400", medium: "500", semibold: "600", bold: "700" },
   /** titles: semibold, normal tracking */
-  display: { weight: "600", letterSpacing: "-0.01em" },
+  display: { weight: "800", letterSpacing: "-0.02em" },
   /** small captions: sentence case, never below 13 px */
   label: { size: 13, letterSpacing: "0", transform: "none" },
   /** Financial figures use tabular numbers so columns align. */

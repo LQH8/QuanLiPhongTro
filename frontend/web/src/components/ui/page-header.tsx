@@ -17,9 +17,9 @@ export function PageHeader({
   size?: "page" | "hero";
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex animate-fade-up flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className={cn("text-balance font-semibold tracking-tight text-foreground", size === "hero" ? "text-[28px] sm:text-[32px]" : "text-2xl sm:text-[28px]")}>
+        <h1 className={cn("text-balance text-primary", size === "hero" ? "text-[30px] sm:text-[36px]" : "text-[26px] sm:text-[30px]")}>
           {title}
         </h1>
         {eyebrow ? <p className="mt-1 text-[15px] text-muted-foreground-subtle">{eyebrow}</p> : null}

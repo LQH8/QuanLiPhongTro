@@ -5,16 +5,18 @@ import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "motion-press relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
+  "motion-press relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-active",
+        primary: "bg-secondary text-secondary-foreground shadow-button hover:bg-secondary-hover hover:-translate-y-px active:bg-secondary-active",
         navy: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active",
-        secondary: "border border-border-strong bg-surface text-foreground shadow-card hover:bg-surface-muted active:bg-border",
+        secondary: "border border-border bg-surface text-foreground shadow-card hover:-translate-y-px hover:border-border-strong hover:shadow-lift active:bg-surface-muted",
         outline: "border border-border-strong bg-surface text-foreground hover:bg-surface-muted active:bg-border",
         ghost: "text-foreground hover:bg-surface-muted active:bg-border",
-        soft: "bg-secondary-soft text-secondary-hover hover:bg-secondary-soft/70 active:bg-border",
+        soft: "bg-secondary-soft text-secondary-hover hover:bg-brand-bright/25 active:bg-border",
+        coral: "bg-coral-strong text-on-strong shadow-card hover:-translate-y-px hover:shadow-lift active:opacity-90",
+        hero: "bg-surface text-secondary-hover shadow-card hover:-translate-y-px hover:shadow-lift active:bg-brand-soft",
         success: "bg-success-strong text-on-strong hover:opacity-90",
         destructive: "bg-danger text-danger-foreground hover:bg-danger-hover active:bg-danger-active",
         link: "h-auto px-0 text-secondary underline-offset-4 hover:underline active:text-secondary-active",
@@ -22,8 +24,8 @@ export const buttonVariants = cva(
       size: {
         sm: "h-9 px-3 text-sm",
         md: "h-11 px-4 sm:h-10",
-        lg: "h-12 px-6 text-base",
-        xl: "h-14 px-7 text-[17px]",
+        lg: "h-12 rounded-2xl px-6 text-base",
+        xl: "h-14 rounded-2xl px-7 text-[17px]",
         icon: "size-11 sm:size-10",
         "icon-sm": "size-9",
       },

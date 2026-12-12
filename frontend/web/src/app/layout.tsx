@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Be_Vietnam_Pro, Plus_Jakarta_Sans } from "next/font/google";
 import { semanticColors } from "@smarthost/config";
 import { Toaster } from "@/components/ui/toaster";
 import { TelemetryReporter } from "@/components/shared/telemetry-reporter";
@@ -8,11 +8,18 @@ import { FpsOverlay } from "@/components/motion/fps-overlay";
 import { motionScript } from "@/lib/motion";
 import "./globals.css";
 
-// Brand type system (packages/config typography): Be Vietnam Pro everywhere — first-class Vietnamese diacritics.
+// Brand type system (packages/config typography): Be Vietnam Pro for text, Plus Jakarta Sans for display
+// (headings, big money figures). Both with the Vietnamese subset.
 const sans = Be_Vietnam_Pro({
   variable: "--font-brand-sans",
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+const display = Plus_Jakarta_Sans({
+  variable: "--font-brand-display",
+  subsets: ["latin", "vietnamese"],
+  weight: ["600", "700", "800"],
   display: "swap",
 });
 
@@ -34,7 +41,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('sh-theme');var 
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="vi" className={sans.variable} suppressHydrationWarning>
+    <html lang="vi" className={`${sans.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript + ";" + motionScript }} />
       </head>

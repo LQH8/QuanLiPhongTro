@@ -4,6 +4,7 @@ import { ShellFallback } from "@/components/layout/shell-fallback";
 import { PORTAL_NAV } from "@/components/layout/nav";
 import { requireTenantUser } from "@/lib/auth/session";
 import { isDemoMode } from "@/lib/env";
+import { shellNotifications } from "@/lib/page";
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,8 +16,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
 async function TenantShell({ children }: { children: React.ReactNode }) {
   const user = await requireTenantUser();
+  const notifications = await shellNotifications(user.id);
   return (
-    <AppShell areaLabel="Cổng người thuê" nav={PORTAL_NAV} user={{ fullName: user.fullName, email: user.email, roleLabel: "Người thuê" }} demo={isDemoMode()}>
+    <AppShell areaLabel="Cổng người thuê" nav={PORTAL_NAV} user={{ fullName: user.fullName, email: user.email, roleLabel: "Người thuê" }} demo={isDemoMode()} notifications={notifications} notificationsHref="/portal/notifications">
       {children}
     </AppShell>
   );
