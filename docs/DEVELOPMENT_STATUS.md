@@ -1,7 +1,7 @@
 # DEVELOPMENT_STATUS — SmartHost AI
 
 > Nguồn theo dõi tiến độ chính thức (quy tắc: [AGENTS.md](../AGENTS.md)). Mọi AI cập nhật file này sau mỗi task.
-> Cập nhật: **2026-12-08** · bởi Claude Code (Lead) · Kết quả kiểm thử chi tiết: [QA_REPORT.md](QA_REPORT.md) · Lộ trình: [ROADMAP.md](ROADMAP.md)
+> Cập nhật: **2026-12-12** · bởi Claude Code (Lead) · Kết quả kiểm thử chi tiết: [QA_REPORT.md](QA_REPORT.md) · Lộ trình: [ROADMAP.md](ROADMAP.md)
 
 ## 1. Tóm tắt
 
@@ -15,7 +15,8 @@
 | Design System & Brand | ✅ UI v3 "quen như app Việt" (web + mobile, demo) — chờ chủ dự án duyệt | `brand:check` 0 vi phạm · test drift token · review ảnh chụp `.impeccable/review/` |
 | Bảo mật (red team) | ✅ 21 finding, toàn bộ HIGH/MED đã sửa + retest (local/demo) | [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md) |
 | Hiệu năng / tải cao | 🟡 Implemented (logging, rate limit, telemetry batch, RLS InitPlan) · ⬜ **chưa chạy k6 trên staging** — chưa được tuyên bố chịu 1.000 người dùng đồng thời | [LOAD_TEST_PLAN.md](LOAD_TEST_PLAN.md) |
-| AI Assistant / OCR | ⬜ Chưa triển khai (trang AI báo "chưa cấu hình" trung thực) | — |
+| AI Assistant | 🟡 Đã code (web chủ nhà + cổng người thuê + app mobile); chưa chạy với khóa thật — cần `ANTHROPIC_API_KEY` | AI-001 |
+| OCR | 🟡 Đã có giao diện chụp đồng hồ (người dùng luôn tự xác nhận; demo hiện "Gợi ý mẫu"); ⬜ chưa có nhận dạng tự động | OCR-001 |
 | Deployment | ⬜ Chưa | cần Supabase project + Vercel |
 
 **Lỗi đang mở:** không có lỗi CRITICAL/HIGH. 5 lỗi đã ghi nhận: 4 FIXED (đã xác minh lại), 1 WONTFIX (hành vi framework, không lộ dữ liệu).
@@ -33,8 +34,11 @@
 | WEB-001 | Design system, landing, auth, owner dashboard (15 mục), tenant portal (9), admin (9), API webhook/cron | Claude Code (bootstrap UI thay Antigravity) | Done (demo) | build, 59 e2e, 59 unit |
 | MOB-001 | App người thuê 14 màn hình, VietQR, quét QR, sửa chữa | Claude Code (bootstrap thay Antigravity) | Done (demo) | tsc, bundle, QA web export |
 | DOCS-001 | SRS, ARCHITECTURE, API_SPECIFICATION, SECURITY, UI_UX, ROADMAP, ADR 0001–0003, README, đồng bộ 22 skills | Claude Code | Done | skill validator |
+| AI-001 | Trợ lý AI: `/api/ai/chat` (Claude Messages API, vòng tool tự viết ≤5 vòng, stream NDJSON/JSON), 10 tool chỉ đọc theo phiên (chủ nhà 6, người thuê 4), không tool ghi; trang `/dashboard/ai`, `/portal/assistant`, màn mobile `assistant`; giới hạn 30 lượt/10 phút/người; log chỉ metadata | Claude Code | Done (code) — chưa gọi model thật (chưa có khóa); chưa có eval set | vitest 13 (tool, vòng lặp, injection HTML), curl 401/400/stream/JSON với khóa giả, ảnh chụp UI |
 | BRAND-001 | Bảng màu chính thức, Inter, BRAND_GUIDELINE, `brand:check`, test drift | Claude Code | Done | brand:check pass |
 | QA-001 | Bộ QA Playwright theo vai trò + bảo mật + responsive; sửa BUG-001/002/004/005 | Claude Code | Done | xem QA_REPORT |
+| UI-004 | Thiết kế lại toàn bộ giao diện "Homi" (teal/mint + coral/amber/sky/emerald/ruby, Plus Jakarta Sans, hero gradient, viên trượt, receipt hóa đơn, chụp đồng hồ, bộ xem thử trạng thái trên banner demo) — web chủ nhà, cổng người thuê, admin, public, mobile | Claude Code (+ agent phụ) | Đang hoàn thiện | typecheck, brand:check, lint, ảnh chụp từng màn |
+| OPS-002 | Thao tác mới nối UI: `reversePaymentAction` (đảo giao dịch qua `reverse_payment()`), `terminateContractAction` (thanh lý qua `terminate_rental_contract`), `createRoomQrAction` (token ngẫu nhiên 32 byte, chỉ lưu sha256 vào `room_qr_codes`; demo trả thẻ mẫu, không ghi) | Claude Code | Implemented — chưa chạy với Supabase thật | vitest mutations (+3) |
 | PERF-001 | Request id, logger + redact, rate limit Postgres, auth_events, telemetry batching, RLS performance migration, bộ k6 `tests/load/` | Claude Code | Implemented | unit test, db:validate; k6 **chưa chạy** |
 | SEC-001 | Red team / pentest local: 21 finding, sửa HIGH/MED (CSP, safe redirect, invite flow, health `?deep=1` cần CRON_SECRET, hardening migration) | Claude Code | Done (retested local) | tests/security, e2e |
 | UX-002 | Redesign web + mobile ("trang tạp chí thiết kế"): Be Vietnam Pro + JetBrains Mono, plate/hairline, radius 0–2, trang "Cuối tháng" theo 4 việc chính, dấu xác nhận (Seal) chỉ cho dữ kiện hệ thống xác minh | Claude Code | Done (demo) — chủ dự án vẫn thấy "quá AI" → thay bằng UX-004 | tsc, eslint, brand:check, e2e qa 6/6, review ảnh chụp |
@@ -51,7 +55,7 @@
 | QA-003 | Thêm danh tính STAFF vào demo, test phân quyền theo tòa nhà trên UI | Antigravity | — | e2e STAFF pass |
 | PAY-002 | Webhook SePay sandbox: xác minh header/payload theo tài liệu SePay | Claude Code | INFRA-001 | test webhook trùng/thiếu/thừa tiền |
 | MOB-002 | Test thiết bị thật (Expo Go/dev build): camera QR, ảnh, `Intl` trên Hermes; icon & splash thương hiệu | Antigravity | — | checklist thiết bị pass |
-| AI-001 | AI Assistant (adapter Anthropic, tool calling theo RLS) | Claude Code | INFRA-001, `ANTHROPIC_API_KEY` | eval + test cách ly |
+| AI-002 | Chạy thật Trợ lý AI với `ANTHROPIC_API_KEY`, bộ eval 20–50 câu (cả câu tấn công prompt injection), lưu hội thoại vào `ai_conversations` | Claude Code | `ANTHROPIC_API_KEY`, INFRA-001 | eval đạt, test cách ly chủ nhà |
 | OCR-001 | OCR chỉ số điện nước (gợi ý + xác nhận người dùng) | Claude Code | AI-001 | bộ ảnh đánh giá ≥ 85% |
 | A11Y-001 | axe (@axe-core/playwright) + Lighthouse | ChatGPT/Codex | — | 0 vi phạm serious |
 | PERF-002 | Chạy k6 trên **staging** (không phải production), viết PERFORMANCE_ARCHITECTURE.md + LOAD_TEST_REPORT.md (ghi cả lần fail) | Claude Code | INFRA-001, staging | báo cáo số liệu thật |
