@@ -41,10 +41,12 @@ DB function `raise exception 'CODE' using errcode='P0001'` → mã nghiệp vụ
 
 | Module | Mutation (`mutations.*`) | Input schema | Trả về | Quyền (capability) |
 |---|---|---|---|---|
-| Khu trọ | `createProperty`, `updateProperty`, `archiveProperty` | `propertyInputSchema` | `{ id }` | `property.manage` |
+| Khu trọ | `createProperty`, `updateProperty`, `archiveProperty` | `propertyInputSchema`; sửa: `propertyUpdateSchema` `{ propertyId, data }` | `{ id }` | `property.manage` |
 | Tòa nhà | `createBuilding` (tạo cả tầng) | `buildingInputSchema` | `{ id }` | `property.manage` |
-| Phòng | `createRoom`, `updateRoom`, `updateRoomStatus` | `roomInputSchema`, `roomStatusUpdateSchema` | `{ id }` | `room.manage` |
-| Người thuê | `createTenant`, `updateTenant` (server tiêm `hashIdNumber`) | `tenantInputSchema` | `{ id }` | `tenant.manage` |
+| Phòng | `createRoom`, `updateRoom` (không đổi tòa; tầng phải cùng tòa — FK `(building_id, floor_id)`), `updateRoomStatus` | `roomInputSchema`, `roomUpdateSchema` `{ roomId, data }`, `roomStatusUpdateSchema` | `{ id }` | `room.manage` |
+| Người thuê | `createTenant`, `updateTenant` (server tiêm `hashIdNumber`; để trống CCCD khi sửa = giữ nguyên) | `tenantInputSchema`, `tenantUpdateSchema` `{ tenantId, data }` | `{ id }` | `tenant.manage` |
+| | `inviteTenantAccount` (→ `invite_tenant_account()`; không gửi email, không tiết lộ email đã đăng ký hay chưa) | `tenantInviteSchema` `{ tenantId, email }` | `{ id, joinUrl }` (action web) | `tenant.manage` (DB: OWNER/MANAGER) |
+| Lời mời | `acceptTenantInvitation`, `acceptEmployeeInvite` — người được mời tự nhận, chỉ lời mời gửi tới email **đã xác nhận** của họ; đọc bằng `listMyInvitations` (`my_pending_invitations()`) | `invitationAcceptSchema` `{ kind, invitationId }` | `{ next }` (action web) | người đăng nhập |
 | Hợp đồng | `createContract`, `terminateContract` | `contractInputSchema`, `terminateContractSchema` | `{ id }` | `contract.manage` |
 | Điện nước | `upsertUtilityReading` | `utilityReadingInputSchema` | `{ id }` | `utility.record` |
 | Hóa đơn | `generateInvoices` | `generateInvoicesSchema` | `{ created, skipped }` | `invoice.manage` |
@@ -54,8 +56,10 @@ DB function `raise exception 'CODE' using errcode='P0001'` → mã nghiệp vụ
 | | `updateMaintenanceRequest` | `maintenanceUpdateSchema` | `{ id }` | `maintenance.manage` |
 | Nhân viên | `inviteEmployee` | `employeeInviteSchema` | `{ id }` | `employee.manage` |
 | Thông báo | `markNotificationRead` | `uuid` | `{ id }` | người nhận |
-| Xác minh | `submitOwnerVerification` | `ownerVerificationSchema` | `{ id }` | OWNER |
+| Xác minh | `submitOwnerVerification` (trình duyệt tải giấy tờ thẳng vào bucket riêng tư `verification-documents/{ownerId}/verification/…`, server kiểm tra lại tiền tố đường dẫn) | `ownerVerificationSchema` | `{ id }` | OWNER |
 | | `reviewOwnerVerification` | `reviewVerificationSchema` | `{ id }` | `admin.manage` |
+
+Web gọi các mutation trên qua Server Actions trong `frontend/web/src/lib/server/{owner,portal,admin,invitation}-actions.ts` (`guardedAction`: đăng nhập → quyền → Zod → `DEMO_READ_ONLY` ở chế độ demo → client RLS). Trang `/invitations` (mọi người đã đăng nhập) liệt kê và nhận lời mời.
 
 Auth (Supabase Auth, không qua mutations): đăng ký `signUpSchema`, đăng nhập `signInSchema`, quên mật khẩu `forgotPasswordSchema`.
 
