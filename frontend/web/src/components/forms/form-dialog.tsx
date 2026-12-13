@@ -52,7 +52,7 @@ export function FormActions({ pending, submitLabel, onCancel }: { pending: boole
       <Button type="button" variant="outline" onClick={onCancel}>
         Hủy
       </Button>
-      <Button type="submit" loading={pending}>
+      <Button type="submit" loading={pending} loadingText="Đang lưu…">
         {submitLabel}
       </Button>
     </div>

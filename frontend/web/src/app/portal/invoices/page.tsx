@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/states";
 import { PortalTitle, SectionTitle } from "@/components/portal/portal-ui";
 import { tenantContext } from "@/lib/page";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Hóa đơn" };
 
@@ -57,7 +58,7 @@ export default async function PortalInvoicesPage() {
                         <span className="block font-display text-[30px] font-extrabold leading-none tabular-nums text-primary">{formatVND(i.outstandingAmount)}</span>
                         {i.due_date ? <span className={cn("mt-1.5 block text-[15px]", late ? "font-semibold text-danger-strong" : "text-muted-foreground-subtle")}>Hạn {formatDate(i.due_date)}{late ? ` · quá hạn ${shown.overdueDays} ngày` : ""}</span> : null}
                       </span>
-                      <span className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-secondary text-[15px] font-semibold text-secondary-foreground shadow-button">
+                      <span className={cn(buttonVariants({ variant: "accent", size: "lg" }), "w-full [&_svg]:size-5")}>
                         <QrCode className="size-5" aria-hidden /> Thanh toán bằng QR
                       </span>
                     </Link>

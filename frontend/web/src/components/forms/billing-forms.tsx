@@ -93,7 +93,7 @@ type GenerateInput = z.input<typeof generateInvoicesSchema>;
 
 export function GenerateInvoicesDialog({ period, properties }: { period: string; properties: Array<{ id: string; name: string }> }) {
   return (
-    <FormDialog triggerLabel="Lập hóa đơn tháng" title="Lập hóa đơn hàng tháng" description="Tạo hóa đơn nháp cho các hợp đồng đang hiệu lực. Chạy lại không tạo trùng." size="sm">
+    <FormDialog variant="accent" triggerLabel="Lập hóa đơn tháng" title="Lập hóa đơn hàng tháng" description="Tạo hóa đơn nháp cho các hợp đồng đang hiệu lực. Chạy lại không tạo trùng." size="sm">
       {(close) => <GenerateForm period={period} properties={properties} onDone={close} />}
     </FormDialog>
   );
@@ -330,7 +330,7 @@ export function ReversePaymentButton({ paymentId, amountLabel, who }: { paymentI
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="ghost" size="icon-sm" className="text-muted-foreground-subtle hover:bg-danger-soft hover:text-danger-strong" aria-label={`Đảo giao dịch ${amountLabel} của ${who}`}>
+        <Button variant="ghost" tone="danger" size="icon-sm" className="text-muted-foreground-subtle" aria-label={`Đảo giao dịch ${amountLabel} của ${who}`}>
           <Undo2 />
         </Button>
       }

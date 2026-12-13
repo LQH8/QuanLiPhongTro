@@ -175,6 +175,53 @@ export const semanticColors = {
 
 export type SemanticColor = keyof (typeof semanticColors)["light"];
 
+/**
+ * Web canvas & surface layers (frontend/web: .app-canvas, .surface-glass, .surface-card, .btn-*).
+ * canvas*  = the page behind everything: a base tint + three soft light pools (teal top-left, amber top-right,
+ *            sky bottom-right; strengths live in globals.css) + a faint floor-plan motif + fine grain.
+ * glass    = top bar / mobile tab bar base (used translucent, 72 % light / 78 % dark).
+ * edge     = hue of hairline card/button borders (used at 7–10 %), so edges read teal-tinted, never grey.
+ * raised   = secondary-button fill (dark mode needs a step above the card).
+ * action*  = primary button gradient (top → bottom). Light starts one step below brand.teal because white text on
+ *            #0D9488 is only 3.7:1 (top 4.8:1, bottom 5.5:1); dark uses mint → teal.500 with dark text (≥ 6.7:1).
+ */
+export const surfaces = {
+  light: {
+    canvas: palette.ink[50],
+    canvasTeal: palette.teal[100],
+    canvasAmber: "#FEF3C7",
+    canvasSky: "#E0F2FE",
+    motif: brand.ink,
+    grain: brand.ink,
+    glass: palette.white,
+    card: palette.white,
+    edge: "#042F2E",
+    raised: palette.white,
+    actionTop: "#0D8077",
+    actionBottom: palette.teal[700],
+    actionHoverTop: palette.teal[700],
+    actionHoverBottom: palette.teal[800],
+    actionForeground: palette.white,
+  },
+  dark: {
+    canvas: "#081214",
+    canvasTeal: palette.teal[600],
+    canvasAmber: "#FEF3C7",
+    canvasSky: "#0284C7",
+    motif: palette.teal[300],
+    grain: palette.white,
+    glass: "#0C1B1E",
+    card: "#0F1F23",
+    edge: palette.teal[200],
+    raised: "#15282C",
+    actionTop: palette.teal[400],
+    actionBottom: palette.teal[500],
+    actionHoverTop: palette.teal[300],
+    actionHoverBottom: palette.teal[400],
+    actionForeground: "#04201D",
+  },
+} as const;
+
 /** 4px spacing scale. */
 export const spacing = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const;
 

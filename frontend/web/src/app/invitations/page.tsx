@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { InvitationList } from "@/components/shared/invitation-list";
 import { getSessionUser } from "@/lib/auth/session";
 import { getMyInvitations } from "@/lib/invitations";
+import { AppCanvas } from "@/components/layout/app-canvas";
 
 export const metadata = { title: "Lời mời" };
 
@@ -18,7 +19,7 @@ export const metadata = { title: "Lời mời" };
 export default function InvitationsPage() {
   return (
     <main id="main" className="relative isolate flex min-h-dvh flex-col items-center px-4 py-10 sm:py-14">
-      <div aria-hidden className="app-backdrop" />
+      <AppCanvas variant="vivid" />
       <Logo />
       <Suspense fallback={<div className="mt-6 w-full max-w-lg"><PageSkeleton /></div>}>
         <InvitationsBody />

@@ -4,33 +4,52 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/*
+ * Button system. The physical model (lift, press, focus ring, icon stroke, tones, sheen) lives in globals.css
+ * (.btn / .btn-*); this file only picks the classes. Variants:
+ *   primary    teal gradient, inset highlight, tinted shadow — the one main action of a view
+ *   accent     primary + a single hover sheen — hero CTAs ("Lập hóa đơn tháng")
+ *   secondary  light glass / raised fill with a teal hairline — the companion action
+ *   outline, ghost  quiet; hover tint follows `tone` (info = water/print, warning = reminders, coral = electricity,
+ *              danger = delete/cancel/reverse)
+ *   destructive solid ruby — ONLY the final confirm of void invoice / end contract / reverse payment
+ *   hero       white on teal hero cards (with sheen); soft, coral, success, navy, link — special cases
+ */
 export const buttonVariants = cva(
-  "motion-press relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
+  "btn relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[15px] font-semibold disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-secondary text-secondary-foreground shadow-button hover:bg-secondary-hover hover:-translate-y-px active:bg-secondary-active",
-        navy: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active",
-        secondary: "border border-border bg-surface text-foreground shadow-card hover:-translate-y-px hover:border-border-strong hover:shadow-lift active:bg-surface-muted",
-        outline: "border border-border-strong bg-surface text-foreground hover:bg-surface-muted active:bg-border",
-        ghost: "text-foreground hover:bg-surface-muted active:bg-border",
+        primary: "btn-primary btn-lift",
+        accent: "btn-primary btn-lift btn-sheen",
+        secondary: "btn-secondary btn-lift",
+        outline: "btn-outline",
+        ghost: "btn-ghost",
+        destructive: "btn-danger btn-lift",
+        hero: "btn-lift btn-sheen bg-surface text-secondary-hover shadow-card [--sheen:color-mix(in_oklab,var(--brand)_22%,transparent)] hover:shadow-lift active:bg-brand-soft",
         soft: "bg-secondary-soft text-secondary-hover hover:bg-brand-bright/25 active:bg-border",
-        coral: "bg-coral-strong text-on-strong shadow-card hover:-translate-y-px hover:shadow-lift active:opacity-90",
-        hero: "bg-surface text-secondary-hover shadow-card hover:-translate-y-px hover:shadow-lift active:bg-brand-soft",
+        coral: "btn-lift bg-coral-strong text-on-strong shadow-card hover:shadow-lift active:opacity-90",
         success: "bg-success-strong text-on-strong hover:opacity-90",
-        destructive: "bg-danger text-danger-foreground hover:bg-danger-hover active:bg-danger-active",
+        navy: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active",
         link: "h-auto px-0 text-secondary underline-offset-4 hover:underline active:text-secondary-active",
+      },
+      tone: {
+        neutral: "",
+        info: "btn-tone-info",
+        warning: "btn-tone-warning",
+        coral: "btn-tone-coral",
+        danger: "btn-tone-danger",
       },
       size: {
         sm: "h-9 px-3 text-sm",
-        md: "h-11 px-4 sm:h-10",
-        lg: "h-12 rounded-2xl px-6 text-base",
-        xl: "h-14 rounded-2xl px-7 text-[17px]",
-        icon: "size-11 sm:size-10",
+        md: "h-11 px-4",
+        lg: "h-12 px-6 text-base",
+        xl: "h-14 px-7 text-[17px]",
+        icon: "size-11",
         "icon-sm": "size-9",
       },
     },
-    defaultVariants: { variant: "primary", size: "md" },
+    defaultVariants: { variant: "primary", size: "md", tone: "neutral" },
   },
 );
 
@@ -38,18 +57,23 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
-  /** label morphs into a small spinner; the button keeps its width */
+  /** label swaps for a spinner (+ `loadingText`); the button keeps its width */
   loading?: boolean;
+  /** short text beside the spinner while loading, e.g. "Đang lưu…" */
+  loadingText?: string;
   /** shows a check in place of the label (caller resets after ~900 ms — see useSuccessFlash) */
   success?: boolean;
 }
 
-export function Button({ className, variant, size, asChild, loading, success, disabled, children, ...props }: ButtonProps) {
+/** Stack cell: every state occupies the same grid cell, so the button is as wide as its widest state — no jump. */
+const CELL = "col-start-1 row-start-1 inline-flex items-center justify-center gap-2 transition-opacity duration-(--dur-fast)";
+
+export function Button({ className, variant, tone, size, asChild, loading, loadingText, success, disabled, children, ...props }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
   const overlay = loading || success;
   return (
     <Comp
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(buttonVariants({ variant, tone, size }), className)}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}
@@ -58,13 +82,16 @@ export function Button({ className, variant, size, asChild, loading, success, di
         children
       ) : (
         <>
-          {/* label stays in the layout (invisible) so the width never changes */}
-          <span
-            className={cn("inline-flex items-center gap-2 transition-opacity duration-[var(--dur-fast)]", overlay && "opacity-0")}
-          >
-            {children}
+          <span className="grid">
+            <span className={cn(CELL, overlay && "opacity-0")}>{children}</span>
+            {loadingText ? (
+              <span className={cn(CELL, !loading && "invisible opacity-0")} aria-hidden>
+                <Loader2 className="animate-spin" />
+                {loadingText}
+              </span>
+            ) : null}
           </span>
-          {loading ? (
+          {loading && !loadingText ? (
             <span className="absolute inset-0 flex items-center justify-center animate-fade-in" aria-hidden>
               <Loader2 className="animate-spin" />
             </span>
@@ -73,6 +100,7 @@ export function Button({ className, variant, size, asChild, loading, success, di
               <Check />
             </span>
           ) : null}
+          {loading ? <span className="sr-only" role="status">{loadingText ?? "Đang xử lý…"}</span> : null}
           {success ? <span className="sr-only" role="status">Đã xong</span> : null}
         </>
       )}

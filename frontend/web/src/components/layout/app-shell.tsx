@@ -19,6 +19,8 @@ import { signOutAction } from "@/lib/server/auth-actions";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { NavItem } from "./nav";
 import { Logo } from "./logo";
+import { AppCanvas } from "@/components/layout/app-canvas";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, DoorOpen, FileSignature, Gauge, House, LayoutDashboard, MapPinned,
@@ -68,9 +70,9 @@ function PreviewView({ preview, onReset }: { preview: Exclude<Preview, "none">; 
         title="Chưa có dữ liệu ở đây"
         description="Khi bạn thêm mục đầu tiên, nó sẽ hiện ở màn hình này."
         action={
-          <button type="button" onClick={onReset} className="motion-press inline-flex h-11 items-center rounded-xl bg-secondary px-5 font-semibold text-secondary-foreground shadow-button">
+          <Button type="button" onClick={onReset} className="px-5">
             Thêm mục đầu tiên
-          </button>
+          </Button>
         }
       />
     );
@@ -102,7 +104,7 @@ function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="motion-press inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground-subtle hover:bg-surface hover:text-foreground hover:shadow-card sm:size-10"
+      className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground-subtle [&_svg]:size-[18px]")}
       aria-label="Đổi giao diện sáng/tối"
     >
       <Sun className="hidden size-[18px] dark:block" />
@@ -125,7 +127,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
   return (
     <P.Root>
       <P.Trigger
-        className="motion-press relative inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground-subtle hover:bg-surface hover:text-foreground hover:shadow-card sm:size-10"
+        className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground-subtle [&_svg]:size-[18px]")}
         aria-label={unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
       >
         <Bell className="size-[18px]" />
@@ -271,7 +273,7 @@ function BottomTabs({ areaLabel, nav }: { areaLabel: string; nav: NavItem[] }) {
     );
   const pillCls = "relative z-10 grid h-8 w-14 place-items-center rounded-full";
   return (
-    <nav aria-label={areaLabel} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <nav aria-label={areaLabel} className="surface-glass fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul ref={listRef} className="relative mx-auto flex max-w-xl">
         <PillIndicator box={box} className="rounded-full bg-brand-soft ring-1 ring-inset ring-brand/20" />
         {primary.map((item) => {
@@ -351,14 +353,14 @@ export function AppShell({ areaLabel, nav, user, demo, notifications = [], notif
   return (
     <PreviewContext.Provider value={{ preview, setPreview }}>
       <div className="relative isolate min-h-dvh">
-        <div aria-hidden className="app-backdrop" />
+        <AppCanvas />
         <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:left-2 focus:top-2">
           Bỏ qua điều hướng
         </a>
         {demo ? <DemoBanner withPreview /> : null}
         <SideNav areaLabel={areaLabel} nav={nav} demo={demo} />
         <div className="lg:pl-[256px]">
-          <header className={cn("sticky z-20 border-b border-border bg-surface/90 backdrop-blur lg:border-transparent lg:bg-background/40", demo ? "top-9" : "top-0")}>
+          <header className={cn("surface-glass sticky z-20 border-b", demo ? "top-9" : "top-0")}>
             <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4 sm:px-6 lg:px-8">
               <div className="lg:hidden">
                 <Logo />

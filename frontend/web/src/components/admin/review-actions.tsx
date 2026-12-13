@@ -50,7 +50,7 @@ export function LockAccountButton({ ownerName }: { ownerName: string }) {
   return (
     <ConfirmDialog
       trigger={
-        <Button size="sm" variant="ghost" className="text-danger-strong hover:bg-danger-soft">
+        <Button size="sm" variant="ghost" tone="danger" className="text-danger-strong">
           <Lock aria-hidden /> Khóa
         </Button>
       }

@@ -392,7 +392,7 @@ export function TerminateContractButton({ contractId, label }: { contractId: str
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="ghost" size="sm" className="text-danger-strong hover:bg-danger-soft">
+        <Button variant="ghost" tone="danger" size="sm" className="text-danger-strong">
           <FileX2 /> Chấm dứt
         </Button>
       }

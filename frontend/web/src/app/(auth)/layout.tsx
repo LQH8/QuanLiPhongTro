@@ -1,6 +1,7 @@
 import { BadgeCheck, Gauge, QrCode, Wrench } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { HeroChip } from "@/components/ui/hero-card";
+import { AppCanvas } from "@/components/layout/app-canvas";
 
 const POINTS = [
   [Gauge, "Ghi điện nước, hóa đơn tự tính"],
@@ -16,7 +17,7 @@ const POINTS = [
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative isolate min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div aria-hidden className="app-backdrop" />
+      <AppCanvas variant="vivid" />
       <aside className="surface-hero hidden flex-col justify-between rounded-none p-10 lg:flex xl:p-14" aria-label="Giới thiệu Homi">
         <Logo inverted className="w-fit" />
         <div className="max-w-md">
@@ -37,7 +38,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </aside>
       <div className="flex min-h-dvh flex-col items-center px-4 py-8 sm:py-12 lg:justify-center lg:py-10">
         <Logo variant="draw" className="mb-6 lg:hidden" />
-        <main id="main" className="w-full max-w-[31rem] animate-fade-up rounded-3xl border border-border bg-surface px-5 py-7 shadow-lift sm:px-8 sm:py-9">
+        <main id="main" className="w-full max-w-[31rem] animate-fade-up surface-card rounded-3xl px-5 py-7 shadow-lift sm:px-8 sm:py-9">
           {children}
         </main>
       </div>

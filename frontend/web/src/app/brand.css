@@ -105,6 +105,24 @@
   --overlay: rgb(6 30 28 / 0.5);
   --shadow-color: 14 42 40; /* deep pine — tinted shadows */
   --shadow-brand: 13 148 136; /* teal glow under hero cards */
+  --shadow-tint: 15 118 110; /* long, soft teal-tinted card shadow */
+
+  /* canvas & surface layers (design-tokens.ts `surfaces`) */
+  --canvas: #eef5f4;
+  --canvas-teal: #ccfbf1;
+  --canvas-amber: #fef3c7;
+  --canvas-sky: #e0f2fe;
+  --motif: #0e2a28;
+  --grain: #0e2a28;
+  --glass: #ffffff;
+  --card: #ffffff;
+  --edge: #042f2e;
+  --raised: #ffffff;
+  --action-top: #0d8077;
+  --action-bottom: #0f766e;
+  --action-hover-top: #0f766e;
+  --action-hover-bottom: #115e59;
+  --action-foreground: #ffffff;
 }
 
 .dark {
@@ -184,4 +202,21 @@
   --overlay: rgb(0 0 0 / 0.6);
   --shadow-color: 0 0 0;
   --shadow-brand: 45 212 191;
+  --shadow-tint: 0 0 0;
+
+  --canvas: #081214;
+  --canvas-teal: #0d9488;
+  --canvas-amber: #fef3c7;
+  --canvas-sky: #0284c7;
+  --motif: #5eead4;
+  --grain: #ffffff;
+  --glass: #0c1b1e;
+  --card: #0f1f23;
+  --edge: #99f6e4;
+  --raised: #15282c;
+  --action-top: #2dd4bf;
+  --action-bottom: #14b8a6;
+  --action-hover-top: #5eead4;
+  --action-hover-bottom: #2dd4bf;
+  --action-foreground: #04201d;
 }

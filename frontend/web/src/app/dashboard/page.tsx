@@ -3,7 +3,7 @@ import {
   ArrowRight, CalendarClock, ChevronRight, DoorOpen, Gauge, ReceiptText, TrendingDown, TrendingUp, UserPlus, Wallet, Wrench,
 } from "lucide-react";
 import { displayInvoiceStatus, formatDateTime, formatPeriod, formatVND, MAINTENANCE_STATUS, periodOf } from "@smarthost/shared";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
@@ -104,7 +104,7 @@ export default async function OwnerHomePage() {
             <Link
               key={a.href}
               href={a.href}
-              className="motion-press group flex min-h-12 shrink-0 items-center gap-2.5 rounded-2xl border border-border bg-surface py-1.5 pl-1.5 pr-4 text-[15px] font-semibold shadow-card transition-[box-shadow,translate] hover:-translate-y-0.5 hover:shadow-lift"
+              className={cn(buttonVariants({ variant: "secondary" }), "group h-auto min-h-12 justify-start gap-2.5 py-1.5 pl-1.5 pr-4")}
             >
               <IconTile icon={a.icon} tone={a.tone} size="sm" className="transition-transform group-hover:scale-110" />
               {a.label}

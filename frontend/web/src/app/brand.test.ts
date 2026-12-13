@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { brand, palette, semanticColors } from "@smarthost/config";
+import { brand, palette, semanticColors, surfaces } from "@smarthost/config";
 
 // vitest root = frontend/web (jsdom env: import.meta.url is not a file: URL)
 const css = readFileSync(join(process.cwd(), "src/app/brand.css"), "utf8");
@@ -77,5 +77,12 @@ describe("brand.css mirrors design tokens", () => {
     expect(light["sidebar-pill"]).toBe(brand.mint.toLowerCase());
     expect(light["chart-1"]).toBe(palette.teal[600].toLowerCase());
     expect(light["hero-from"]).toBe(brand.teal.toLowerCase());
+  });
+  it.each(["light", "dark"] as const)("%s canvas & surface layers mirror `surfaces`", (mode) => {
+    const vars = mode === "light" ? light : dark;
+    for (const [token, value] of Object.entries(surfaces[mode])) {
+      const cssVar = token.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      expect(vars[cssVar], `--${cssVar}`).toBe(value.toLowerCase());
+    }
   });
 });

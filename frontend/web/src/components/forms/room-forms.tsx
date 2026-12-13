@@ -224,7 +224,7 @@ export function RoomQrButton({ roomId, roomCode, buildingName }: { roomId: strin
               </div>
               {card.sample ? <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px] font-semibold text-warning-strong">Mẫu (demo) — không dùng được để dán phòng.</p> : null}
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button asChild variant="outline">
+                <Button asChild variant="outline" tone="info">
                   <a href={card.qr} download={`homi-qr-${roomCode}.png`}>
                     <Download /> Tải ảnh
                   </a>

@@ -4,13 +4,15 @@ import { HeroChip } from "@/components/ui/hero-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SetupWizard, type SetupData } from "@/components/public/setup-wizard";
 import { ownerContext } from "@/lib/page";
+import { AppCanvas } from "@/components/layout/app-canvas";
 
 export const metadata = { title: "Thiết lập khu trọ" };
 
 /** First-run setup for owners: 4 steps (khu trọ → tòa/tầng/phòng → bảng giá → tài khoản nhận tiền). */
 export default function SetupPage() {
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="relative isolate min-h-dvh">
+      <AppCanvas variant="vivid" />
       <header className="surface-hero rounded-b-[32px] px-4 pb-24 pt-5 sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <Logo inverted />

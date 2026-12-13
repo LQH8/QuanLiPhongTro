@@ -26,7 +26,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "relative min-w-0 rounded-2xl border border-border bg-surface shadow-card",
+        "surface-card relative min-w-0 rounded-2xl",
         interactive && "motion-lift",
         accent && "overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-1 before:content-['']",
         accent && ACCENT[accent],

@@ -30,7 +30,7 @@ function Eyebrow({ children, tone = "brand" }: { children: React.ReactNode; tone
 export function MarketingHeader() {
   const links = [["#tinh-nang", "Tính năng"], ["#phan-he", "Cho ai"], ["#tro-ly", "Trợ lý AI"], ["#bang-gia", "Bảng giá"], ["#hoi-dap", "Hỏi đáp"]];
   return (
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur">
+    <header className="surface-glass sticky top-0 z-30 border-b">
       <div className={`${SHEET} flex h-16 items-center gap-2 sm:gap-8`}>
         {/* the mark draws itself once on arrival (≈1.2 s); reduced motion shows it static */}
         <Logo variant="draw" />

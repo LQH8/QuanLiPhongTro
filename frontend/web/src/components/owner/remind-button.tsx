@@ -43,7 +43,7 @@ export function RemindButton({ className, phone, ...input }: ReminderInput & { p
     }
   }
   return (
-    <Button type="button" variant="outline" size="sm" onClick={copy} className={cn("h-11 sm:h-9", className)} aria-label={`Chép tin nhắn nhắc tiền cho ${input.tenantName}, phòng ${input.roomCode}`}>
+    <Button type="button" variant="outline" tone="warning" size="sm" onClick={copy} className={cn("h-11 sm:h-9", className)} aria-label={`Chép tin nhắn nhắc tiền cho ${input.tenantName}, phòng ${input.roomCode}`}>
       <MessageSquareText aria-hidden className="text-secondary" /> Nhắc
     </Button>
   );
