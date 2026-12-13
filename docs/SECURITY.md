@@ -93,7 +93,8 @@ kiểm tra MIME bằng magic bytes, tối đa 5 MB (`UPLOAD_LIMITS`), không ph�
 - `.env*` không commit (`.gitignore`); chỉ commit `.env.example` không chứa giá trị thật.
 - Biến public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_DATA_MODE`,
   `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_DATA_MODE`.
-- Biến bí mật (chỉ server): `SUPABASE_SECRET_KEY`, `SEPAY_WEBHOOK_API_KEY`, `CRON_SECRET`, `ID_NUMBER_HMAC_KEY`, `ANTHROPIC_API_KEY`.
+- Biến bí mật (chỉ server): `SUPABASE_SECRET_KEY`, `SEPAY_WEBHOOK_API_KEY`, `CRON_SECRET`, `ID_NUMBER_HMAC_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`.
+- Trợ lý AI gửi câu hỏi + kết quả công cụ (đã lược số điện thoại, CCCD, số tài khoản) tới nhà cung cấp AI đã chọn. Gói **miễn phí** của Gemini cho phép Google dùng nội dung để cải thiện sản phẩm → chỉ dùng với dữ liệu demo/thử; dữ liệu người thuê thật cần gói Gemini trả phí hoặc Claude. Gọi Gemini ở chế độ không lưu trạng thái (`generateContentStream`, không dùng Interactions API).
 - Không chia sẻ credential giữa các AI agent qua prompt; agent không truy cập production.
 
 ## 9. Dữ liệu cá nhân & pháp lý

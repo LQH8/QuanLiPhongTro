@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_IDS, DemoDataSource } from "@smarthost/api-client";
-import { OWNER_TOOLS, TENANT_TOOLS, toolDefinitions, type AiTool } from "./tools";
+import { OWNER_TOOLS, TENANT_TOOLS, geminiFunctionDeclarations, toolDefinitions, type AiTool } from "./tools";
 
 const ds = new DemoDataSource(new Date("2026-12-10T03:00:00Z"));
 const owner = { ds, ownerId: DEMO_IDS.owner };
@@ -18,6 +18,17 @@ describe("AI tools", () => {
     for (const d of defs) {
       expect(d.input_schema.type).toBe("object");
       expect(d.input_schema).not.toHaveProperty("$schema");
+      expect(d.description!.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("generate Gemini function declarations from the same zod schemas", () => {
+    const all = [...OWNER_TOOLS, ...TENANT_TOOLS] as readonly AiTool[];
+    const decls = geminiFunctionDeclarations(all);
+    expect(decls.map((d) => d.name)).toEqual(all.map((t) => t.name));
+    for (const d of decls) {
+      expect(d.parametersJsonSchema).toMatchObject({ type: "object" });
+      expect(d.parametersJsonSchema).not.toHaveProperty("$schema");
       expect(d.description!.length).toBeGreaterThan(20);
     }
   });

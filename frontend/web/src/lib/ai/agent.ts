@@ -36,27 +36,42 @@ export interface RunAgentOptions {
 
 /** Hard limits: tool rounds per question, and output tokens per round. */
 export const MAX_TOOL_ROUNDS = 5;
-const MAX_TOKENS = 8_000;
+export const MAX_TOKENS = 8_000;
 
-/** Run one tool call. Bad arguments or failures go back to the model as `is_error` results, never thrown. */
+/** Outcome of one tool call, provider-neutral: `content` is what goes back to the model. */
+export interface ToolOutcome {
+  ok: boolean;
+  content: string;
+}
+
+/**
+ * Run one tool call (shared by the Claude and Gemini loops). The model's arguments are untrusted: they are validated
+ * with the tool's zod schema; bad arguments or failures go back to the model as an error result, never thrown.
+ */
+export async function executeTool(tools: readonly AiTool[], ctx: AiToolContext, name: string, input: unknown): Promise<ToolOutcome> {
+  const tool = tools.find((t) => t.name === name);
+  if (!tool) return { ok: false, content: `Không có công cụ "${name}".` };
+  const parsed = tool.input.safeParse(input);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ");
+    return { ok: false, content: `Tham số không hợp lệ: ${issues}` };
+  }
+  try {
+    return { ok: true, content: JSON.stringify(await tool.run(ctx, parsed.data)) };
+  } catch {
+    return { ok: false, content: "Không đọc được dữ liệu lúc này." };
+  }
+}
+
 async function runTool(
   tools: readonly AiTool[],
   ctx: AiToolContext,
   block: Anthropic.Beta.BetaToolUseBlock,
 ): Promise<Anthropic.Beta.BetaToolResultBlockParam> {
-  const tool = tools.find((t) => t.name === block.name);
-  if (!tool) return { type: "tool_result", tool_use_id: block.id, is_error: true, content: `Không có công cụ "${block.name}".` };
-  const parsed = tool.input.safeParse(block.input);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ");
-    return { type: "tool_result", tool_use_id: block.id, is_error: true, content: `Tham số không hợp lệ: ${issues}` };
-  }
-  try {
-    const data = await tool.run(ctx, parsed.data);
-    return { type: "tool_result", tool_use_id: block.id, content: JSON.stringify(data) };
-  } catch {
-    return { type: "tool_result", tool_use_id: block.id, is_error: true, content: "Không đọc được dữ liệu lúc này." };
-  }
+  const r = await executeTool(tools, ctx, block.name, block.input);
+  return r.ok
+    ? { type: "tool_result", tool_use_id: block.id, content: r.content }
+    : { type: "tool_result", tool_use_id: block.id, is_error: true, content: r.content };
 }
 
 /**

@@ -15,7 +15,7 @@
 | Design System & Brand | ✅ UI v3 "quen như app Việt" (web + mobile, demo) — chờ chủ dự án duyệt | `brand:check` 0 vi phạm · test drift token · review ảnh chụp `.impeccable/review/` |
 | Bảo mật (red team) | ✅ 21 finding, toàn bộ HIGH/MED đã sửa + retest (local/demo) | [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md) |
 | Hiệu năng / tải cao | 🟡 Implemented (logging, rate limit, telemetry batch, RLS InitPlan) · ⬜ **chưa chạy k6 trên staging** — chưa được tuyên bố chịu 1.000 người dùng đồng thời | [LOAD_TEST_PLAN.md](LOAD_TEST_PLAN.md) |
-| AI Assistant | 🟡 Đã code (web chủ nhà + cổng người thuê + app mobile); chưa chạy với khóa thật — cần `ANTHROPIC_API_KEY` | AI-001 |
+| AI Assistant | 🟡 Đã code (web chủ nhà + cổng người thuê + app mobile), chạy bằng **Gemini** (mặc định khi có `GEMINI_API_KEY`) hoặc Claude (`AI_PROVIDER`); chưa chạy với khóa thật | AI-001, AI-003 |
 | OCR | 🟡 Đã có giao diện chụp đồng hồ (người dùng luôn tự xác nhận; demo hiện "Gợi ý mẫu"); ⬜ chưa có nhận dạng tự động | OCR-001 |
 | Deployment | ⬜ Chưa | cần Supabase project + Vercel |
 
@@ -34,6 +34,7 @@
 | WEB-001 | Design system, landing, auth, owner dashboard (15 mục), tenant portal (9), admin (9), API webhook/cron | Claude Code (bootstrap UI thay Antigravity) | Done (demo) | build, 59 e2e, 59 unit |
 | MOB-001 | App người thuê 14 màn hình, VietQR, quét QR, sửa chữa | Claude Code (bootstrap thay Antigravity) | Done (demo) | tsc, bundle, QA web export |
 | DOCS-001 | SRS, ARCHITECTURE, API_SPECIFICATION, SECURITY, UI_UX, ROADMAP, ADR 0001–0003, README, đồng bộ 22 skills | Claude Code | Done | skill validator |
+| AI-003 | Trợ lý AI chạy được bằng Gemini: `AI_PROVIDER` + `GEMINI_API_KEY`, `@google/genai` 3.9, vòng function calling thủ công không lưu trạng thái (`gemini-agent.ts`, gửi lại nguyên `thoughtSignature`), dùng chung 10 tool chỉ đọc + `executeTool`; Claude giữ làm lựa chọn thay thế | Claude Code | Implemented — chưa gọi model thật | vitest gemini-agent 7, env +1, tools +1 |
 | AI-001 | Trợ lý AI: `/api/ai/chat` (Claude Messages API, vòng tool tự viết ≤5 vòng, stream NDJSON/JSON), 10 tool chỉ đọc theo phiên (chủ nhà 6, người thuê 4), không tool ghi; trang `/dashboard/ai`, `/portal/assistant`, màn mobile `assistant`; giới hạn 30 lượt/10 phút/người; log chỉ metadata | Claude Code | Done (code) — chưa gọi model thật (chưa có khóa); chưa có eval set | vitest 13 (tool, vòng lặp, injection HTML), curl 401/400/stream/JSON với khóa giả, ảnh chụp UI |
 | BRAND-001 | Bảng màu chính thức, Inter, BRAND_GUIDELINE, `brand:check`, test drift | Claude Code | Done | brand:check pass |
 | QA-001 | Bộ QA Playwright theo vai trò + bảo mật + responsive; sửa BUG-001/002/004/005 | Claude Code | Done | xem QA_REPORT |

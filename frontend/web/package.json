@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",
+    "@google/genai": "^3.9.0",
     "@hookform/resolvers": "latest",
     "@smarthost/api-client": "*",
     "@smarthost/config": "*",

@@ -1,25 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { aiChatRequestSchema } from "@smarthost/schemas";
 import { errorResponse } from "@/lib/server/http";
-import { isAiConfigured } from "@/lib/env";
+import { aiKeyName, isAiConfigured } from "@/lib/env";
 import { logger } from "@/lib/observability/logger";
 import { RATE_LIMITS, rateLimitAll } from "@/lib/observability/rate-limit";
 import { clientIpFrom } from "@/lib/observability/request-context";
-import { aiModel, anthropicClient, supportsServerFallback } from "@/lib/ai/client";
+import { aiModel, aiProvider, anthropicClient, geminiClient, supportsServerFallback } from "@/lib/ai/client";
 import { resolveAiCaller } from "@/lib/ai/caller";
 import { runAgent, type AgentEvent } from "@/lib/ai/agent";
+import { runGeminiAgent } from "@/lib/ai/gemini-agent";
 import { PROMPT_VERSION, systemPromptFor } from "@/lib/ai/prompts";
 import { toolsFor } from "@/lib/ai/tools";
 
 /**
- * POST /api/ai/chat — Homi assistant (read-only tools).
+ * POST /api/ai/chat — Homi assistant (read-only tools), on Gemini or Claude (AI_PROVIDER, see lib/ai/client.ts).
  * Response: NDJSON stream of AgentEvent (web), or one JSON `{ reply }` when the client sends `Accept: application/json` (mobile).
- * Logs metadata only (model, tokens, rounds, latency) — never the conversation text.
+ * Logs metadata only (provider, model, tokens, rounds, latency) — never the conversation text.
  */
 const MAX_BODY_BYTES = 64 * 1024;
 
 export async function POST(request: NextRequest) {
-  if (!isAiConfigured()) return errorResponse(503, "NOT_CONFIGURED", "Trợ lý AI chưa được bật trên máy chủ (thiếu ANTHROPIC_API_KEY).");
+  if (!isAiConfigured()) return errorResponse(503, "NOT_CONFIGURED", `Trợ lý AI chưa được bật trên máy chủ (thiếu ${aiKeyName()}).`);
 
   const raw = await request.text();
   if (Buffer.byteLength(raw) > MAX_BODY_BYTES) return errorResponse(413, "VALIDATION_ERROR", "Nội dung quá dài.");
@@ -45,23 +46,25 @@ export async function POST(request: NextRequest) {
     return res;
   }
 
-  const model = aiModel();
+  const provider = aiProvider();
+  const model = aiModel(provider);
   const started = Date.now();
+  const common = {
+    model,
+    system: systemPromptFor(caller.audience),
+    tools: toolsFor(caller.audience),
+    ctx: caller.ctx,
+    history: parsed.data.messages,
+    signal: request.signal,
+  };
   const run = (emit: (e: AgentEvent) => void) =>
-    runAgent({
-      client: anthropicClient(),
-      model,
-      useFallback: supportsServerFallback(model),
-      system: systemPromptFor(caller.audience),
-      tools: toolsFor(caller.audience),
-      ctx: caller.ctx,
-      history: parsed.data.messages,
-      emit,
-      signal: request.signal,
-    }).then((stats) => {
+    (provider === "gemini"
+      ? runGeminiAgent({ ...common, client: geminiClient(), emit })
+      : runAgent({ ...common, client: anthropicClient(), useFallback: supportsServerFallback(model), emit })
+    ).then((stats) => {
       // field names avoid "token" so the log redactor keeps these usage counters
       logger.info("ai.chat", {
-        audience: caller.audience, model, prompt: PROMPT_VERSION, rounds: stats.rounds, stopReason: stats.stopReason,
+        audience: caller.audience, provider, model, prompt: PROMPT_VERSION, rounds: stats.rounds, stopReason: stats.stopReason,
         usageIn: stats.inputTokens, usageOut: stats.outputTokens, usageCacheRead: stats.cacheReadTokens, latencyMs: Date.now() - started,
       });
     });

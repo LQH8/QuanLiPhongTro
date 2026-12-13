@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import { AiChat } from "@/components/ai/ai-chat";
 import { ownerContext } from "@/lib/page";
-import { isAiConfigured, isDemoMode } from "@/lib/env";
+import { aiKeyName, isAiConfigured, isDemoMode } from "@/lib/env";
 
 export const metadata = { title: "Trợ lý AI" };
 
@@ -38,7 +38,7 @@ export default async function AiAssistantPage() {
             <div className="min-w-0">
               <p className="font-display text-[22px] font-extrabold text-primary">Trợ lý AI chưa được bật</p>
               <p className="mt-1 max-w-xl text-[15px] text-muted-foreground-subtle">
-                Quản trị viên cần đặt khóa <code className="rounded bg-surface-muted px-1.5 py-0.5 text-[13px]">ANTHROPIC_API_KEY</code> trong biến môi trường phía máy chủ rồi khởi động lại.
+                Quản trị viên cần đặt khóa <code className="rounded bg-surface-muted px-1.5 py-0.5 text-[13px]">{aiKeyName()}</code> trong biến môi trường phía máy chủ rồi khởi động lại.
               </p>
               <ul className="mt-4 grid gap-2 text-[15px] sm:grid-cols-2">
                 <li className="flex items-center gap-2 rounded-2xl bg-surface px-3 py-2.5 shadow-card">

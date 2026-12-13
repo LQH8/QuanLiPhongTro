@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { IconTile } from "@/components/ui/icon-tile";
 import { AdminTitle } from "@/components/admin/admin-ui";
 import { adminContext } from "@/lib/page";
-import { serverEnv, isSupabaseConfigured } from "@/lib/env";
+import { aiKeyName, isAiConfigured, serverEnv, isSupabaseConfigured } from "@/lib/env";
 
 export const metadata = { title: "Cấu hình nền tảng" };
 
@@ -20,7 +20,7 @@ export default async function AdminSettingsPage() {
     ["Webhook SePay", Boolean(env.SEPAY_WEBHOOK_API_KEY), "SEPAY_WEBHOOK_API_KEY"],
     ["Cron secret", Boolean(env.CRON_SECRET), "CRON_SECRET"],
     ["Khóa mã hóa CCCD", Boolean(env.ID_NUMBER_HMAC_KEY), "ID_NUMBER_HMAC_KEY"],
-    ["Trợ lý AI", Boolean(env.ANTHROPIC_API_KEY), "ANTHROPIC_API_KEY"],
+    ["Trợ lý AI", isAiConfigured(env), aiKeyName(env)],
   ];
   const ready = checks.filter(([, ok]) => ok).length;
   return (

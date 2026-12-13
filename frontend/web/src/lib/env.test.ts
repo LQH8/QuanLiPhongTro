@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSupabaseConfigured, parseServerEnv } from "./env";
+import { aiKeyName, aiProviderOf, isAiConfigured, isSupabaseConfigured, parseServerEnv } from "./env";
 
 describe("parseServerEnv", () => {
   it("defaults to supabase mode and boots without secrets", () => {
@@ -24,5 +24,22 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv({ DATA_MODE: "demo", NODE_ENV: "production", ALLOW_DEMO_IN_PRODUCTION: "1" }).DATA_MODE).toBe("demo");
     expect(parseServerEnv({ DATA_MODE: "demo", NODE_ENV: "development" }).DATA_MODE).toBe("demo");
     expect(parseServerEnv({ DATA_MODE: "supabase", NODE_ENV: "production" }).DATA_MODE).toBe("supabase");
+  });
+  it("picks the AI provider: explicit AI_PROVIDER, else Gemini when its key is set, else Claude", () => {
+    const none = parseServerEnv({});
+    expect(aiProviderOf(none)).toBe("anthropic");
+    expect(isAiConfigured(none)).toBe(false);
+    const gemini = parseServerEnv({ GEMINI_API_KEY: "g-key" });
+    expect(aiProviderOf(gemini)).toBe("gemini");
+    expect(isAiConfigured(gemini)).toBe(true);
+    expect(aiKeyName(gemini)).toBe("GEMINI_API_KEY");
+    // explicit provider without its key = not configured (no silent switch to the other provider)
+    const forced = parseServerEnv({ AI_PROVIDER: "anthropic", GEMINI_API_KEY: "g-key" });
+    expect(aiProviderOf(forced)).toBe("anthropic");
+    expect(isAiConfigured(forced)).toBe(false);
+    expect(aiKeyName(forced)).toBe("ANTHROPIC_API_KEY");
+    expect(() => parseServerEnv({ AI_PROVIDER: "openai" })).toThrow(/AI_PROVIDER/);
+    expect(parseServerEnv({ AI_MODEL_DEFAULT: "gemini-3.8-flash" }).AI_MODEL_DEFAULT).toBe("gemini-3.8-flash");
+    expect(() => parseServerEnv({ AI_MODEL_DEFAULT: "gpt-5" })).toThrow(/AI_MODEL_DEFAULT/);
   });
 });

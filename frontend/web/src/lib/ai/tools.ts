@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
+import type { FunctionDeclaration } from "@google/genai";
 import type { SmartHostDataSource } from "@smarthost/types";
 import { INVOICE_STATUSES, ROOM_STATUSES } from "@smarthost/types";
 import {
@@ -304,10 +305,18 @@ export function toolsFor(audience: AiAudience): readonly AiTool[] {
 }
 
 /** Claude tool definitions generated from the zod schemas (single source of truth). */
+function jsonSchemaOf(t: AiTool): Record<string, unknown> {
+  const schema = { ...(z.toJSONSchema(t.input, { io: "input" }) as Record<string, unknown>) };
+  delete schema.$schema;
+  return schema;
+}
+
+/** Claude tool definitions (Messages API). */
 export function toolDefinitions(tools: readonly AiTool[]): Anthropic.Beta.BetaTool[] {
-  return tools.map((t) => {
-    const schema = { ...(z.toJSONSchema(t.input, { io: "input" }) as Record<string, unknown>) };
-    delete schema.$schema;
-    return { name: t.name, description: t.description, input_schema: schema as Anthropic.Beta.BetaTool.InputSchema };
-  });
+  return tools.map((t) => ({ name: t.name, description: t.description, input_schema: jsonSchemaOf(t) as Anthropic.Beta.BetaTool.InputSchema }));
+}
+
+/** Gemini function declarations — the same zod schemas, sent as JSON Schema (`parametersJsonSchema`). */
+export function geminiFunctionDeclarations(tools: readonly AiTool[]): FunctionDeclaration[] {
+  return tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: jsonSchemaOf(t) }));
 }
