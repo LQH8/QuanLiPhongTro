@@ -125,6 +125,17 @@ describe("runGeminiAgent", () => {
     expect(response).not.toHaveProperty("id");
   });
 
+  it("sends money to the model pre-formatted so it copies the exact amount", async () => {
+    const bill: AiTool = { ...echo, run: vi.fn(async () => ({ totalVND: 4_468_200, room: "A201", count: 3 })) };
+    const { client, requests } = fakeClient((i) =>
+      i === 0 ? { chunks: [[{ functionCall: { id: "c1", name: "echo", args: { n: 1 } } }]], finish: "STOP" } : { chunks: [[{ text: "ok" }]], finish: "STOP" },
+    );
+    await runGeminiAgent({ ...baseOpts(client, []), tools: [bill] });
+    const output = JSON.parse(String(requests[1]!.contents.at(-1)!.parts![0]!.functionResponse!.response!.output));
+    expect(output.totalVND).toMatch(/^4\.468\.200\s₫$/);
+    expect(output.count).toBe(3);
+  });
+
   it("does not stream thought text to the user", async () => {
     const { client } = fakeClient(() => ({ chunks: [[{ text: "suy nghĩ nội bộ", thought: true }, { text: "Trả lời" }]], finish: "STOP" }));
     const events: AgentEvent[] = [];

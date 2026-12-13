@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { formatVND } from "@smarthost/shared";
 import type { AiTool, AiToolContext } from "./tools";
 import { toolDefinitions } from "./tools";
 
@@ -38,6 +39,15 @@ export interface RunAgentOptions {
 export const MAX_TOOL_ROUNDS = 5;
 export const MAX_TOKENS = 8_000;
 
+/**
+ * Money goes to the model already formatted ("4.468.200 ₫"): every `…VND` number in a tool result becomes the exact
+ * string the screens show, so the model copies it instead of re-writing digits (a live run rounded 4.468.200 to
+ * 4.468.000 when given the raw number).
+ */
+export function serializeToolResult(data: unknown): string {
+  return JSON.stringify(data, (key, value) => (typeof value === "number" && key.endsWith("VND") ? formatVND(value) : value));
+}
+
 /** Outcome of one tool call, provider-neutral: `content` is what goes back to the model. */
 export interface ToolOutcome {
   ok: boolean;
@@ -57,7 +67,7 @@ export async function executeTool(tools: readonly AiTool[], ctx: AiToolContext, 
     return { ok: false, content: `Tham số không hợp lệ: ${issues}` };
   }
   try {
-    return { ok: true, content: JSON.stringify(await tool.run(ctx, parsed.data)) };
+    return { ok: true, content: serializeToolResult(await tool.run(ctx, parsed.data)) };
   } catch {
     return { ok: false, content: "Không đọc được dữ liệu lúc này." };
   }

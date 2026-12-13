@@ -4,7 +4,7 @@ import type { FunctionDeclaration } from "@google/genai";
 import type { SmartHostDataSource } from "@smarthost/types";
 import { INVOICE_STATUSES, ROOM_STATUSES } from "@smarthost/types";
 import {
-  CONTRACT_STATUS, INVOICE_STATUS, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS, ROOM_STATUS, periodOf, todayVN,
+  CONTRACT_STATUS, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS, ROOM_STATUS, displayInvoiceStatus, periodOf, todayVN,
 } from "@smarthost/shared";
 
 /**
@@ -46,6 +46,15 @@ function userOf(ctx: AiToolContext): string {
   if (!ctx.userId) throw new Error("NO_USER_CONTEXT");
   return ctx.userId;
 }
+/**
+ * Invoice status as the screens show it: an unpaid invoice past its due date reads "Quá hạn" (+ days) even before the
+ * nightly job stores `overdue` — the assistant must never say "Chờ thanh toán" for a late bill.
+ */
+function invoiceStatusText(i: Parameters<typeof displayInvoiceStatus>[0]): string {
+  const shown = displayInvoiceStatus(i);
+  return shown.overdueDays ? `${shown.label} (${shown.overdueDays} ngày)` : shown.label;
+}
+
 /** "2026-12" or "2026-12-01" → "2026-12-01". */
 const periodArg = z.string().regex(/^\d{4}-\d{2}(-01)?$/, "Dạng YYYY-MM").transform((v) => `${v.slice(0, 7)}-01`);
 
@@ -116,9 +125,10 @@ export const OWNER_TOOLS = [
       search: z.string().max(60).optional(),
     }).strict(),
     async run(ctx, args) {
-      const status = args.state && args.state !== "unpaid" ? args.state : undefined;
-      let rows = await ctx.ds.listInvoices(ownerOf(ctx), { status, period: args.period, search: args.search });
+      // filter on the DISPLAYED status (late "issued" bills count as overdue, like the invoices screen)
+      let rows = await ctx.ds.listInvoices(ownerOf(ctx), { period: args.period, search: args.search });
       if (args.state === "unpaid") rows = rows.filter((i) => OPEN_INVOICE.has(i.status));
+      else if (args.state) rows = rows.filter((i) => displayInvoiceStatus(i).status === args.state);
       return {
         total: rows.length,
         totalOutstandingVND: rows.reduce((s, i) => s + i.outstandingAmount, 0),
@@ -132,7 +142,7 @@ export const OWNER_TOOLS = [
           totalVND: i.total_amount,
           paidVND: i.paid_amount,
           outstandingVND: i.outstandingAmount,
-          status: INVOICE_STATUS[i.status].label,
+          status: invoiceStatusText(i),
         })),
       };
     },
@@ -226,7 +236,7 @@ export const TENANT_TOOLS = [
               dueDate: h.currentInvoice.due_date,
               totalVND: h.currentInvoice.total_amount,
               outstandingVND: h.currentInvoice.outstandingAmount,
-              status: INVOICE_STATUS[h.currentInvoice.status].label,
+              status: invoiceStatusText(h.currentInvoice),
             }
           : null,
         openMaintenance: h.openMaintenance,
@@ -249,7 +259,7 @@ export const TENANT_TOOLS = [
         totalVND: i.total_amount,
         paidVND: i.paid_amount,
         outstandingVND: i.outstandingAmount,
-        status: INVOICE_STATUS[i.status].label,
+        status: invoiceStatusText(i),
       }));
     },
   }),
@@ -270,7 +280,7 @@ export const TENANT_TOOLS = [
         invoiceNo: d.invoice_no,
         period: d.period.slice(0, 7),
         dueDate: d.due_date,
-        status: INVOICE_STATUS[d.status].label,
+        status: invoiceStatusText(d),
         items: [...d.items]
           .sort((a, b) => a.sort_order - b.sort_order)
           .map((it) => ({ description: it.description, quantity: it.quantity, unitPriceVND: it.unit_price_amount, amountVND: it.amount })),

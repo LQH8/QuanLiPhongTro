@@ -3,9 +3,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import { aiProviderOf, serverEnv, type AiProvider } from "@/lib/env";
 
-/** Default assistant model per provider; override with AI_MODEL_DEFAULT (server env, must match the provider). */
+/**
+ * Default assistant model per provider; override with AI_MODEL_DEFAULT (server env, must match the provider).
+ * Gemini: flash-lite — measured 2026-12-13 on the demo question set at 1–4 s per answer with correct figures and
+ * refusals; gemini-3.8-flash took 9–20 s per round on the same key, too slow for a chat.
+ */
 export const DEFAULT_AI_MODEL: Record<AiProvider, string> = {
-  gemini: "gemini-3.8-flash",
+  gemini: "gemini-3.5-flash-lite",
   anthropic: "claude-opus-5-5",
 };
 
@@ -41,6 +45,13 @@ export function anthropicClient(): Anthropic {
  * (`models.generateContentStream` with the history sent each time) so no conversation is stored on Google's side.
  */
 export function geminiClient(): GoogleGenAI {
-  gemini ??= new GoogleGenAI({ apiKey: serverEnv().GEMINI_API_KEY, httpOptions: { timeout: 60_000 } });
+  gemini ??= new GoogleGenAI({
+    apiKey: serverEnv().GEMINI_API_KEY,
+    httpOptions: {
+      timeout: 60_000,
+      // short retries on transient overload only; 429 (quota) is NOT retried — it would burn quota and the user waits
+      retryOptions: { attempts: 3, initialDelay: 0.5, maxDelay: 4, httpStatusCodes: [500, 502, 503, 504] },
+    },
+  });
   return gemini;
 }

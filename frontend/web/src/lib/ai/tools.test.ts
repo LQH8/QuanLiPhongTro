@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_IDS, DemoDataSource } from "@smarthost/api-client";
 import { OWNER_TOOLS, TENANT_TOOLS, geminiFunctionDeclarations, toolDefinitions, type AiTool } from "./tools";
 
@@ -42,6 +42,20 @@ describe("AI tools", () => {
     expect(unpaid.invoices.every((i) => i.outstandingVND > 0)).toBe(true);
     const contracts = await run(OWNER_TOOLS, "list_contracts", owner, { ending_within_days: 60 });
     expect(JSON.stringify(contracts)).not.toMatch(PII);
+  });
+
+  describe("invoice status as the screens show it", () => {
+    afterEach(() => vi.useRealTimers());
+    it("an unpaid invoice past its due date reads 'Quá hạn' with days, never 'Chờ thanh toán'", async () => {
+      vi.useFakeTimers({ now: new Date("2027-03-01T03:00:00Z"), toFake: ["Date"] });
+      const unpaid = (await run(OWNER_TOOLS, "list_invoices", owner, { state: "unpaid" })) as { total: number; invoices: Array<{ status: string }> };
+      expect(unpaid.invoices.length).toBeGreaterThan(0);
+      for (const i of unpaid.invoices) expect(i.status).toMatch(/^Quá hạn \(\d+ ngày\)$/);
+      const overdue = (await run(OWNER_TOOLS, "list_invoices", owner, { state: "overdue" })) as { total: number };
+      expect(overdue.total).toBe(unpaid.total);
+      const mine = await run(TENANT_TOOLS, "list_my_invoices", tenant);
+      expect(JSON.stringify(mine)).not.toContain("Chờ thanh toán");
+    });
   });
 
   it("owner tools refuse to run without a session owner", async () => {
