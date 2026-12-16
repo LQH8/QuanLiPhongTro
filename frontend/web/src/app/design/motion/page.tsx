@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 /** Public design reference: every motion token and primitive with Replay buttons (packages/config motion-tokens). */
 export default function MotionPlaygroundPage() {
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh">
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-5xl items-center px-4 sm:px-6">
           <Logo />

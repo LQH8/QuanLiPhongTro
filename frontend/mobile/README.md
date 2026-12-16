@@ -1,4 +1,4 @@
-# SmartHost AI — Mobile (người thuê)
+# Homi — Mobile (người thuê)
 
 Expo SDK 58 + Expo Router. Ứng dụng dành cho người thuê phòng: phòng đang thuê, hợp đồng, hóa đơn,
 thanh toán VietQR, lịch sử giao dịch, điện nước, quét QR phòng, yêu cầu sửa chữa, thông báo, hồ sơ.

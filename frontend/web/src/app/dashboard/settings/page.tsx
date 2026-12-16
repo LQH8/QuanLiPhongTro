@@ -41,10 +41,10 @@ const VERIFICATION: Record<VerificationState, StatusMeta> = {
 function VerificationCard({ ownerId, latest }: { ownerId: string; latest: OwnerVerificationListItem | undefined }) {
   const state: VerificationState = latest?.status ?? "none";
   return (
-    <Card className="lg:col-span-5">
+    <Card id="ho-so-xac-minh" role="region" aria-labelledby="verification-title" className="scroll-mt-24 lg:col-span-5">
       <CardHeader>
-        <CardTitle>
-          <IconTile icon={FileCheck2} tone="green" size="sm" /> Xác minh chủ nhà
+        <CardTitle id="verification-title">
+          <IconTile icon={FileCheck2} tone="green" size="sm" /> Hồ sơ xác minh chủ nhà
         </CardTitle>
         <StatusBadge status={state} map={VERIFICATION} />
       </CardHeader>

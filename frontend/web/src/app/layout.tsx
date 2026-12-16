@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, Plus_Jakarta_Sans } from "next/font/google";
 import { semanticColors } from "@smarthost/config";
 import { Toaster } from "@/components/ui/toaster";
+import { AppCanvas } from "@/components/layout/app-canvas";
 import { TelemetryReporter } from "@/components/shared/telemetry-reporter";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { FpsOverlay } from "@/components/motion/fps-overlay";
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript + ";" + motionScript }} />
       </head>
       <body className="min-h-dvh antialiased">
+        <AppCanvas />
         <MotionProvider>
           {children}
           <Toaster />

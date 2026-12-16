@@ -44,6 +44,11 @@ describe("schemas", () => {
     });
     expect(r.success).toBe(false);
   });
+  it("sign up account types: owner, tenant, invited employee — never a privileged role", () => {
+    const base = { fullName: "Trần B", email: "b@example.com", phone: "0987654321", password: "abc12345", confirmPassword: "abc12345", acceptTerms: true };
+    for (const accountType of ["OWNER", "TENANT", "EMPLOYEE"]) expect(signUpSchema.safeParse({ ...base, accountType }).success).toBe(true);
+    for (const accountType of ["SUPER_ADMIN", "MANAGER", "STAFF", ""]) expect(signUpSchema.safeParse({ ...base, accountType }).success).toBe(false);
+  });
 
   const ID = "11111111-1111-4111-8111-111111111111";
 

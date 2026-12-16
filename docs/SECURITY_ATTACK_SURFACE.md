@@ -1,4 +1,4 @@
-# SECURITY ATTACK SURFACE — SmartHost AI
+# SECURITY ATTACK SURFACE — Homi
 
 > Bản đồ bề mặt tấn công · 2026-12-08 · Rủi ro ban đầu (trước kiểm thử): **H** cao · **M** trung bình · **L** thấp.
 > Kết quả xác minh: [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md). Không ghi secret/token trong tài liệu này.

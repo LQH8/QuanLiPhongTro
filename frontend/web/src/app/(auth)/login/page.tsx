@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { SignInForm } from "@/components/forms/auth-forms";
+import { AuthSwitchLink, SignInForm } from "@/components/forms/auth-forms";
 import { AuthConfigNotice } from "@/components/shared/config-notice";
 import { isDemoMode } from "@/lib/env";
 import { AuthHeading, OrDivider } from "../auth-heading";
@@ -25,9 +25,9 @@ export default function LoginPage() {
       </Suspense>
       <p className="text-center text-[15px] text-muted-foreground-subtle">
         Chưa có tài khoản?{" "}
-        <Link href="/register" className="font-bold text-secondary hover:underline">
-          Đăng ký miễn phí
-        </Link>
+        <Suspense fallback={<Link href="/register" className="font-bold text-secondary hover:underline">Đăng ký miễn phí</Link>}>
+          <AuthSwitchLink to="/register">Đăng ký miễn phí</AuthSwitchLink>
+        </Suspense>
       </p>
     </div>
   );

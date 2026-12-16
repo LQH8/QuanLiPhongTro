@@ -40,6 +40,8 @@ import type {
   OwnerVerificationListItem,
   Payment,
   PaymentListItem,
+  PaymentMatchQueueItem,
+  PaymentWebhookEvent,
   PlatformOverview,
   Profile,
   Property,
@@ -61,15 +63,21 @@ import type {
   TenantHome,
   TenantListItem,
   TenantStatus,
+  UtilityRate,
   UtilityReading,
   UtilityReadingListItem,
   UtilityType,
 } from "@smarthost/types";
 import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
 import { byId, countOf, groupBy, many, manyAll, manyAllIn, maybeOne, num, searchKey, vnDayStart } from "./query";
+import { portalAdminReads } from "./portal-admin-reads";
 
 const OPEN_INVOICE_STATUSES = ["issued", "partially_paid", "overdue"] as const;
 const OPEN_MAINTENANCE_STATUSES = ["open", "assigned", "in_progress"] as const;
+/** Manual-matching queue: newest transfers first; older ones stay reachable after these are handled. */
+const MATCH_QUEUE_LIMIT = 200;
+/** Webhook outcomes that leave money unapplied (overpaid also covers "invoice was already paid"). */
+const MATCH_QUEUE_STATUSES = ["unmatched", "manual", "overpaid"];
 
 /** Normalize numeric columns that may arrive as strings. */
 function normInvoice(i: Invoice): Invoice {
@@ -935,6 +943,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       const rows = await manyAll<{
         owner_id: string; full_name: string; email: string | null; phone: string | null; plan_code: string | null;
         verification_status: OwnerAccountListItem["verificationStatus"]; property_count: number; room_count: number; created_at: string;
+        locked_at?: string | null; locked_reason?: string | null;
       }>(() => db.rpc("admin_list_owners").order("created_at", { ascending: false }).order("owner_id"), "chủ nhà");
       return rows.map((r) => ({
         ownerId: r.owner_id,
@@ -946,6 +955,8 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         propertyCount: num(r.property_count),
         roomCount: num(r.room_count),
         createdAt: r.created_at,
+        lockedAt: r.locked_at ?? null,
+        lockedReason: r.locked_reason ?? null,
       }));
     },
 
@@ -1002,6 +1013,59 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       for (const p of profiles) names.set(p.id, p.full_name);
       return logs.map((l) => ({ ...l, actorName: l.actor_id ? (names.get(l.actor_id) ?? null) : null }));
     },
+
+    // ── owner operations ────────────────────────────────────────────────
+    async listPaymentMatchQueue(ownerId): Promise<PaymentMatchQueueItem[]> {
+      // incoming transfers not applied by the webhook; RLS: OWNER/MANAGER of this owner only
+      const events = await many<Pick<PaymentWebhookEvent, "id" | "amount" | "content" | "reference_code" | "transaction_at" | "received_at" | "match_status" | "error" | "account_number">>(
+        db
+          .from("payment_webhook_events")
+          .select("id, amount, content, reference_code, transaction_at, received_at, match_status, error, account_number")
+          .eq("owner_id", ownerId)
+          .eq("transfer_type", "in")
+          .gt("amount", 0)
+          .in("match_status", MATCH_QUEUE_STATUSES)
+          .order("received_at", { ascending: false })
+          .order("id")
+          .limit(MATCH_QUEUE_LIMIT),
+        "giao dịch ngân hàng",
+      );
+      // "already applied" = a confirmed payment references the event (same rule as match_webhook_event)
+      const applied = await manyAllIn<Pick<Payment, "webhook_event_id">>(
+        events.map((e) => e.id),
+        (chunk) => db.from("payments").select("webhook_event_id").eq("owner_id", ownerId).eq("status", "confirmed").in("webhook_event_id", chunk).order("id"),
+        "khoản thu",
+      );
+      const done = new Set(applied.map((p) => p.webhook_event_id));
+      return events
+        .filter((e) => !done.has(e.id))
+        .map((e) => ({
+          id: e.id,
+          amount: num(e.amount),
+          content: e.content,
+          referenceCode: e.reference_code,
+          transactionAt: e.transaction_at,
+          receivedAt: e.received_at,
+          matchStatus: e.match_status,
+          reason: e.error,
+          accountLast4: e.account_number.slice(-4),
+        }));
+    },
+
+    async listUtilityRates(ownerId) {
+      const rows = await manyAll<UtilityRate>(
+        () => db.from("utility_rates").select("*").eq("owner_id", ownerId).order("effective_from", { ascending: false }).order("id"),
+        "bảng giá điện nước",
+      );
+      return rows.map((r) => ({
+        ...r,
+        unit_price_amount: r.unit_price_amount === null ? null : num(r.unit_price_amount),
+        tiers: r.tiers ? r.tiers.map((t) => ({ from: num(t.from), to: t.to === null ? null : num(t.to), unit_price_amount: num(t.unit_price_amount) })) : null,
+      }));
+    },
+
+    // renter contract requests + platform admin revenue / plans / monitoring (./portal-admin-reads.ts)
+    ...portalAdminReads(db),
   };
 
   return ds;

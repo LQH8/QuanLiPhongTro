@@ -1,4 +1,4 @@
-# SECURITY REMEDIATION REPORT — SmartHost AI
+# SECURITY REMEDIATION REPORT — Homi
 
 > Giai đoạn 2 của red team (khắc phục) · 2026-12-08 · Thực hiện: Claude Code (SEC-FIX)
 > Nguồn: [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md) (SEC-001…SEC-021) · Kết quả kiểm thử lại: [SECURITY_RETEST_REPORT.md](SECURITY_RETEST_REPORT.md)

@@ -10,12 +10,14 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { CreateMaintenanceRequestDialog } from "@/components/forms/operations-forms";
 import { PortalTitle, SectionTitle } from "@/components/portal/portal-ui";
 import { CATEGORY_LOOK, CategoryTile } from "@/components/portal/category-tile";
+import { MaintenanceRatingDialog, RatingStars } from "@/components/portal/maintenance-rating-dialog";
 import { sp, tenantContext, type SearchParams } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Sửa chữa" };
 
 const OPEN = new Set(["open", "assigned", "in_progress"]);
+const DONE = new Set(["resolved", "closed"]);
 
 export default async function PortalMaintenancePage({ searchParams }: { searchParams: SearchParams }) {
   const raw = sp(await searchParams, "cat");
@@ -84,7 +86,14 @@ export default async function PortalMaintenancePage({ searchParams }: { searchPa
                     {MAINTENANCE_CATEGORY_LABEL[m.category]} · {MAINTENANCE_PRIORITY[m.priority].label} · {formatRelative(m.created_at)}
                   </span>
                 </span>
-                <StatusBadge status={m.status} map={MAINTENANCE_STATUS} />
+                <span className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={m.status} map={MAINTENANCE_STATUS} />
+                  {m.rating ? (
+                    <RatingStars rating={m.rating} />
+                  ) : DONE.has(m.status) && (m.tenant_id === home?.tenant.id || m.reported_by === user.id) ? (
+                    <MaintenanceRatingDialog requestId={m.id} title={m.title} />
+                  ) : null}
+                </span>
               </li>
             ))}
           </Stagger>

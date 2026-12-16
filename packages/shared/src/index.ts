@@ -9,3 +9,7 @@ export * from "./billing";
 export * from "./redact";
 export * from "./event-buffer";
 export * from "./utility-anomaly";
+export * from "./reminder";
+export * from "./platform-revenue";
+export * from "./payment-match";
+export * from "./banks";

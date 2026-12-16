@@ -1,4 +1,4 @@
-import { Wrench, type LucideIcon } from "lucide-react";
+import { Banknote, Wrench, type LucideIcon } from "lucide-react";
 import type { RoomListItem, RoomStatus } from "@smarthost/types";
 import { ROOM_STATUS, type StatusTone } from "@smarthost/shared";
 import type { TileTone } from "@/components/ui/icon-tile";
@@ -10,11 +10,11 @@ import type { TileTone } from "@/components/ui/icon-tile";
  *
  *  Trống      neutral grey, dashed tile
  *  Đang thuê  emerald (success)
- *  Còn nợ     ruby (danger)
  *  Đã cọc     amber (warning)
- *  Bảo trì    sky (info) + wrench icon — far from amber and ruby so it is never mistaken for a deposit or a debt
+ *  Bảo trì    ruby (danger) + wrench icon + heavier border — never mistaken for an amber deposit
+ *  Còn nợ     coral + banknote icon (map overlay only; the icon keeps it apart from amber and ruby)
  *
- * Colour always comes with a word (legend, the tile's second line, badges), and Bảo trì also carries an icon.
+ * Colour always comes with a word (legend, the tile's second line, badges); Bảo trì and Còn nợ also carry an icon.
  */
 export type RoomKind = "rented" | "debt" | "vacant" | "reserved" | "maintenance";
 
@@ -42,7 +42,15 @@ export const ROOM_KIND: Record<RoomKind, RoomKindMeta> = {
     tile: "border-success/35 bg-success-soft text-success-strong",
     dot: "bg-success",
   },
-  debt: { label: "Còn nợ", tone: "danger", chip: "red", tile: "border-danger/35 bg-danger-soft text-danger-strong", dot: "bg-danger" },
+  debt: {
+    label: "Còn nợ",
+    tone: "warning",
+    chip: "coral",
+    tile: "border-coral/45 bg-coral-soft text-coral-strong",
+    dot: "bg-coral",
+    icon: Banknote,
+    iconClass: "text-coral-strong",
+  },
   vacant: {
     label: ROOM_STATUS.vacant.label,
     tone: ROOM_STATUS.vacant.tone,
@@ -60,11 +68,11 @@ export const ROOM_KIND: Record<RoomKind, RoomKindMeta> = {
   maintenance: {
     label: ROOM_STATUS.maintenance.label,
     tone: ROOM_STATUS.maintenance.tone,
-    chip: "sky",
-    tile: "border-2 border-info/60 bg-info-soft text-info-strong",
-    dot: "bg-info",
+    chip: "red",
+    tile: "border-2 border-danger/60 bg-danger-soft text-danger-strong",
+    dot: "bg-danger",
     icon: Wrench,
-    iconClass: "text-info-strong",
+    iconClass: "text-danger-strong",
   },
 };
 

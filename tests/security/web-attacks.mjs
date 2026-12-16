@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * SmartHost AI — web / HTTP attack suite (red team, phase 1).
+ * Homi — web / HTTP attack suite (red team, phase 1).
  * Target: a LOCAL web build only (default http://localhost:3300, DATA_MODE=demo). Refuses any other host unless
  * SEC_ALLOW_TARGET=1 is set for an approved staging URL. Requests are few and sequential — no flooding.
  *
@@ -37,7 +37,7 @@ async function check(id, title, fn, { sec = null, kind = "attack" } = {}) {
 const get = (p, opts = {}) => fetch(BASE + p, { redirect: "manual", ...opts });
 const cookieFor = (role) => ({ cookie: `sh_demo_role=${role}` });
 
-out(`SmartHost AI — web attack suite → ${BASE}\n`);
+out(`Homi — web attack suite → ${BASE}\n`);
 const ping = await get("/login").catch(() => null);
 if (!ping || ping.status !== 200) {
   out("Target not reachable — start it with:  cd frontend/web; $env:DATA_MODE='demo'; $env:ALLOW_DEMO_IN_PRODUCTION='1'; npx next start -p 3300");

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Banknote, Info, Landmark, Wallet } from "lucide-react";
+import { Banknote, Info, Landmark, Link2, Wallet } from "lucide-react";
 import { can, formatDateTime, formatVND, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -14,6 +14,9 @@ import { FilterBar } from "@/components/shared/filter-bar";
 import { Input } from "@/components/ui/input";
 import { RoomChip } from "@/components/owner/room-chip";
 import { ReversePaymentButton } from "@/components/forms/billing-forms";
+import { PaymentMatchQueue } from "@/components/forms/payment-match-forms";
+import { CardHeader, CardTitle } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
 import { isBankMatched } from "@/lib/payments";
 import { cn } from "@/lib/utils";
@@ -25,7 +28,25 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const params = await searchParams;
   const from = sp(params, "from");
   const to = sp(params, "to");
-  const payments = await ds.listPayments(ownerId, { from, to });
+  const canMatch = can(user.roles, "payment.record");
+  const [payments, queue, openInvoices] = await Promise.all([
+    ds.listPayments(ownerId, { from, to }),
+    canMatch ? ds.listPaymentMatchQueue(ownerId) : Promise.resolve([]),
+    canMatch ? ds.listInvoices(ownerId) : Promise.resolve([]),
+  ]);
+  // candidates for manual matching: invoices still waiting for money
+  const candidates = openInvoices
+    .filter((i) => (i.status === "issued" || i.status === "partially_paid" || i.status === "overdue") && i.outstandingAmount > 0)
+    .map((i) => ({
+      id: i.id,
+      invoiceNo: i.invoice_no,
+      paymentCode: i.payment_code,
+      roomCode: i.roomCode,
+      tenantName: i.tenantName,
+      period: i.period,
+      totalAmount: i.total_amount,
+      outstandingAmount: i.outstandingAmount,
+    }));
   const page = paginate(payments, sp(params, "page"));
   const confirmed = payments.filter((p) => p.status === "confirmed");
   const total = confirmed.reduce((s, p) => s + p.amount, 0);
@@ -35,7 +56,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const other = Math.max(total - bank - cash, 0);
   const matched = confirmed.filter(isBankMatched).length;
   const share = (v: number) => (total > 0 ? (v / total) * 100 : 0);
-  const canReverse = can(user.roles, "payment.record");
+  const canReverse = canMatch;
 
   return (
     <>
@@ -82,6 +103,21 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           </div>
         </div>
       </HeroCard>
+
+      {queue.length ? (
+        <Card className="mb-5" accent="coral" aria-labelledby="match-queue-title">
+          <CardHeader>
+            <CardTitle id="match-queue-title">
+              <IconTile icon={Link2} tone="coral" size="sm" /> Cần ghép tay
+              <span className="ml-1 rounded-full bg-warning-soft px-2 py-0.5 text-[13px] font-bold tabular-nums text-warning-strong">{queue.length}</span>
+            </CardTitle>
+          </CardHeader>
+          <p className="-mt-1 px-5 text-[13px] text-muted-foreground-subtle">
+            Tiền đã vào tài khoản nhưng chưa tự khớp hóa đơn (sai hoặc thiếu nội dung). Chọn đúng hóa đơn để ghi nhận — số tiền lấy từ giao dịch ngân hàng.
+          </p>
+          <PaymentMatchQueue events={queue} invoices={candidates} />
+        </Card>
+      ) : null}
 
       <Card>
         <FilterBar
@@ -139,7 +175,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
 
       <p className="mt-4 flex items-start gap-2 rounded-2xl bg-info-soft px-4 py-3 text-sm text-info-strong">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Chuyển khoản sai nội dung sẽ không tự khớp — hãy ghi nhận tại hóa đơn tương ứng. Đảo giao dịch không xóa dữ liệu mà ghi một bút toán ngược.
+        Chuyển khoản sai nội dung sẽ không tự khớp — giao dịch hiện ở mục “Cần ghép tay” để bạn chọn đúng hóa đơn. Đảo giao dịch không xóa dữ liệu mà ghi một bút toán ngược.
       </p>
     </>
   );

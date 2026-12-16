@@ -60,7 +60,7 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
             <AnimatedStatusBadge status={shown.status} map={INVOICE_STATUS} />
           </div>
           {actions ? <div className="mt-5">{actions}</div> : null}
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-surface-muted p-4 text-[15px] sm:grid-cols-4">
+          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-surface-muted p-4 dark:bg-raised text-[15px] sm:grid-cols-4">
             <Meta label="Phòng" value={invoice.roomCode} strong />
             <Meta label="Khách thuê" value={invoice.tenantName} />
             <Meta label="Ngày lập" value={invoice.issue_date ? formatDate(invoice.issue_date) : "Chưa phát hành"} />

@@ -1,7 +1,7 @@
 import { BadgeCheck, Gauge, QrCode, Wrench } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { HeroChip } from "@/components/ui/hero-card";
-import { AppCanvas } from "@/components/layout/app-canvas";
+import { VividCanvas } from "@/components/layout/app-canvas";
 
 const POINTS = [
   [Gauge, "Ghi điện nước, hóa đơn tự tính"],
@@ -11,14 +11,14 @@ const POINTS = [
 ] as const;
 
 /**
- * Auth frame: on desktop a deep-teal brand panel sits beside the form; on phones only the form card shows.
+ * Auth frame: on desktop a floating deep-teal brand panel (inset, so the page canvas shows around it) sits beside the form; on phones only the form card shows.
  * The layout persists across login ⇄ register ⇄ forgot-password, so the logo draws once per visit.
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative isolate min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <AppCanvas variant="vivid" />
-      <aside className="surface-hero hidden flex-col justify-between rounded-none p-10 lg:flex xl:p-14" aria-label="Giới thiệu Homi">
+      <VividCanvas />
+      <aside className="surface-hero sticky top-4 m-4 hidden h-[calc(100dvh-2rem)] flex-col justify-between rounded-[28px] p-10 lg:flex xl:p-14" aria-label="Giới thiệu Homi">
         <Logo inverted className="w-fit" />
         <div className="max-w-md">
           <HeroChip>Quản lý nhà trọ</HeroChip>

@@ -7,6 +7,7 @@ import { PricingPlans } from "@/components/marketing/pricing";
 import { StickyCta } from "@/components/marketing/sticky-cta";
 import { Reveal } from "@/components/marketing/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VividCanvas } from "@/components/layout/app-canvas";
 import "@/styles/marketing.css";
 
 /** Scroll-reveal travel, from the motion tokens (read by styles/marketing.css). */
@@ -15,6 +16,7 @@ const motionVars = { "--reveal-distance": `${distance.reveal}px` } as React.CSSP
 export default function LandingPage() {
   return (
     <>
+      <VividCanvas />
       <MarketingHeader />
       <main id="main" style={motionVars}>
         <Hero id="gioi-thieu" />
@@ -33,10 +35,10 @@ export default function LandingPage() {
             <PricingPlans />
           </Suspense>
         </section>
-        <div className="border-t border-border bg-surface">
+        <div className="border-t border-border/70">
           <Faq />
         </div>
-        <div className="bg-surface">
+        <div>
           <Contact />
         </div>
       </main>

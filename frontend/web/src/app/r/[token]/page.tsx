@@ -9,7 +9,7 @@ import { ErrorIllustration } from "@/components/ui/illustrations";
 import { Logo } from "@/components/layout/logo";
 import { CategoryTile } from "@/components/portal/category-tile";
 import { cn } from "@/lib/utils";
-import { AppCanvas } from "@/components/layout/app-canvas";
+import { VividCanvas } from "@/components/layout/app-canvas";
 
 export const metadata = { title: "Mã QR phòng", robots: { index: false } };
 
@@ -21,7 +21,7 @@ export const metadata = { title: "Mã QR phòng", robots: { index: false } };
 export default function RoomQrPage({ params }: { params: Promise<{ token: string }> }) {
   return (
     <div className="relative isolate min-h-dvh">
-      <AppCanvas variant="vivid" />
+      <VividCanvas />
       <Suspense>
         <TokenBody params={params} />
       </Suspense>

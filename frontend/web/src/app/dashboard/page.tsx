@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   ArrowRight, CalendarClock, ChevronRight, DoorOpen, Gauge, ReceiptText, TrendingDown, TrendingUp, UserPlus, Wallet, Wrench,
 } from "lucide-react";
-import { displayInvoiceStatus, formatDateTime, formatPeriod, formatVND, MAINTENANCE_STATUS, periodOf } from "@smarthost/shared";
+import { can, displayInvoiceStatus, formatDate, formatDateTime, formatPeriod, formatVND, MAINTENANCE_STATUS, periodOf, type ReminderBankInfo } from "@smarthost/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -14,6 +14,7 @@ import { RevenueTrend } from "@/components/charts/charts";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { Stagger } from "@/components/motion/stagger";
+import { QuickCashPaymentButton } from "@/components/forms/billing-forms";
 import { RemindButton } from "@/components/owner/remind-button";
 import { RoomChip } from "@/components/owner/room-chip";
 import { RoomMap, RoomMapLegend } from "@/components/owner/room-map";
@@ -40,7 +41,7 @@ const SEE_ALL = "inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-
 export default async function OwnerHomePage() {
   const { user, ds, ownerId } = await ownerContext("dashboard.view");
   const period = periodOf();
-  const [o, readings, invoices, payments, rooms, contracts, repairs] = await Promise.all([
+  const [o, readings, invoices, payments, rooms, contracts, repairs, bankAccounts] = await Promise.all([
     ds.getOwnerOverview(ownerId),
     ds.listUtilityReadings(ownerId, { period, utilityType: "electricity" }),
     ds.listInvoices(ownerId),
@@ -48,7 +49,14 @@ export default async function OwnerHomePage() {
     ds.listRooms(ownerId),
     ds.listContracts(ownerId, { status: "active" }),
     ds.listMaintenanceRequests(ownerId),
+    // Bank line in the "Nhắc" message only; a role that cannot read bank accounts simply gets a reminder without it.
+    ds.listBankAccounts(ownerId).catch(() => []),
   ]);
+  const account = bankAccounts.find((a) => a.is_default) ?? bankAccounts[0];
+  const bank: ReminderBankInfo | null = account
+    ? { bankName: account.bank_name, bankCode: account.bank_code, accountNumber: account.account_number, accountName: account.account_name }
+    : null;
+  const canCollect = can(user.roles, "payment.record");
 
   const firstName = user.fullName.trim().split(/\s+/).at(-1);
   const phoneByRoom = new Map(contracts.map((c) => [c.room_id, c.primaryTenantPhone]));
@@ -232,24 +240,27 @@ export default async function OwnerHomePage() {
               {unpaid.slice(0, 5).map((i) => {
                 const late = i.shown.overdueDays;
                 return (
-                  <li key={i.id} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:gap-3">
-                    <Link href={`/dashboard/invoices/${i.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl">
+                  // Phones: room + name + amount, then the two buttons. ≥640px: one aligned row — name | amount | Nhắc · Thu tiền.
+                  <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_7.5rem_auto]">
+                    <Link href={`/dashboard/invoices/${i.id}`} className="flex min-w-0 items-center gap-3 rounded-xl">
                       <RoomChip code={i.roomCode} tone={late > 0 ? "red" : "amber"} />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold leading-snug">{i.tenantName}</span>
+                        <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{i.tenantName}</span>
                         <span className={cn("block whitespace-nowrap text-[13px]", late > 0 ? "font-semibold text-danger-strong" : "text-warning-strong")}>
                           {late >= VERY_LATE_DAYS ? (
                             <span className="inline-block origin-left animate-pulse-once [animation-delay:var(--dur-slow)]">Quá hạn {late} ngày</span>
                           ) : late > 0 ? (
                             `Quá hạn ${late} ngày`
+                          ) : i.due_date ? (
+                            `Hạn ${formatDate(i.due_date)}`
                           ) : (
                             "Chưa đến hạn"
                           )}
                         </span>
                       </span>
-                      <span className="shrink-0 text-right text-[17px] font-bold tabular-nums sm:w-32">{formatVND(i.outstandingAmount)}</span>
                     </Link>
-                    <div className="flex shrink-0 justify-end gap-2">
+                    <span className="text-right text-[17px] font-bold tabular-nums">{formatVND(i.outstandingAmount)}</span>
+                    <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1 sm:flex sm:justify-end">
                       <RemindButton
                         tenantName={i.tenantName}
                         roomCode={i.roomCode}
@@ -259,13 +270,24 @@ export default async function OwnerHomePage() {
                         dueDate={i.due_date}
                         paymentCode={i.payment_code}
                         daysLate={late}
+                        bank={bank}
                         phone={phoneByRoom.get(i.room_id)}
                       />
-                      <Button asChild variant="soft" size="sm" className="h-11 sm:h-9">
-                        <Link href={`/dashboard/invoices/${i.id}`} aria-label={`Thu tiền phòng ${i.roomCode}, ${i.tenantName}`}>
-                          <Wallet aria-hidden /> Thu tiền
-                        </Link>
-                      </Button>
+                      {canCollect ? (
+                        <QuickCashPaymentButton
+                          invoiceId={i.id}
+                          outstanding={i.outstandingAmount}
+                          roomCode={i.roomCode}
+                          tenantName={i.tenantName}
+                          className="h-11 sm:h-9"
+                        />
+                      ) : (
+                        <Button asChild variant="soft" size="sm" className="h-11 sm:h-9">
+                          <Link href={`/dashboard/invoices/${i.id}`} aria-label={`Xem hóa đơn phòng ${i.roomCode}, ${i.tenantName}`}>
+                            <ReceiptText aria-hidden /> Xem
+                          </Link>
+                        </Button>
+                      )}
                     </div>
                   </li>
                 );

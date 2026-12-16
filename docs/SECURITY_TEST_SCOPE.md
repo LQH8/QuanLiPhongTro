@@ -1,4 +1,4 @@
-# SECURITY TEST SCOPE — SmartHost AI
+# SECURITY TEST SCOPE — Homi
 
 > Phạm vi kiểm thử xâm nhập (red team) giai đoạn 1 · 2026-12-08 · Người thực hiện: Claude Code (worker SEC).
 > Mọi bằng chứng dùng tài khoản và dữ liệu giả lập. Không có dữ liệu thật, không có môi trường production.

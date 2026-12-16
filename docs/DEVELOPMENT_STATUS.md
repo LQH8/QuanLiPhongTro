@@ -1,16 +1,16 @@
-# DEVELOPMENT_STATUS — SmartHost AI
+# DEVELOPMENT_STATUS — Homi
 
 > Nguồn theo dõi tiến độ chính thức (quy tắc: [AGENTS.md](../AGENTS.md)). Mọi AI cập nhật file này sau mỗi task.
-> Cập nhật: **2026-12-12** · bởi Claude Code (Lead) · Kết quả kiểm thử chi tiết: [QA_REPORT.md](QA_REPORT.md) · Lộ trình: [ROADMAP.md](ROADMAP.md)
+> Cập nhật: **2026-12-16** · bởi Claude Code (Lead) · Kết quả kiểm thử chi tiết: [QA_REPORT.md](QA_REPORT.md) · Lộ trình: [ROADMAP.md](ROADMAP.md)
 
 ## 1. Tóm tắt
 
 | Hạng mục | Trạng thái | Bằng chứng |
 |---|---|---|
 | Monorepo (npm workspaces) | ✅ Tested | 5 package typecheck strict · 44 unit test |
-| Website (Next.js 16.5) | ✅ UI Verified (demo) · 🟡 Supabase chưa chạy thật | build 47 trang · 59 e2e · 59 unit |
+| Website (Next.js 16.5) | ✅ UI Verified (demo) · 🟡 các luồng ghi mới chưa chạy trên Supabase thật | build demo OK · e2e 220 passed / 26 skipped · unit web 236 |
 | Mobile (Expo SDK 58) | ✅ UI Verified (demo, bản build) · 🟡 chưa test thiết bị thật | tsc · bundle Android · QA web export |
-| Database (Supabase/Postgres) | 🟡 Tested trên PGlite · ⬜ chưa áp lên Supabase | 14 migration · 40/40 assertion |
+| Database (Supabase/Postgres) | 🟡 14 migration đầu đã áp lên project Homi (2026-12-12) · ⬜ **9 migration `20261216000100`–`000900` chưa áp** | 23 migration · db:validate 80/80 trên PGlite · pgTAP chưa chạy (không có Docker) |
 | Backend (mutations, DB functions, webhook) | 🟡 Implemented + unit test | chạy thật cần Supabase |
 | Design System & Brand | ✅ UI v3 "quen như app Việt" (web + mobile, demo) — chờ chủ dự án duyệt | `brand:check` 0 vi phạm · test drift token · review ảnh chụp `.impeccable/review/` |
 | Bảo mật (red team) | ✅ 21 finding, toàn bộ HIGH/MED đã sửa + retest (local/demo) | [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md) |
@@ -44,6 +44,12 @@
 | OPS-002 | Thao tác mới nối UI: `reversePaymentAction` (đảo giao dịch qua `reverse_payment()`), `terminateContractAction` (thanh lý qua `terminate_rental_contract`), `createRoomQrAction` (token ngẫu nhiên 32 byte, chỉ lưu sha256 vào `room_qr_codes`; demo trả thẻ mẫu, không ghi) | Claude Code | Implemented — chưa chạy với Supabase thật | vitest mutations (+3) |
 | PERF-001 | Request id, logger + redact, rate limit Postgres, auth_events, telemetry batching, RLS performance migration, bộ k6 `tests/load/` | Claude Code | Implemented | unit test, db:validate; k6 **chưa chạy** |
 | SEC-001 | Red team / pentest local: 21 finding, sửa HIGH/MED (CSP, safe redirect, invite flow, health `?deep=1` cần CRON_SECRET, hardening migration) | Claude Code | Done (retested local) | tests/security, e2e |
+| UI-006 | Lofi Chill v3: nền toàn màn hình cố định (`AppCanvas` ở root layout; vệt sáng mật ong/bạc hà/đào, hạt bụi sáng, mưa tối, dãy nhà phố có cửa sổ sáng ở trang Landing/Auth/Onboarding/`/r/[token]`), sidebar/topbar kính, thẻ trong mờ, VietQR luôn nền trắng, nút "xúc giác" (sheen, nhấn lún, stroke 1.8), animation bậc thang để giữ ~60 fps; giảm chuyển động tắt bụi/mưa/nhấp nháy | Claude Code | Done (demo) — nút chính giữ `#0D8077→#0F766E` thay vì `#14B8A6→#0D9488` để đạt AA với chữ trắng | brand:check, test drift token 67/67, axe sáng + tối 0 vi phạm, ảnh chụp 1440×900 + 390×844 |
+| UI-007 | Sửa UI theo đặc tả: thẻ "Chưa đóng tiền" có Nhắc/Thu tiền, tin nhắc nợ (`packages/shared/src/reminder.ts`), Bảo trì = ruby tách khỏi Đã cọc, điện nước dạng bảng + lọc tòa/tầng + "Chỉ hiện phòng chưa ghi" + Enter sang phòng kế, báo cáo bỏ các tháng 0 ở đầu và đồng bộ 6/12 tháng, cổng người thuê hiện "Quá hạn" và ẩn thẻ AI khi chưa cấu hình, bỏ mục "Trợ lý AI" trùng | Claude Code (+ agent phụ) | Done (demo) | unit shared/web, e2e `qa/owner-workspace.spec.ts` |
+| WIRE-001 | Nối các mutation có sẵn: đăng ký `?as=TENANT|EMPLOYEE&next=` quay về `/invitations`, nhận lời mời người thuê/nhân viên, hồ sơ xác minh chủ nhà trong Cài đặt, sửa phòng/người thuê/khu trọ | Claude Code (+ agent phụ) | Implemented — demo trả `DEMO_READ_ONLY` | vitest `edit-invite-actions` 32, e2e `invite-edit-wiring` 8 |
+| OWNER-OPS-001 | Ghép tay giao dịch SePay (`match_webhook_event`/`dismiss_webhook_event` qua `private.apply_payment_core`), gia hạn hợp đồng (`renew_rental_contract`), khóa/mở nhân viên (`set_employee_locked`), lưu bước 3–4 onboarding (`set_utility_rate`, `save_services`, `save_bank_account`), xuất báo cáo CSV (BOM) + bản in PDF, phản hồi yêu cầu gia hạn/trả phòng của người thuê | Claude Code (+ agent phụ) | Implemented — **chưa áp migration lên Supabase**; chưa có xuất .xlsx | vitest owner-ops 12 + mutations, db:validate, pgTAP `10_owner_operations` (chưa chạy), e2e `qa/owner-ops.spec.ts` |
+| PORTAL-ADMIN-001 | Người thuê gửi yêu cầu gia hạn/trả phòng, đánh giá sửa chữa, trạng thái hóa đơn realtime; admin khóa/mở chủ nhà (`admin_set_owner_lock`, trang `/account-locked`), tạo/sửa gói, doanh thu Homi (MRR) từ gói dịch vụ, trang `/admin/monitoring` (webhook lỗi, giao dịch chưa ghép, lượt AI, `cron_runs`) | Claude Code (+ agent phụ) | Implemented — **chưa áp migration lên Supabase**; lượt AI đang đọc 0 vì `/api/ai/chat` chưa ghi `ai_messages` | pgTAP `03_portal_admin` (chưa chạy), e2e `qa/portal-admin.spec.ts` |
+| RENAME-001 | Đổi "SmartHost" → "Homi" trong code, chuỗi UI, tài liệu, `.env.example`; giữ nguyên định danh kỹ thuật (`@smarthost/*`, `SmartHostDataSource`, bundle id/scheme mobile, khóa lưu trữ, migration đã áp) | Claude Code | Done | typecheck, lint, grep |
 | UX-002 | Redesign web + mobile ("trang tạp chí thiết kế"): Be Vietnam Pro + JetBrains Mono, plate/hairline, radius 0–2, trang "Cuối tháng" theo 4 việc chính, dấu xác nhận (Seal) chỉ cho dữ kiện hệ thống xác minh | Claude Code | Done (demo) — chủ dự án vẫn thấy "quá AI" → thay bằng UX-004 | tsc, eslint, brand:check, e2e qa 6/6, review ảnh chụp |
 
 ## 3. Task tiếp theo
@@ -52,6 +58,7 @@
 |---|---|---|---|---|
 | UX-004 | **Thiết kế lại web + app mobile lần 3 — "Quen như app Việt"** (brief: [design/UI_V3_BRIEF.md](design/UI_V3_BRIEF.md)) | **Claude Code** dựng (chủ dự án đổi từ Antigravity) | — | Chủ dự án duyệt ảnh chụp giai đoạn 1; checklist cấm §2.3 = 0; typecheck/lint/test/brand:check/build:web/e2e pass |
 | UX-005 | **Đổi tên Homi + logo "H" + màu teal; lớp chuyển động (Motion) web + app** — token `packages/config/src/motion-tokens.ts`, quy tắc BRAND_GUIDELINE §10, playground `/design/motion` | **Claude Code** (3 agent con: owner web, public/portal web, mobile) | REVIEW (chờ chủ dự án xem) | typecheck/lint/brand:check/unit/e2e (gồm test giảm chuyển động) pass; quay video 8 hiệu ứng; chủ dự án duyệt |
+| INFRA-002 | Áp 9 migration `20261216000100`–`000900` lên project Homi **trước** khi đẩy nhánh (Vercel production theo `feat/homi-redesign`) | Claude Code | **Chủ dự án phê duyệt** `npx supabase db push` | `supabase migration list` khớp; thử ghép giao dịch, gia hạn, khóa chủ nhà trên DB thật |
 | INFRA-001 | Tạo Supabase project (hoặc cài Docker), điền `.env.local` | **Chủ dự án** | — | `supabase db push` lên môi trường dev (cần phê duyệt) |
 | DB-006 | Chạy `supabase test db` (pgTAP) + `supabase gen types`, đối chiếu `packages/types` | Claude Code | INFRA-001 | pgTAP pass; diff types = 0 |
 | QA-002 | Chạy lại bộ QA ở `DATA_MODE=supabase`: tạo khu nhà → phòng (kể cả trùng mã) → người thuê → hợp đồng → chỉ số → hóa đơn → thanh toán | Claude Code + ChatGPT/Codex (review) | DB-006 | dữ liệu lưu đúng; cách ly chủ nhà trên DB thật |
@@ -109,3 +116,4 @@ Playwright `frontend/web/tests/e2e` · `npx expo export -p android` (frontend/mo
 | 2026-12-09 | Claude Code | Tách cấu trúc thư mục: `frontend/` (web, mobile) · `backend/` (api, supabase) · `packages/` dùng chung; cập nhật đường dẫn trong code, script, tài liệu, skill. typecheck 0 lỗi, 150 unit test, db:validate 40/40, brand:check, build:web, bundle iOS, 120/120 e2e |
 | 2026-12-09 | Claude Code | UX-005: đổi tên Homi (logo "H", teal), lớp chuyển động web + app, playground `/design/motion`, công tắc "Giảm hiệu ứng chuyển động". typecheck 0 lỗi, 180 unit test, db:validate 40/40, brand:check, lint web, build:web, bundle iOS/Android, e2e 135/135 (+1 skip) gồm 8 test chuyển động + 5 ảnh chụp đối chiếu; video 8 hiệu ứng ở `frontend/web/.impeccable/review/motion/` |
 | 2026-12-12 | Claude Code | Đợt 1 (UI-005) + đợt 2 (STEP2-001) + axe (A11Y-001). typecheck 0 lỗi, lint 0, brand:check, unit 236/236 (web 155, api 33, schemas 7, shared 41), e2e bản build demo 175 passed / 7 skipped / 0 failed (gồm 34 lượt axe); cập nhật ảnh chụp đối chiếu logo (logo đổi từ commit thiết kế) |
+| 2026-12-16 | Claude Code | UI-006 Lofi Chill v3, UI-007, WIRE-001, OWNER-OPS-001, PORTAL-ADMIN-001, RENAME-001 (+9 migration, chưa áp remote). typecheck 0 lỗi, lint web 0, brand:check, unit 361/361 (web 236, api 57, schemas 8, shared 60), db:validate 80/80, e2e bản build demo 220 passed / 26 skipped / 0 failed (gồm axe); pgTAP chưa chạy |

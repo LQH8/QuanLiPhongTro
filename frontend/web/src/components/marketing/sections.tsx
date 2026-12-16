@@ -133,10 +133,10 @@ export function MonthFlow() {
       </Reveal>
       <Reveal as="ul" group className="relative mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {STEPS.map((s) => (
-          <li key={s.n} className="motion-lift flex flex-col rounded-3xl border border-border bg-surface p-5 shadow-card">
+          <li key={s.n} className="motion-lift flex flex-col surface-card rounded-3xl p-5">
             <div className="flex items-center justify-between">
               <IconTile icon={s.icon} tone={s.tone} size="lg" />
-              <span className="font-display text-[34px] font-extrabold leading-none tracking-tight text-border-strong">{s.n}</span>
+              <span className="font-display text-[34px] font-extrabold leading-none tracking-tight text-muted-foreground">{s.n}</span>
             </div>
             <h3 className="mt-4 font-display text-xl font-bold text-foreground">{s.title}</h3>
             <p className="mt-1.5 text-[15px] text-muted-foreground-subtle">{s.text}</p>
@@ -166,7 +166,7 @@ function FeatureList({ items, cols = 1 }: { items: Array<[typeof Gauge, string]>
 
 export function Subsystems() {
   return (
-    <section id="phan-he" className="border-y border-border bg-surface">
+    <section id="phan-he" className="border-y border-border/70">
       <div className={`${SHEET} py-16 lg:py-24`}>
         <Reveal className="max-w-3xl">
           <Eyebrow tone="info">Một nền tảng, năm phân hệ</Eyebrow>
@@ -196,7 +196,7 @@ export function Subsystems() {
               ]}
             />
           </article>
-          <article className="motion-lift rounded-3xl border border-border bg-background p-6 shadow-card lg:col-span-2">
+          <article className="motion-lift surface-card rounded-3xl p-6 lg:col-span-2">
             <IconTile icon={UserCog} tone="navy" size="lg" />
             <h3 className="mt-4 font-display text-xl font-bold text-primary">Quản lý và nhân viên</h3>
             <p className="mt-1 text-[15px] text-muted-foreground-subtle">Mời qua email, giao theo tòa nhà. Mỗi người chỉ thấy tòa được giao.</p>
@@ -213,7 +213,7 @@ export function Subsystems() {
               ))}
             </ul>
           </article>
-          <article className="motion-lift rounded-3xl border border-border bg-background p-6 shadow-card lg:col-span-2">
+          <article className="motion-lift surface-card rounded-3xl p-6 lg:col-span-2">
             <IconTile icon={UserRound} tone="green" size="lg" />
             <h3 className="mt-4 font-display text-xl font-bold text-primary">Cổng người thuê</h3>
             <FeatureList
@@ -225,7 +225,7 @@ export function Subsystems() {
               ]}
             />
           </article>
-          <article className="motion-lift relative overflow-hidden rounded-3xl border border-border bg-background p-6 shadow-card lg:col-span-2">
+          <article className="motion-lift relative overflow-hidden surface-card rounded-3xl p-6 lg:col-span-2">
             <IconTile icon={Smartphone} tone="coral" size="lg" />
             <h3 className="mt-4 font-display text-xl font-bold text-primary">App di động</h3>
             <FeatureList
@@ -275,7 +275,7 @@ export function RoomMapShowcase() {
             <OccupancyBuilding />
           </div>
         </Reveal>
-        <Reveal className="rounded-3xl border border-border bg-surface p-5 shadow-lift sm:p-6">
+        <Reveal className="surface-card rounded-3xl p-5 shadow-lift sm:p-6">
           <p className="mb-3 font-display text-lg font-bold text-foreground">Bấm vào phòng để đổi trạng thái</p>
           <MiniRoomMap />
           <p className="mt-3 text-[13px] text-muted-foreground">Minh họa · bấm thử</p>
@@ -298,7 +298,7 @@ export function AssistantShowcase() {
           <h2 className="mt-4 font-display text-[28px] font-extrabold leading-tight tracking-tight text-sidebar-strong sm:text-[34px]">Hỏi bằng lời thường, trả lời bằng số liệu của bạn</h2>
           <p className="mt-3 max-w-xl text-[17px]">Trợ lý chỉ đọc dữ liệu bạn được phép xem và không tự thay đổi gì. Người thuê hỏi được về hóa đơn của chính mình.</p>
           <div className="mt-6 space-y-3" aria-label="Minh họa hội thoại">
-            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-sidebar-pill px-4 py-2.5 text-[15px] font-semibold text-primary">Tháng này còn ai chưa đóng tiền?</p>
+            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-sidebar-pill px-4 py-2.5 text-[15px] font-semibold text-sidebar">Tháng này còn ai chưa đóng tiền?</p>
             <div className="w-fit max-w-[92%] rounded-2xl rounded-bl-md bg-sidebar-hover px-4 py-3 text-[15px] text-sidebar-strong ring-1 ring-inset ring-sidebar-pill/20">
               <p>Còn 3 phòng, tổng {"9.425.000 ₫"}:</p>
               <ul className="mt-1.5 space-y-1 tabular-nums">
@@ -315,7 +315,7 @@ export function AssistantShowcase() {
           </div>
           <p className="mt-4 text-[13px] text-sidebar-muted">Minh họa · dữ liệu mẫu</p>
         </Reveal>
-        <Reveal className="flex flex-col rounded-[32px] border border-border bg-surface p-6 shadow-card sm:p-8 lg:col-span-2">
+        <Reveal className="flex flex-col surface-card rounded-[32px] p-6 sm:p-8 lg:col-span-2">
           <IconTile icon={Camera} tone="coral" size="lg" />
           <h2 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-primary">Chụp đồng hồ, có ngay chỉ số</h2>
           <p className="mt-2 text-[15px] text-muted-foreground-subtle">AI đọc số và cho biết độ tin cậy. Số lệch bất thường so với kỳ trước sẽ được đánh dấu để bạn kiểm tra lại.</p>
@@ -352,7 +352,7 @@ export function TrustSection() {
     [Landmark, "Tiền không bị đếm hai lần", "Mỗi giao dịch ngân hàng chỉ được ghi một lần. Hóa đơn, khoản thu không bị xóa: chỉ hủy hoặc đảo, có lý do và nhật ký.", "green"],
   ];
   return (
-    <section id="an-toan" className="border-y border-border bg-surface">
+    <section id="an-toan" className="border-y border-border/70">
       <div className={`${SHEET} grid gap-10 py-16 lg:grid-cols-[0.9fr_1.1fr] lg:py-20`}>
         <Reveal>
           <Eyebrow tone="info">An toàn dữ liệu</Eyebrow>
@@ -361,7 +361,7 @@ export function TrustSection() {
         </Reveal>
         <Reveal as="ul" group className="space-y-3">
           {points.map(([Icon, title, text, tone]) => (
-            <li key={title} className="flex gap-4 rounded-3xl border border-border bg-background p-5">
+            <li key={title} className="flex gap-4 surface-card rounded-3xl p-5">
               <IconTile icon={Icon} tone={tone} size="lg" />
               <div>
                 <h3 className="font-display text-lg font-bold text-foreground">{title}</h3>

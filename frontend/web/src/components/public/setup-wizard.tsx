@@ -10,12 +10,17 @@ import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { CreateBuildingDialog, CreatePropertyDialog } from "@/components/forms/property-forms";
 import { CreateRoomDialog, type BuildingOption } from "@/components/forms/room-forms";
 import { cn } from "@/lib/utils";
+import { BankAccountForm, ServicesForm, UtilityRatesForm, type SetupRate, type SetupServiceRow } from "./setup-forms";
 
 export interface SetupData {
   properties: Array<{ id: string; name: string; address: string; buildingCount: number; roomCount: number }>;
   buildings: BuildingOption[];
   roomCount: number;
   services: Array<{ id: string; name: string; unit: string; price: number }>;
+  /** every service of the owner (active or not), for the editable list in step 3 */
+  serviceCatalog: SetupServiceRow[];
+  /** current owner-wide rates (property_id null), null = not set yet */
+  rates: { electricity: SetupRate | null; water: SetupRate | null };
   bankAccounts: Array<{ id: string; bankName: string; last4: string; accountName: string; isDefault: boolean }>;
 }
 
@@ -29,11 +34,12 @@ const STEPS: Array<{ key: string; title: string; short: string; icon: typeof Bui
 /**
  * First-run setup for a new owner, 4 steps. Completion of each step is read from real data (server props), so the
  * wizard can be left and resumed. Steps 1–2 create records through the same dialogs as the dashboard
- * (server actions, validated again on the server); steps 3–4 show what is configured and link to Cài đặt.
+ * (server actions, validated again on the server); steps 3–4 save rates, services and the receiving account inline
+ * (setup-forms.tsx → set_utility_rate / save_services / save_bank_account).
  */
 export function SetupWizard({ data }: { data: SetupData }) {
   useRefreshWhenDialogCloses();
-  const done = [data.properties.length > 0, data.roomCount > 0, data.services.length > 0, data.bankAccounts.length > 0];
+  const done = [data.properties.length > 0, data.roomCount > 0, data.services.length > 0 || data.rates.electricity !== null, data.bankAccounts.length > 0];
   const firstOpen = Math.max(0, done.findIndex((d) => !d));
   const [step, setStep] = React.useState(done.every(Boolean) ? 3 : firstOpen);
   const doneCount = done.filter(Boolean).length;
@@ -232,28 +238,32 @@ function RoomsStep({ data }: { data: SetupData }) {
 }
 
 function PricesStep({ data }: { data: SetupData }) {
+  const ratesSet = data.rates.electricity !== null && data.rates.water !== null;
   return (
     <>
       <p className="text-[15px] text-muted-foreground-subtle">Giá điện (một giá hoặc bậc thang), giá nước và các dịch vụ như Wi-Fi, rác, gửi xe được dùng để tự tính hóa đơn hằng tháng.</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {ratesSet ? <Done>Đã có giá điện nước</Done> : null}
+        {data.services.length ? <Done>Đang bật {data.services.length} dịch vụ</Done> : null}
+      </div>
+      <h3 className="mb-3 mt-2 text-[17px] font-bold">Điện và nước</h3>
+      <UtilityRatesForm electricity={data.rates.electricity} water={data.rates.water} />
+      <h3 className="mb-3 mt-7 text-[17px] font-bold">Dịch vụ hằng tháng</h3>
+      <ServicesForm services={data.serviceCatalog} />
       {data.services.length ? (
-        <div className="mt-4">
-          <Done>Đã có {data.services.length} dịch vụ</Done>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {data.services.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl bg-surface-muted px-4 py-3 text-[15px]">
-                <span className="font-semibold">{s.name}</span>
-                <span className="tabular-nums text-muted-foreground-subtle">
-                  {formatVND(s.price)}/{s.unit}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <p className="mt-4 rounded-2xl bg-coral-soft px-4 py-3 text-[15px] text-coral-strong">Chưa có dịch vụ nào. Hóa đơn vẫn tính tiền phòng, điện, nước theo bảng giá mặc định.</p>
-      )}
-      <Link href="/dashboard/settings" className={cn(buttonVariants({ variant: "secondary" }), "mt-4")}>
-        <Settings aria-hidden /> Mở Cài đặt
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Dịch vụ đang bật">
+          {data.services.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl bg-surface-muted px-4 py-3 text-[15px]">
+              <span className="font-semibold">{s.name}</span>
+              <span className="tabular-nums text-muted-foreground-subtle">
+                {formatVND(s.price)}/{s.unit}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Link href="/dashboard/settings" className={cn(buttonVariants({ variant: "ghost" }), "mt-4")}>
+        <Settings aria-hidden /> Bảng giá theo từng khu trọ trong Cài đặt
       </Link>
     </>
   );
@@ -284,9 +294,9 @@ function BankStep({ data }: { data: SetupData }) {
       ) : (
         <p className="mt-4 rounded-2xl bg-warning-soft px-4 py-3 text-[15px] text-warning-strong">Chưa có tài khoản nhận tiền: hóa đơn sẽ chưa có mã VietQR.</p>
       )}
-      <Link href="/dashboard/settings" className={cn(buttonVariants({ variant: "secondary" }), "mt-4")}>
-        <Settings aria-hidden /> Mở Cài đặt
-      </Link>
+      <div className="mt-4">
+        <BankAccountForm hasAccount={data.bankAccounts.length > 0} />
+      </div>
     </>
   );
 }

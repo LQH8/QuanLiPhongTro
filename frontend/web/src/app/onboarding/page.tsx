@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth/session";
 import { signOutAction } from "@/lib/server/auth-actions";
 import { getMyInvitations } from "@/lib/invitations";
 import { InvitationList } from "@/components/shared/invitation-list";
-import { AppCanvas } from "@/components/layout/app-canvas";
+import { VividCanvas } from "@/components/layout/app-canvas";
 
 export const metadata = { title: "Hoàn tất tài khoản" };
 
@@ -20,7 +20,7 @@ export const metadata = { title: "Hoàn tất tài khoản" };
 export default function OnboardingPage() {
   return (
     <main id="main" className="relative isolate flex min-h-dvh flex-col items-center justify-center px-4 py-12">
-      <AppCanvas variant="vivid" />
+      <VividCanvas />
       <Logo />
       <Suspense>
         <OnboardingBody />

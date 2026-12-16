@@ -38,17 +38,19 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   const floor = sp(params, "floor");
   const onlyPending = sp(params, "pending") === "1";
 
-  const [readings, prevReadings, allRooms, properties] = await Promise.all([
-    ds.listUtilityReadings(ownerId, { period, utilityType }),
+  const [periodReadings, prevReadings, allRooms, properties] = await Promise.all([
+    // Always both meters: the electricity / water progress bars stay true when the list is filtered to one type.
+    ds.listUtilityReadings(ownerId, { period }),
     ds.listUtilityReadings(ownerId, { period: addMonthsToPeriod(period, -1) }),
     ds.listRooms(ownerId),
     canInvoice ? ds.listProperties(ownerId) : Promise.resolve([]),
   ]);
+  const readings = utilityType ? periodReadings.filter((r) => r.utility_type === utilityType) : periodReadings;
   const rooms = allRooms.filter((r) => r.status === "occupied");
   const roomById = new Map(allRooms.map((r) => [r.id, r]));
   const prevOf = (roomId: string, t: UType) => prevReadings.find((r) => r.room_id === roomId && r.utility_type === t);
   const last = (roomId: string, t: UType) => prevOf(roomId, t)?.current_value;
-  const saved = (roomId: string, t: UType) => readings.find((r) => r.room_id === roomId && r.utility_type === t);
+  const saved = (roomId: string, t: UType) => periodReadings.find((r) => r.room_id === roomId && r.utility_type === t);
   const periods = Array.from({ length: 6 }, (_, i) => addMonthsToPeriod(current, -i));
   const types: UType[] = utilityType ? [utilityType] : ["electricity", "water"];
 

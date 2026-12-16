@@ -66,7 +66,7 @@ Người dùng là chủ trọ nhỏ (thường lớn tuổi, dùng điện tho�
 
 ```
 ┌────────────────┬──────────────────────────────────────────────┐
-│ [■] SmartHost  │  🔍 Tìm phòng, khách thuê…        (KH) Khoa ▾ │
+│ [■] Homi  │  🔍 Tìm phòng, khách thuê…        (KH) Khoa ▾ │
 │                ├──────────────────────────────────────────────┤
 │ ⌂ Tổng quan    │                                              │
 │ HẰNG THÁNG*    │                 nội dung trang               │
@@ -138,7 +138,7 @@ Trang chủ · Hóa đơn · Quét QR · Sửa chữa · Tài khoản.
 **Trang chủ** (`app/(tabs)/home.tsx`):
 ```
 Chào chị Hà                     ← ký hiệu trong khung chỉ minh họa vị trí; dựng bằng icon Lucide, không emoji
-Phòng A201 · Tòa A · SmartHost Cầu Giấy
+Phòng A201 · Tòa A · Homi Cầu Giấy
 
 ╭ Hóa đơn tháng 12 ───────────────╮
 │ 3.788.800 ₫                      │   ← số to (32–36pt, semibold)

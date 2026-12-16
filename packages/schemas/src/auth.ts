@@ -21,7 +21,12 @@ export const signUpSchema = z
     phone: vnPhoneSchema,
     password: passwordSchema,
     confirmPassword: z.string(),
-    accountType: z.enum(["OWNER", "TENANT"]),
+    /**
+     * A request only — the DB trigger (private.handle_new_user) grants OWNER or TENANT and nothing else.
+     * "EMPLOYEE" = an invited manager/staff: the account starts with NO role; MANAGER/STAFF is granted only when the
+     * person accepts the owner's invitation (accept_employee_invite), never from sign-up metadata.
+     */
+    accountType: z.enum(["OWNER", "TENANT", "EMPLOYEE"]),
     acceptTerms: z.literal(true, { message: "Bạn cần đồng ý điều khoản sử dụng" }),
   })
   .refine((v) => v.password === v.confirmPassword, {

@@ -1,4 +1,4 @@
-# ROADMAP — SmartHost AI
+# ROADMAP — Homi
 
 > Phiên bản 1.0 · 2026-12-07. Trạng thái thực tế do Lead cập nhật sau khi kiểm chứng; chi tiết task ở
 > [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).

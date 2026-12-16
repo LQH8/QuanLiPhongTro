@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, BarChart3, DoorOpen, ReceiptText, TrendingUp, Wallet } from "lucide-react";
-import type { ContractListItem, RevenuePoint } from "@smarthost/types";
+import type { ContractListItem } from "@smarthost/types";
 import { addDays, addMonthsToPeriod, formatPeriod, formatVND, periodOf } from "@smarthost/shared";
 import { OccupancyChart, RevenueChart } from "@/components/charts/charts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,8 @@ import { ProgressFill } from "@/components/motion/progress-fill";
 import { DataTable } from "@/components/ui/table";
 import { Segmented } from "@/components/ui/segmented";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
+import { defaultExportRange, periodToMonth, trimLeadingEmpty } from "@/lib/reports";
+import { ReportExportPanel } from "@/components/owner/report-export-panel";
 import { cn, formatPercent } from "@/lib/utils";
 
 export const metadata = { title: "Báo cáo" };
@@ -19,11 +21,6 @@ export const metadata = { title: "Báo cáo" };
 const RANGES = [6, 12] as const;
 type Range = (typeof RANGES)[number];
 
-/** Drop leading months with nothing issued and nothing collected — the report starts at the first month with data. */
-function trimLeadingEmpty(series: RevenuePoint[]): RevenuePoint[] {
-  const first = series.findIndex((p) => p.invoicedAmount > 0 || p.collectedAmount > 0);
-  return first < 0 ? [] : series.slice(first);
-}
 
 /**
  * Occupancy for exactly the report's months, so both charts share one range: a room counts as occupied in a month when a
@@ -45,11 +42,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   const { ds, ownerId } = await ownerContext("report.view");
   const params = await searchParams;
   const range: Range = sp(params, "range") === "6" ? 6 : 12;
-  const [raw, overview, contracts, rooms] = await Promise.all([
+  const [raw, overview, contracts, rooms, properties] = await Promise.all([
     ds.getRevenueReport(ownerId, { months: range }),
     ds.getOwnerOverview(ownerId),
     ds.listContracts(ownerId),
     ds.listRooms(ownerId),
+    ds.listProperties(ownerId),
   ]);
   const series = trimLeadingEmpty(raw);
   const occupancy = occupancyFor(series.map((p) => p.period), contracts, rooms.length, overview.occupancyRate);
@@ -73,6 +71,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   const worst = closed.length ? closed.reduce((a, b) => (b.collectedAmount / b.invoicedAmount < a.collectedAmount / a.invoicedAmount ? b : a)) : null;
   const gap = Math.max(0, invoiced - collected);
   const occ = overview.occupancyRate;
+  // export defaults to the months on screen (from the first month with data)
+  const exportRange = series.length ? { from: periodToMonth(series[0]!.period), to: periodToMonth(series.at(-1)!.period) } : defaultExportRange(range);
+  const exportPanel = <ReportExportPanel defaultFrom={exportRange.from} defaultTo={exportRange.to} properties={properties.map((p) => ({ id: p.id, name: p.name }))} />;
 
   if (series.length === 0) {
     return (
@@ -213,6 +214,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           />
         </Card>
       </div>
+
+      {exportPanel}
     </>
   );
 }

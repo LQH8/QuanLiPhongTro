@@ -176,27 +176,44 @@ export const semanticColors = {
 export type SemanticColor = keyof (typeof semanticColors)["light"];
 
 /**
- * Web canvas & surface layers (frontend/web: .app-canvas, .surface-glass, .surface-card, .btn-*).
- * canvas*  = the page behind everything: a base tint + three soft light pools (teal top-left, amber top-right,
- *            sky bottom-right; strengths live in globals.css) + a faint floor-plan motif + fine grain.
- * glass    = top bar / mobile tab bar base (used translucent, 72 % light / 78 % dark).
- * edge     = hue of hairline card/button borders (used at 7–10 %), so edges read teal-tinted, never grey.
+ * Web canvas & surface layers (frontend/web: .app-canvas, .surface-glass, .surface-card, .btn-*) — "lofi chill".
+ * canvas*  = the page behind everything, fixed to the full viewport (Lofi Chill v3): a base wash (canvas →
+ *            canvasSage) + three soft light pools + a faint floor-plan motif + film grain + a slow weather layer.
+ *            Light "nắng sớm qua rèm cửa" = warm cream → sage paper, mint tea top-left, honey top-right, peach along
+ *            the bottom; dust motes drift in the sunbeam. Dark "đêm mưa bàn học" = warm charcoal (never #000), teal
+ *            moonlight top-left, amber desk lamp top-right; fine rain. Strengths live in globals.css; the weather
+ *            layer is off under reduced motion.
+ * windowGlow = the warm lit windows of the townhouse skyline on vivid pages (landing, auth, onboarding, /r).
+ * particle = dust motes (light) / rain streaks (dark).
+ * glass    = top bar, sidebar, mobile tab bar base (used translucent, 74 % light / 76 % dark, 12 px blur).
+ * card     = card base (used at 92 % light / 90 % dark — still ≥ 4.5:1 for every text token on it).
+ * nav*     = app sidebar text on glass (the deep-pine `--sidebar*` set stays for footer / pine cards).
+ * edge     = hue of hairline card/button borders (used at 7–10 %), so edges read tinted, never grey.
  * raised   = secondary-button fill (dark mode needs a step above the card).
  * action*  = primary button gradient (top → bottom). Light starts one step below brand.teal because white text on
  *            #0D9488 is only 3.7:1 (top 4.8:1, bottom 5.5:1); dark uses mint → teal.500 with dark text (≥ 6.7:1).
  */
 export const surfaces = {
   light: {
-    canvas: palette.ink[50],
-    canvasTeal: palette.teal[100],
-    canvasAmber: "#FEF3C7",
-    canvasSky: "#E0F2FE",
+    canvas: "#F4EFE6",
+    canvasSage: "#EEF3F0",
+    canvasSun: "#FDE68A",
+    canvasPeach: "#FED7AA",
+    canvasLeaf: palette.teal[100],
     motif: brand.ink,
     grain: brand.ink,
-    glass: palette.white,
-    card: palette.white,
+    particle: "#D97706",
+    windowGlow: palette.amber[400],
+    glass: "#FFFDF9",
+    card: "#FFFDF9",
     edge: "#042F2E",
-    raised: palette.white,
+    raised: "#FFFDF9",
+    nav: brand.ink,
+    navMuted: brand.textSecondary,
+    navForeground: "#445753",
+    navHover: "#F3ECDF",
+    navActive: palette.teal[50],
+    navPill: palette.teal[600],
     actionTop: "#0D8077",
     actionBottom: palette.teal[700],
     actionHoverTop: palette.teal[700],
@@ -204,16 +221,25 @@ export const surfaces = {
     actionForeground: palette.white,
   },
   dark: {
-    canvas: "#081214",
-    canvasTeal: palette.teal[600],
-    canvasAmber: "#FEF3C7",
-    canvasSky: "#0284C7",
+    canvas: "#101A1D",
+    canvasSage: "#101A1D",
+    canvasSun: palette.amber[500],
+    canvasPeach: palette.coral[400],
+    canvasLeaf: palette.teal[600],
     motif: palette.teal[300],
     grain: palette.white,
-    glass: "#0C1B1E",
-    card: "#0F1F23",
+    particle: palette.teal[100],
+    windowGlow: palette.amber[500],
+    glass: "#142226",
+    card: "#18272B",
     edge: palette.teal[200],
-    raised: "#15282C",
+    raised: "#1D2F34",
+    nav: palette.white,
+    navMuted: "#7FB2AA",
+    navForeground: "#D5E6E3",
+    navHover: "#1B2E32",
+    navActive: "#133B37",
+    navPill: palette.teal[300],
     actionTop: palette.teal[400],
     actionBottom: palette.teal[500],
     actionHoverTop: palette.teal[300],

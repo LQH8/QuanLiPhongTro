@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog as D, Popover as P } from "radix-ui";
 import {
-  BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, ChevronRight, DoorOpen, Ellipsis, Eye, FileSignature, Gauge,
+  Activity, BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, ChevronRight, DoorOpen, Ellipsis, Eye, FileSignature, Gauge,
   House, LayoutDashboard, LogOut, MapPinned, MessageSquare, Moon, ReceiptText, ScrollText, Settings, ShieldCheck,
   Sun, UserCog, UserRound, Users, Wallet, Wrench, X,
 } from "lucide-react";
@@ -19,11 +19,10 @@ import { signOutAction } from "@/lib/server/auth-actions";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { NavItem } from "./nav";
 import { Logo } from "./logo";
-import { AppCanvas } from "@/components/layout/app-canvas";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, DoorOpen, FileSignature, Gauge, House, LayoutDashboard, MapPinned,
+  Activity, BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, DoorOpen, FileSignature, Gauge, House, LayoutDashboard, MapPinned,
   MessageSquare, ReceiptText, ScrollText, Settings, ShieldCheck, UserCog, UserRound, Users, Wallet, Wrench,
 };
 
@@ -206,7 +205,7 @@ function AccountMenu({ user }: { user: ShellProps["user"] }) {
 
 // ───────────────────────── navigation ─────────────────────────
 
-/** Desktop (≥1024px): deep-pine sidebar, grouped by job, with a mint sliding pill on the active section. */
+/** Desktop (≥1024px): warm frosted-glass sidebar (the page canvas reads through it), grouped by job, with a mint sliding pill on the active section. */
 function SideNav({ areaLabel, nav, demo }: { areaLabel: string; nav: NavItem[]; demo: boolean }) {
   const pathname = usePathname();
   const root = nav[0]?.href ?? "/";
@@ -219,15 +218,15 @@ function SideNav({ areaLabel, nav, demo }: { areaLabel: string; nav: NavItem[]; 
     else groups.push({ name: item.group, items: [item] });
   }
   return (
-    <aside className={cn("fixed bottom-0 left-0 z-20 hidden w-[256px] flex-col bg-sidebar lg:flex", demo ? "top-9" : "top-0")}>
+    <aside className={cn("surface-glass fixed bottom-0 left-0 z-20 hidden w-[256px] flex-col border-r lg:flex", demo ? "top-9" : "top-0")}>
       <div className="flex h-16 shrink-0 items-center px-5">
-        <Logo inverted />
+        <Logo />
       </div>
       <nav ref={listRef} aria-label={areaLabel} className="relative flex-1 overflow-y-auto px-3 pb-4">
-        <PillIndicator box={box} className="rounded-xl bg-sidebar-active before:absolute before:left-0 before:top-1/2 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-sidebar-pill before:content-['']" />
+        <PillIndicator box={box} className="rounded-xl bg-nav-active ring-1 ring-inset ring-nav-pill/15 before:absolute before:left-0 before:top-1/2 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-nav-pill before:content-['']" />
         {groups.map((g, gi) => (
           <div key={g.name ?? gi} className={gi ? "mt-5" : "mt-1"}>
-            {g.name ? <p className="mb-1 px-3 text-[13px] font-semibold text-sidebar-muted">{g.name}</p> : null}
+            {g.name ? <p className="mb-1 px-3 text-[13px] font-semibold text-nav-muted">{g.name}</p> : null}
             <ul className="space-y-0.5">
               {g.items.map((item) => {
                 const Icon = ICONS[item.icon] ?? LayoutDashboard;
@@ -239,10 +238,10 @@ function SideNav({ areaLabel, nav, demo }: { areaLabel: string; nav: NavItem[]; 
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         "group relative z-10 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors",
-                        active ? "font-semibold text-sidebar-strong" : "font-medium text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-strong",
+                        active ? "font-semibold text-nav" : "font-medium text-nav-foreground hover:bg-nav-hover hover:text-nav",
                       )}
                     >
-                      <Icon className={cn("size-5 shrink-0 transition-transform duration-200 group-hover:scale-110", active ? "text-sidebar-pill" : "text-sidebar-muted")} />
+                      <Icon className={cn("size-5 shrink-0 transition-transform duration-200 group-hover:scale-110", active ? "text-nav-pill" : "text-nav-muted")} />
                       {item.label}
                     </Link>
                   </li>
@@ -353,7 +352,6 @@ export function AppShell({ areaLabel, nav, user, demo, notifications = [], notif
   return (
     <PreviewContext.Provider value={{ preview, setPreview }}>
       <div className="relative isolate min-h-dvh">
-        <AppCanvas />
         <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:left-2 focus:top-2">
           Bỏ qua điều hướng
         </a>

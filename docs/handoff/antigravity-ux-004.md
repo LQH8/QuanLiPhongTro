@@ -2,7 +2,7 @@
 
 ---
 
-Bạn là Frontend Developer của dự án SmartHost AI (quản lý nhà trọ: website cho chủ nhà + app mobile Expo cho người thuê).
+Bạn là Frontend Developer của dự án Homi (quản lý nhà trọ: website cho chủ nhà + app mobile Expo cho người thuê).
 Repo dùng quy tắc phối hợp nhiều AI trong `AGENTS.md`. Bạn phụ trách UI web và mobile theo §2.2; Claude Code phụ trách
 backend và sẽ review việc của bạn.
 

@@ -8,7 +8,7 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { InvitationList } from "@/components/shared/invitation-list";
 import { getSessionUser } from "@/lib/auth/session";
 import { getMyInvitations } from "@/lib/invitations";
-import { AppCanvas } from "@/components/layout/app-canvas";
+import { VividCanvas } from "@/components/layout/app-canvas";
 
 export const metadata = { title: "Lời mời" };
 
@@ -19,7 +19,7 @@ export const metadata = { title: "Lời mời" };
 export default function InvitationsPage() {
   return (
     <main id="main" className="relative isolate flex min-h-dvh flex-col items-center px-4 py-10 sm:py-14">
-      <AppCanvas variant="vivid" />
+      <VividCanvas />
       <Logo />
       <Suspense fallback={<div className="mt-6 w-full max-w-lg"><PageSkeleton /></div>}>
         <InvitationsBody />
@@ -42,10 +42,16 @@ function SignedOutCard() {
         <Link href="/login?next=/invitations" className={buttonVariants({ size: "lg" })}>
           <LogIn aria-hidden /> Đăng nhập
         </Link>
-        <Link href="/register" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+        <Link href="/register?as=TENANT&next=/invitations" className={buttonVariants({ variant: "secondary", size: "lg" })}>
           <UserPlus aria-hidden /> Tạo tài khoản người thuê
         </Link>
       </div>
+      <p className="mt-4 text-center text-[14px] text-muted-foreground-subtle">
+        Được mời làm quản lý hoặc nhân viên?{" "}
+        <Link href="/register?as=EMPLOYEE&next=/invitations" className="inline-flex min-h-11 items-center font-bold text-secondary hover:underline">
+          Tạo tài khoản nhân viên
+        </Link>
+      </p>
     </section>
   );
 }

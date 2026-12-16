@@ -1,4 +1,4 @@
-# ARCHITECTURE — SmartHost AI
+# ARCHITECTURE — Homi
 
 > Phiên bản 2.0 · 2026-12-07 · Quyết định kiến trúc chính thức. Thay đổi phải kèm ADR trong `docs/adr/`.
 

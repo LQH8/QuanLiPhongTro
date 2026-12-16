@@ -102,7 +102,7 @@ export function RoomTile({
             {/* full status for screen readers, AFTER the visible text so the accessible name starts with what is shown */}
             <span className="sr-only"> — {ariaLabel}</span>
             {meta.icon ? (
-              // Bảo trì: a wrench instead of the dot, so the status never rests on colour alone
+              // Bảo trì (wrench) / Còn nợ (banknote): an icon instead of the dot, so the status never rests on colour alone
               <meta.icon aria-hidden className="absolute right-1.5 top-1.5 size-3.5" />
             ) : (
               <span aria-hidden className="absolute right-2 top-2 inline-flex size-2">

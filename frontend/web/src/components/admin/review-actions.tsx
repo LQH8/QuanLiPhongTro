@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, Lock, X } from "lucide-react";
-import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import { Check, Lock, LockOpen, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toastResult } from "@/components/forms/use-action-form";
-import { reviewVerificationAction } from "@/lib/server/admin-actions";
+import { reviewVerificationAction, setOwnerLockAction } from "@/lib/server/admin-actions";
 
 /** Approve / reject a landlord's verification. Both go through a confirm step; rejecting needs a reason (sent to the owner). */
 export function ReviewActions({ verificationId, ownerName }: { verificationId: string; ownerName: string }) {
@@ -42,12 +42,31 @@ export function ReviewActions({ verificationId, ownerName }: { verificationId: s
 }
 
 /**
- * Lock / unlock a landlord account. The confirm dialog (with a required reason) is in place, but there is no
- * server action for account locking yet — confirming changes nothing and says so. Wire to an admin action
- * (audit-logged) when the backend exists.
+ * Lock / unlock a landlord account (SUPER_ADMIN). A reason is required both ways; the DB function stores it on the
+ * profile and writes `account.locked` / `account.unlocked` to the audit log. Locking blocks the owner and all their
+ * employees from the owner side; renters keep their portal. Nothing is deleted.
  */
-export function LockAccountButton({ ownerName }: { ownerName: string }) {
-  return (
+export function LockAccountButton({ ownerId, ownerName, locked = false }: { ownerId: string; ownerName: string; locked?: boolean }) {
+  const router = useRouter();
+  return locked ? (
+    <ConfirmDialog
+      trigger={
+        <Button size="sm" variant="outline">
+          <LockOpen aria-hidden /> Mở khóa
+        </Button>
+      }
+      tone="primary"
+      title={`Mở khóa tài khoản ${ownerName}?`}
+      description="Chủ nhà và nhân viên đăng nhập và làm việc lại bình thường. Lý do được ghi vào nhật ký."
+      reasonLabel="Lý do mở khóa"
+      confirmLabel="Mở khóa"
+      onConfirm={async (reason) => {
+        const ok = toastResult(await setOwnerLockAction({ ownerId, locked: false, reason }), `Đã mở khóa ${ownerName}`);
+        if (ok) router.refresh();
+        return ok;
+      }}
+    />
+  ) : (
     <ConfirmDialog
       trigger={
         <Button size="sm" variant="ghost" tone="danger" className="text-danger-strong">
@@ -55,11 +74,13 @@ export function LockAccountButton({ ownerName }: { ownerName: string }) {
         </Button>
       }
       title={`Khóa tài khoản ${ownerName}?`}
-      description="Chủ nhà và nhân viên của họ sẽ không đăng nhập được; người thuê vẫn xem được hóa đơn. Lý do được ghi vào nhật ký."
+      description="Chủ nhà và nhân viên của họ không vào được trang quản lý nữa; người thuê vẫn xem và trả hóa đơn. Không dữ liệu nào bị xóa. Lý do được ghi vào nhật ký."
       reasonLabel="Lý do khóa"
       confirmLabel="Khóa tài khoản"
-      onConfirm={() => {
-        toast.warning("Chưa có chức năng khóa tài khoản phía máy chủ — chưa có gì thay đổi.");
+      onConfirm={async (reason) => {
+        const ok = toastResult(await setOwnerLockAction({ ownerId, locked: true, reason }), `Đã khóa ${ownerName}`);
+        if (ok) router.refresh();
+        return ok;
       }}
     />
   );

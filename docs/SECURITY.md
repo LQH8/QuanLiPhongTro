@@ -1,4 +1,4 @@
-# SECURITY — SmartHost AI
+# SECURITY — Homi
 
 > Phiên bản 2.0 · 2026-12-07. Áp dụng cho web, mobile, packages và Supabase.
 > Quy trình audit chi tiết: skill `cybersecurity-audit`; mẫu RLS: skill `multi-tenant-security`.

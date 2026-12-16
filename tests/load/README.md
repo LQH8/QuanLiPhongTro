@@ -1,4 +1,4 @@
-# SmartHost AI — Load tests (k6)
+# Homi — Load tests (k6)
 
 Bộ kiểm thử tải cho yêu cầu 1.000 người dùng đồng thời. Kế hoạch, mô hình tải và tiêu chí đạt: [docs/LOAD_TEST_PLAN.md](../../docs/LOAD_TEST_PLAN.md).
 Kết quả chính thức ghi vào `docs/LOAD_TEST_REPORT.md` (kèm cấu hình môi trường).

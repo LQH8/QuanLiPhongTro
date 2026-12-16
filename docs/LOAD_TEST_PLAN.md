@@ -1,4 +1,4 @@
-# LOAD TEST PLAN — SmartHost AI
+# LOAD TEST PLAN — Homi
 
 > Kế hoạch kiểm thử tải cho mục tiêu **1.000 người dùng hoạt động đồng thời** (mở rộng 5.000–10.000 khi nâng hạ tầng).
 > Mã kiểm thử: [`tests/load/`](../tests/load/README.md) (k6 v2.4.0). Kết quả: `docs/LOAD_TEST_REPORT.md`.

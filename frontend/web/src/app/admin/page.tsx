@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Building2, ChevronRight, DoorOpen, Package, ShieldCheck, TrendingUp, Users, Wallet } from "lucide-react";
-import { formatDate, formatPeriodShort } from "@smarthost/shared";
+import { Activity, Building2, ChevronRight, DoorOpen, Package, ShieldCheck, TrendingUp, TriangleAlert, Users, Wallet } from "lucide-react";
+import { formatDate, formatPeriodShort, formatVND } from "@smarthost/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -16,7 +16,12 @@ export const metadata = { title: "Quản trị hệ thống" };
 
 export default async function AdminOverviewPage() {
   const { ds } = await adminContext();
-  const [o, plans, verifications] = await Promise.all([ds.getPlatformOverview(), ds.listSubscriptionPlans(), ds.listOwnerVerifications()]);
+  const [o, plans, verifications, revenue] = await Promise.all([
+    ds.getPlatformOverview(),
+    ds.listSubscriptionPlans(),
+    ds.listOwnerVerifications(),
+    ds.getPlatformRevenue(),
+  ]);
   const planName = new Map(plans.map((p) => [p.code, p.name]));
   const pending = verifications.filter((v) => v.status === "pending");
   const subs = Object.entries(o.activeSubscriptions).sort((a, b) => b[1] - a[1]);
@@ -31,10 +36,12 @@ export default async function AdminOverviewPage() {
       <AdminTitle title="Tổng quan nền tảng" sub="Sức khỏe hệ thống Homi hôm nay" />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        {/* Homi's own revenue = landlords' subscription fees (formula: packages/shared/src/platform-revenue.ts).
+            Rent that renters pay landlords (GMV) is not Homi's money — shown below as a secondary figure only. */}
         <HeroCard className="flex flex-col justify-between gap-6 p-6 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-[15px] font-semibold text-hero-muted">
-              <Wallet className="size-5" aria-hidden /> Tiền phòng chảy qua Homi tháng này
+              <Wallet className="size-5" aria-hidden /> Doanh thu Homi mỗi tháng (MRR) từ gói dịch vụ
             </p>
             {newThisMonth !== null ? (
               <HeroChip>
@@ -42,14 +49,23 @@ export default async function AdminOverviewPage() {
               </HeroChip>
             ) : null}
           </div>
-          <p className="font-display text-[40px] font-extrabold leading-none tracking-tight tabular-nums text-hero-foreground sm:text-[52px]">
-            <AnimatedNumber value={o.monthGmvAmount} />
-          </p>
+          <div>
+            <p className="font-display text-[40px] font-extrabold leading-none tracking-tight tabular-nums text-hero-foreground sm:text-[52px]">
+              <AnimatedNumber value={revenue.mrrAmount} />
+            </p>
+            <p className="mt-2 text-[14px] text-hero-muted">
+              Tổng giá tháng của gói đang hoạt động (gói năm tính 1/12). Dùng thử và quá hạn chưa trả không tính. ≈ {formatVND(revenue.arrAmount)}/năm.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2">
-            <HeroChip>
-              {o.activeOwners}/{o.totalOwners} chủ nhà đang có gói
-            </HeroChip>
-            <HeroChip>{o.totalRooms.toLocaleString("vi-VN")} phòng đang quản lý</HeroChip>
+            <HeroChip>{revenue.payingOwners} chủ nhà trả phí</HeroChip>
+            <HeroChip>{revenue.trialingOwners} đang dùng thử</HeroChip>
+            {revenue.pastDueOwners ? (
+              <HeroChip tone="warning">
+                <TriangleAlert className="size-4" aria-hidden /> {revenue.pastDueOwners} quá hạn · {formatVND(revenue.atRiskAmount)}/tháng
+              </HeroChip>
+            ) : null}
+            <HeroChip>Tiền phòng qua Homi tháng này: {formatVND(o.monthGmvAmount)}</HeroChip>
           </div>
         </HeroCard>
 
@@ -96,6 +112,18 @@ export default async function AdminOverviewPage() {
           { label: "Người thuê", value: <AnimatedNumber value={o.totalTenants} format="number" />, icon: Users, tone: "coral" },
         ]}
       />
+
+      <Link
+        href="/admin/monitoring"
+        className="motion-press flex items-center gap-4 rounded-3xl border border-border bg-surface px-5 py-4 shadow-card hover:border-brand"
+      >
+        <IconTile icon={Activity} tone="sky" size="sm" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold">Giám sát hệ thống</span>
+          <span className="block text-[14px] text-muted-foreground-subtle">Lỗi webhook SePay, giao dịch chưa khớp, lượt dùng AI và tác vụ định kỳ</span>
+        </span>
+        <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+      </Link>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>

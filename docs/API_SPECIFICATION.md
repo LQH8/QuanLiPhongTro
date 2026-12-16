@@ -1,4 +1,4 @@
-# API_SPECIFICATION — SmartHost AI
+# API_SPECIFICATION — Homi
 
 > Phiên bản 2.0 · 2026-12-07. Nguồn sự thật: `backend/api/src/mutations/index.ts` (chữ ký),
 > `packages/schemas/src/*` (input), `packages/types/src/result.ts` (kết quả & mã lỗi).

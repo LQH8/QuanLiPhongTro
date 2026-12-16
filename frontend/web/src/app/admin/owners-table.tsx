@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { formatDate, VERIFICATION_STATUS } from "@smarthost/shared";
 import type { OwnerAccountListItem } from "@smarthost/types";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -21,8 +22,20 @@ export function OwnersTable({ owners, withActions = false }: { owners: OwnerAcco
             {initials(o.fullName)}
           </span>
           <span className="min-w-0">
-            <span className="block font-semibold">{o.fullName}</span>
+            <span className="flex flex-wrap items-center gap-2 font-semibold">
+              {o.fullName}
+              {o.lockedAt ? (
+                <Badge tone="danger">
+                  <Lock aria-hidden className="size-3.5" /> Đã khóa
+                </Badge>
+              ) : null}
+            </span>
             <span className="block text-[13px] text-muted-foreground">{o.email ?? o.phone ?? "Chưa có liên hệ"}</span>
+            {o.lockedAt && o.lockedReason ? (
+              <span className="block text-[13px] text-danger-strong">
+                Khóa {formatDate(o.lockedAt)}: {o.lockedReason}
+              </span>
+            ) : null}
           </span>
         </span>
       ),
@@ -43,6 +56,6 @@ export function OwnersTable({ owners, withActions = false }: { owners: OwnerAcco
     },
     { key: "created", header: "Ngày tạo", hideOnMobile: true, cell: (o) => formatDate(o.createdAt) },
   ];
-  if (withActions) columns.push({ key: "act", header: "", cell: (o) => <LockAccountButton ownerName={o.fullName} /> });
+  if (withActions) columns.push({ key: "act", header: "", cell: (o) => <LockAccountButton ownerId={o.ownerId} ownerName={o.fullName} locked={!!o.lockedAt} /> });
   return <DataTable caption="Danh sách chủ nhà" rows={owners} rowKey={(o) => o.ownerId} columns={columns} />;
 }

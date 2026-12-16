@@ -11,7 +11,10 @@
 import type {
   AiMessageRole,
   AppRole,
+  ContractRequestStatus,
+  ContractRequestType,
   ContractStatus,
+  CronRunStatus,
   EmployeeRole,
   EmployeeStatus,
   Gender,
@@ -58,6 +61,10 @@ export interface Profile extends Timestamps {
   email: string | null;
   phone: string | null;
   avatar_url: string | null;
+  /** Set by a platform admin (admin_set_owner_lock): the owner and their employees lose access; renters keep theirs. */
+  locked_at: ISODateTime | null;
+  locked_reason: string | null;
+  locked_by: UUID | null;
 }
 
 export interface UserRole {
@@ -322,6 +329,25 @@ export interface MaintenanceRequest extends OwnedRow {
   photo_paths: string[];
   cost_amount: number | null;
   resolved_at: ISODateTime | null;
+  /** 1–5 stars from the renter once the repair is resolved/closed (rate_maintenance_request, once). */
+  rating: number | null;
+  rating_comment: string | null;
+  rated_at: ISODateTime | null;
+  rated_by: UUID | null;
+}
+
+/** Renter's request on a contract: renew (desired = new end date) or move out (desired = hand-back day). */
+export interface ContractRequest extends OwnedRow {
+  contract_id: UUID;
+  tenant_id: UUID;
+  requested_by: UUID | null;
+  type: ContractRequestType;
+  desired_date: ISODate;
+  note: string | null;
+  status: ContractRequestStatus;
+  response_note: string | null;
+  responded_by: UUID | null;
+  responded_at: ISODateTime | null;
 }
 
 export interface Employee extends OwnedRow {
@@ -333,6 +359,9 @@ export interface Employee extends OwnedRow {
   status: EmployeeStatus;
   invited_at: ISODateTime;
   joined_at: ISODateTime | null;
+  /** Set while locked (status 'disabled') by set_employee_locked(); cleared on unlock. */
+  disabled_at: ISODateTime | null;
+  disabled_reason: string | null;
 }
 
 export interface EmployeeAssignment {
@@ -471,6 +500,18 @@ export interface AiMessage {
   created_at: ISODateTime;
 }
 
+/** Scheduled job run (written by the cron Route Handlers with the service role; SUPER_ADMIN reads). */
+export interface CronRun {
+  id: number;
+  job_name: string;
+  status: CronRunStatus;
+  started_at: ISODateTime;
+  finished_at: ISODateTime | null;
+  rows_affected: number | null;
+  error: string | null;
+  request_id: string | null;
+}
+
 /** Table name → row type, for generic helpers. */
 export interface Tables {
   profiles: Profile;
@@ -505,5 +546,7 @@ export interface Tables {
   telemetry_events: TelemetryEvent;
   ai_conversations: AiConversation;
   ai_messages: AiMessage;
+  contract_requests: ContractRequest;
+  cron_runs: CronRun;
 }
 export type TableName = keyof Tables;

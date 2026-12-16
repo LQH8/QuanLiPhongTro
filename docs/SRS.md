@@ -1,4 +1,4 @@
-# SRS — Đặc tả yêu cầu phần mềm SmartHost AI
+# SRS — Đặc tả yêu cầu phần mềm Homi
 
 > Smart Rental Management System · Phiên bản 2.0 · 2026-12-07 · Trạng thái: Draft (cần ChatGPT/Codex review)
 > Hợp đồng dữ liệu: `packages/types/src/database.ts` · Thiết kế CSDL: [DATABASE_DESIGN.md](DATABASE_DESIGN.md)
@@ -6,7 +6,7 @@
 ## 1. Giới thiệu
 
 ### 1.1 Mục đích
-SmartHost AI là nền tảng SaaS quản lý nhà trọ thông minh gồm **Website** (Next.js) và **Mobile App** (Expo),
+Homi là nền tảng SaaS quản lý nhà trọ thông minh gồm **Website** (Next.js) và **Mobile App** (Expo),
 dùng chung một backend Supabase. Chủ nhà quản lý khu trọ, tòa nhà, phòng, người thuê, hợp đồng, điện nước,
 dịch vụ, hóa đơn, thanh toán, sửa chữa, nhân viên; người thuê xem hóa đơn, thanh toán QR và gửi yêu cầu sửa chữa.
 

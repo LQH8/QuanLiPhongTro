@@ -11,12 +11,14 @@ import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { VerifiedBadge } from "@/components/ui/seal";
 import { CreateContractDialog, InviteTenantDialog, TerminateContractButton } from "@/components/forms/people-forms";
+import { RenewContractDialog } from "@/components/forms/contract-renew-form";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Stagger } from "@/components/motion/stagger";
 import { ContactButtons } from "@/components/owner/contact-buttons";
 import { ContractDaysLeft, ContractTimeline } from "@/components/owner/contract-timeline";
 import { FilterChips } from "@/components/owner/filter-chips";
 import { RoomChip } from "@/components/owner/room-chip";
+import { ContractRequestsCard } from "@/components/owner/contract-requests";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +34,12 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
   const raw = sp(params, "status");
   const expiringFilter = raw === "expiring";
   const status = raw && (CONTRACT_STATUSES as readonly string[]).includes(raw) ? (raw as ContractStatus) : undefined;
-  const [all, rooms, tenants] = await Promise.all([ds.listContracts(ownerId), ds.listRooms(ownerId, { status: "vacant" }), ds.listTenants(ownerId)]);
+  const [all, rooms, tenants, requests] = await Promise.all([
+    ds.listContracts(ownerId),
+    ds.listRooms(ownerId, { status: "vacant" }),
+    ds.listTenants(ownerId),
+    ds.listContractRequests(ownerId, { status: "pending" }).catch(() => []),
+  ]);
   const tenantById = new Map(tenants.map((t) => [t.id, t]));
   const isExpiring = (c: (typeof all)[number]) => c.status === "active" && c.daysUntilEnd <= EXPIRING_DAYS;
   const expiring = all.filter(isExpiring);
@@ -99,6 +106,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
           </Link>
         </HeroCard>
       ) : null}
+
+      <ContractRequestsCard requests={requests} />
 
       <FilterChips
         label="Lọc theo trạng thái"
@@ -171,6 +180,11 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                             <InviteTenantDialog tenantId={t.id} tenantName={t.full_name} email={t.pendingInvitationEmail ?? t.email} reinvite={!!t.pendingInvitationEmail} />
                           ) : null;
                         })()}
+                        {canManage ? (
+                          <RenewContractDialog
+                            contract={{ id: c.id, contractNo: c.contract_no, roomCode: c.roomCode, endDate: c.end_date, rentAmount: c.rent_amount, depositAmount: c.deposit_amount }}
+                          />
+                        ) : null}
                         {canManage ? <TerminateContractButton contractId={c.id} label={`Hợp đồng ${c.contract_no} (phòng ${c.roomCode})`} /> : null}
                       </span>
                     ) : null}

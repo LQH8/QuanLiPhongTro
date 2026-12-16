@@ -19,12 +19,19 @@ import { tenantContext } from "@/lib/page";
 import { getMyInvitations } from "@/lib/invitations";
 import { InvitationList } from "@/components/shared/invitation-list";
 import { isAiConfigured } from "@/lib/env";
+import type { InvoiceStatus } from "@smarthost/types";
 import { isBankMatched, sealTime } from "@/lib/payments";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Cổng người thuê" };
 
 const OPEN_REPAIR = new Set(["open", "assigned", "in_progress"]);
+
+function mostUrgentInvoice<T extends { status: InvoiceStatus; due_date: string | null; outstandingAmount: number; period: string }>(list: T[]): T | undefined {
+  const open = list.filter((i) => i.outstandingAmount > 0 && i.status !== "void" && i.status !== "draft");
+  const rank = (i: T) => (displayInvoiceStatus(i).status === "overdue" ? 0 : 1);
+  return open.sort((a, b) => rank(a) - rank(b) || (a.due_date ?? a.period).localeCompare(b.due_date ?? b.period))[0];
+}
 
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()));
@@ -33,7 +40,12 @@ function greeting() {
 
 export default async function PortalHome() {
   const { user, ds } = await tenantContext();
-  const [home, payments, repairs] = await Promise.all([ds.getTenantHome(user.id), ds.listTenantPayments(user.id), ds.listTenantMaintenance(user.id)]);
+  const [home, payments, repairs, invoices] = await Promise.all([
+    ds.getTenantHome(user.id),
+    ds.listTenantPayments(user.id),
+    ds.listTenantMaintenance(user.id),
+    ds.listTenantInvoices(user.id),
+  ]);
   if (!home) {
     // Signed up as a renter but not linked yet: the owner's invitation (to this confirmed email) links the account.
     const invitations = (await getMyInvitations()).filter((i) => i.kind === "tenant");
@@ -52,7 +64,9 @@ export default async function PortalHome() {
       </div>
     );
   }
-  const inv = home.currentInvoice;
+  // The bill card shows the most urgent unpaid invoice: an overdue one first (oldest due date), else the next one due.
+  // So a renter who still owes last month sees "Quá hạn" here, not this month's "Chờ thanh toán".
+  const inv = mostUrgentInvoice(invoices) ?? home.currentInvoice;
   const due = home.outstandingAmount;
   // Verified badge only for a fully paid current invoice whose money was bank-matched by the system.
   const matched =

@@ -125,3 +125,12 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
 export const AI_MESSAGE_ROLES = ["user", "assistant", "tool"] as const;
 export type AiMessageRole = (typeof AI_MESSAGE_ROLES)[number];
+
+export const CONTRACT_REQUEST_TYPES = ["renewal", "move_out"] as const;
+export type ContractRequestType = (typeof CONTRACT_REQUEST_TYPES)[number];
+
+export const CONTRACT_REQUEST_STATUSES = ["pending", "accepted", "declined"] as const;
+export type ContractRequestStatus = (typeof CONTRACT_REQUEST_STATUSES)[number];
+
+export const CRON_RUN_STATUSES = ["running", "succeeded", "failed"] as const;
+export type CronRunStatus = (typeof CRON_RUN_STATUSES)[number];

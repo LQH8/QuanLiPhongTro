@@ -50,6 +50,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/accounts", label: "Tài khoản", icon: "Users" },
   { href: "/admin/plans", label: "Gói dịch vụ", icon: "BadgeCheck" },
   { href: "/admin/reports", label: "Báo cáo", icon: "ChartColumn" },
+  { href: "/admin/monitoring", label: "Theo dõi hệ thống", icon: "Activity" },
   { href: "/admin/audit-logs", label: "Nhật ký", icon: "ScrollText" },
   { href: "/admin/settings", label: "Cấu hình", icon: "Settings" },
 ];

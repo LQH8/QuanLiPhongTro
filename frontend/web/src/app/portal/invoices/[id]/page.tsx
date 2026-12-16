@@ -4,6 +4,7 @@ import { ChevronLeft, ShieldCheck } from "lucide-react";
 import { formatPeriod } from "@smarthost/shared";
 import { InvoiceDetailView } from "@/components/shared/invoice-detail";
 import { PaidPreview } from "@/components/portal/paid-preview";
+import { InvoiceLiveStatus } from "@/components/portal/invoice-live-status";
 import { tenantContext } from "@/lib/page";
 import { isDemoMode } from "@/lib/env";
 
@@ -18,6 +19,8 @@ export default async function PortalInvoiceDetail({ params }: { params: Promise<
       <Link href="/portal/invoices" className="mb-3 inline-flex min-h-11 items-center gap-1 rounded-lg pr-2 text-[15px] font-semibold text-secondary hover:text-secondary-hover">
         <ChevronLeft className="size-5" aria-hidden /> Hóa đơn
       </Link>
+      {/* Realtime (supabase mode): flips to "Đã thanh toán" + toast when the bank payment is matched; no-op in demo */}
+      <InvoiceLiveStatus invoiceId={invoice.id} status={invoice.status} paidAmount={invoice.paid_amount} mode={isDemoMode() ? "demo" : "supabase"} />
       <div id="pay" className="scroll-mt-28">
         <InvoiceDetailView invoice={invoice} />
       </div>

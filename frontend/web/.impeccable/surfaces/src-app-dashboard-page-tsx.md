@@ -5,7 +5,7 @@ primary_target: "src/app/dashboard/page.tsx"
 related_targets: []
 ---
 
-# Owner workspace (web + tenant app) — SmartHost AI
+# Owner workspace (web + tenant app) — Homi
 
 Mode: Operate. Audience and jobs: PRODUCT.md (small phone-first landlords and professional desk managers equally; four month-end jobs). Scope of this redesign: web owner area, tenant portal, admin, auth, landing (as the same world), and the Expo tenant app.
 

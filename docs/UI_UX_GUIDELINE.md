@@ -1,6 +1,7 @@
 # UI/UX GUIDELINE — Homi
 
-> Phiên bản 3.0 · 2026-12-12 — khớp hệ thiết kế v3 (teal/mint) đang chạy trong code. Thay bản 1.0 (navy/blue, "trang tạp chí").
+> Phiên bản 3.1 · 2026-12-16 — thêm nền **Lofi Chill v3** (canvas toàn màn hình, kính mờ, thẻ 92 %) và nút tactile.
+> Bản 3.0 (2026-12-12) khớp hệ thiết kế v3 (teal/mint); thay bản 1.0 (navy/blue, "trang tạp chí").
 > Nguồn sự thật: màu & bo góc `packages/config/src/design-tokens.ts`, chuyển động `packages/config/src/motion-tokens.ts`,
 > quy tắc thương hiệu [BRAND_GUIDELINE.md](BRAND_GUIDELINE.md) (v3), danh mục component [COMPONENT_GUIDELINE.md](COMPONENT_GUIDELINE.md).
 > Khi tài liệu này và BRAND_GUIDELINE khác nhau, BRAND_GUIDELINE thắng.
@@ -43,8 +44,33 @@ Không định nghĩa lại nhãn ở từng màn hình, không bao giờ chỉ 
 | warning | amber soft / strong | đồng hồ |
 | danger | ruby soft / strong | dấu ! trong vòng |
 
+**Trạng thái phòng (một bộ duy nhất `ROOM_STATUS` → `components/owner/room-kind.ts`):** Trống = xám, ô nét đứt · Đang thuê = emerald ·
+Đã cọc = amber · Bảo trì = **ruby** + icon cờ lê, viền đậm (tách hẳn màu "Đã cọc") · Còn nợ (chỉ trên sơ đồ) = coral + icon tiền.
+
 **Hóa đơn quá hạn:** trạng thái hiển thị lấy từ `displayInvoiceStatus()` (`packages/shared/src/invoice-display.ts`) — hóa đơn chưa trả đủ
 đã qua hạn (ngày Việt Nam) hiện **"Quá hạn"** ngay, kể cả khi job đêm `mark_overdue_invoices()` chưa chạy. Không đọc thẳng `invoice.status` để vẽ badge.
+
+### Nền & bề mặt — Lofi Chill v3
+Nền là **một lớp duy nhất** `<AppCanvas />` gắn ở `app/layout.tsx`: `position: fixed; inset: 0; z-index: -1; pointer-events: none` —
+đứng yên khi cuộn, lộ ra sau sidebar, topbar, hai bên lề và khe giữa các thẻ. **Không** đặt nền đặc (`bg-white`, `bg-background`…) cho
+wrapper ngoài hay `main`; `body` trong suốt, `html` mang màu nền phẳng. Token: `surfaces` trong `design-tokens.ts` ↔ `brand.css`.
+
+| Lớp | Sáng — "Nắng sớm qua rèm cửa" | Tối — "Đêm mưa bàn học" |
+|---|---|---|
+| Nền | kem `#F4EFE6` → xô thơm `#EEF3F0` | than ngọc ấm `#101A1D` (không `#000`) |
+| Vùng sáng | trà bạc hà `#CCFBF1` 38 % trái trên · mật ong `#FDE68A` 24 % phải trên · đào phấn `#FED7AA` 20 % dưới | trăng teal `#0D9488` 13 % trái trên · đèn bàn hổ phách `#F59E0B` 8 % phải trên |
+| Chất liệu | film grain 3 % + nét kiến trúc (mặt bằng, ô cửa, mái) 4 % | như sáng |
+| Thời tiết | hạt bụi nắng bay trong vệt nắng | mưa lất phất |
+| Kính (sidebar, topbar, tab bar mobile) | `--glass #FFFDF9` 74 %, blur 12 px, viền mảnh | `#142226` 76 % |
+| Thẻ (`surface-card`) | `#FFFDF9` 92 %, viền teal 8 %, bóng nhuộm | `#18272B` 90 % |
+| VietQR | **luôn** `bg-qr-paper` trắng 100 % | trắng 100 % |
+
+- **Nền rực** (landing, auth, onboarding, lời mời, `/r/[token]`): trang render `<VividCanvas />` (marker `data-canvas="vivid"`, CSS bắt bằng
+  `html:has(...)`) → vùng sáng 100 %, họa tiết phủ kín, 3 khối nét trôi chậm, dãy nhà phố có ô cửa sổ sáng đèn ấm. Khu làm việc (chủ nhà,
+  cổng người thuê, admin) dùng bản dịu: vùng sáng 90 %, họa tiết chỉ ở mép phải trên, một lớp hạt.
+- **Hiệu năng:** hạt bụi/mưa và khối trôi chạy **theo bậc** (~10–12 lần/giây, đúng nhịp hoạt hình lofi) chứ không 60 fps — đo trên Chromium
+  không GPU: trang tổng quan 28 → 57–60 fps. Blur chỉ đặt trên phần tử cố định kích thước, không trên danh sách cuộn.
+- **Giảm chuyển động** (OS hoặc công tắc app): tắt hẳn bụi/mưa, đèn cửa sổ, khối trôi, sheen.
 
 ## 3. Typography
 - Web: **Plus Jakarta Sans** 700–800 cho tiêu đề và số tiền lớn (`font-display`) + **Be Vietnam Pro** cho nội dung (`next/font/google`, subset `vietnamese`).
@@ -76,7 +102,7 @@ Thao tác ghi: nút loading giữ nguyên chiều rộng, chặn bấm lặp, to
 - Safe area, pull-to-refresh, dark mode; không có nút giả — chức năng chưa kết nối phải ẩn hoặc báo rõ "chưa bật".
 
 ## 8. Dark mode & chuyển động
-- Dark mode: nền xanh đen ánh teal, **không** đen tuyền `#000`; thẻ hero giữ gradient teal; chữ phụ trên nền xám dùng `muted-foreground-subtle`.
+- Dark mode: nền than ngọc ấm `#101A1D` (Lofi Chill v3), **không** đen tuyền `#000`; thẻ hero giữ gradient teal; chữ phụ trên nền xám dùng `muted-foreground-subtle`.
 - Chuyển động giải thích một thay đổi (mới, đã lưu, đã thanh toán, lỗi); chỉ animate `transform`/`opacity`. Tôn trọng `prefers-reduced-motion` và công tắc
   **"Giảm hiệu ứng chuyển động"** (web: Cài đặt · app: Tài khoản) — khi bật chỉ còn đổi màu/mờ dần. Chi tiết: BRAND_GUIDELINE §10, trang `/design/motion`.
 

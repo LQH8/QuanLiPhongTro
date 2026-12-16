@@ -57,6 +57,38 @@ function safeNext(next: string | null): string | null {
   return safeRedirectPath(next, window.location.origin);
 }
 
+/**
+ * Same check usable during render (no `window` on the server): the base origin is a placeholder — only relative,
+ * same-origin paths inside the allow-list survive, so the result is the same for any real origin.
+ */
+function safeNextPath(next: string | null): string | null {
+  return safeRedirectPath(next, "https://homi.invalid");
+}
+
+type InvitedAs = "TENANT" | "EMPLOYEE";
+
+/** `?as=` from the invitation page: which kind of invitee is signing up (preselects, never grants a role). */
+function invitedAs(params: URLSearchParams): InvitedAs | null {
+  const v = params.get("as");
+  return v === "TENANT" || v === "EMPLOYEE" ? v : null;
+}
+
+/** Link between /login and /register that keeps a validated `next` (and the invitee kind) — e.g. back to /invitations. */
+export function AuthSwitchLink({ to, children }: { to: "/login" | "/register"; children: React.ReactNode }) {
+  const params = useSearchParams();
+  const q = new URLSearchParams();
+  const next = safeNextPath(params.get("next"));
+  if (next) q.set("next", next);
+  const as = invitedAs(params);
+  if (as && to === "/register") q.set("as", as);
+  const href = q.size ? `${to}?${q.toString()}` : to;
+  return (
+    <Link href={href} className="font-bold text-secondary hover:underline">
+      {children}
+    </Link>
+  );
+}
+
 export function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -82,52 +114,80 @@ export function SignInForm() {
 
 type SignUpInput = z.input<typeof signUpSchema>;
 
+/**
+ * Sign-up. From the invitation page (`?as=TENANT|EMPLOYEE&next=/invitations`) the account type is preselected and the
+ * final "Đăng nhập" step returns to the invitations so the person can accept. An invited employee signs up WITHOUT a
+ * role (account type EMPLOYEE): MANAGER/STAFF is granted only by accepting the owner's invitation.
+ */
 export function SignUpForm() {
+  const params = useSearchParams();
+  const invited = invitedAs(params);
+  const next = safeNextPath(params.get("next"));
+  const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
   const [done, setDone] = useState<null | { needsConfirmation: boolean }>(null);
   const { form, onSubmit, pending, errorOf } = useActionForm<SignUpInput, { needsConfirmation: boolean }>(signUpSchema, signUpAction, {
     successMessage: "Đã tạo tài khoản",
     onSuccess: setDone,
-    defaultValues: { accountType: "OWNER" },
+    defaultValues: { accountType: invited ?? "OWNER" },
   });
   if (done) {
+    const after = invited ? "rồi quay lại đăng nhập để nhận lời mời." : "rồi quay lại đăng nhập.";
     return (
       <SentPanel
         title={done.needsConfirmation ? "Đã gửi email xác nhận" : "Tài khoản đã sẵn sàng"}
-        action={<Link href="/login" className={buttonVariants({ size: "xl", className: "w-full" })}>Đăng nhập</Link>}
+        action={<Link href={loginHref} className={buttonVariants({ size: "xl", className: "w-full" })}>Đăng nhập</Link>}
       >
-        {done.needsConfirmation ? "Mở hộp thư và bấm vào liên kết để kích hoạt tài khoản, rồi quay lại đăng nhập." : "Đăng nhập để bắt đầu thiết lập khu trọ đầu tiên."}
+        {done.needsConfirmation
+          ? `Mở hộp thư và bấm vào liên kết để kích hoạt tài khoản, ${after}`
+          : invited
+            ? "Đăng nhập để xem và nhận lời mời của chủ nhà."
+            : "Đăng nhập để bắt đầu thiết lập khu trọ đầu tiên."}
       </SentPanel>
     );
   }
   const r = form.register;
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">Bạn là</legend>
-        <div className="grid grid-cols-2 gap-2.5">
-          {([
-            ["OWNER", "Chủ nhà trọ", "Quản lý phòng, hóa đơn", Building2, "has-[:checked]:border-brand has-[:checked]:bg-brand-soft", "bg-brand text-brand-foreground"],
-            ["TENANT", "Người thuê", "Xem hóa đơn, báo hỏng", UserRound, "has-[:checked]:border-success has-[:checked]:bg-success-soft", "bg-success-strong text-on-strong"],
-          ] as const).map(([v, label, sub, Icon, checked, tile]) => (
-            <label
-              key={v}
-              className={`motion-press group relative flex min-h-28 cursor-pointer flex-col justify-between gap-3 rounded-2xl border-2 border-border bg-surface p-3.5 text-left transition-colors hover:border-border-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${checked}`}
-            >
-              <input type="radio" value={v} {...r("accountType")} className="peer sr-only" />
-              <span className={`grid size-10 place-items-center rounded-xl ${tile}`} aria-hidden>
-                <Icon className="size-5" />
-              </span>
-              <span>
-                <span className="block text-[15px] font-bold leading-tight">{label}</span>
-                <span className="mt-0.5 block text-[13px] leading-tight text-muted-foreground">{sub}</span>
-              </span>
-              <span className="absolute right-3 top-3 grid size-6 scale-50 place-items-center rounded-full bg-primary text-primary-foreground opacity-0 transition-[opacity,scale] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] peer-checked:scale-100 peer-checked:opacity-100" aria-hidden>
-                <Check className="size-4" />
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {invited ? (
+        <p role="note" className="rounded-xl bg-info-soft px-3 py-2.5 text-[14px] text-info-strong">
+          Bạn đang tạo tài khoản để nhận lời mời. Dùng <span className="font-semibold">đúng email chủ nhà đã mời</span> và xác nhận email đó trước khi nhận lời mời.
+        </p>
+      ) : null}
+      {invited === "EMPLOYEE" ? (
+        <>
+          <input type="hidden" value="EMPLOYEE" {...r("accountType")} />
+          <p className="rounded-xl bg-surface-muted px-3 py-2.5 text-[14px] text-muted-foreground-subtle">
+            Tài khoản <span className="font-semibold text-foreground">quản lý / nhân viên</span>: quyền trong khu trọ chỉ có sau khi bạn nhận lời mời của chủ nhà.
+          </p>
+        </>
+      ) : (
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Bạn là</legend>
+          <div className="grid grid-cols-2 gap-2.5">
+            {([
+              ["OWNER", "Chủ nhà trọ", "Quản lý phòng, hóa đơn", Building2, "has-[:checked]:border-brand has-[:checked]:bg-brand-soft", "bg-brand text-brand-foreground"],
+              ["TENANT", "Người thuê", "Xem hóa đơn, báo hỏng", UserRound, "has-[:checked]:border-success has-[:checked]:bg-success-soft", "bg-success-strong text-on-strong"],
+            ] as const).map(([v, label, sub, Icon, checked, tile]) => (
+              <label
+                key={v}
+                className={`motion-press group relative flex min-h-28 cursor-pointer flex-col justify-between gap-3 rounded-2xl border-2 border-border bg-surface p-3.5 text-left transition-colors hover:border-border-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${checked}`}
+              >
+                <input type="radio" value={v} {...r("accountType")} className="peer sr-only" />
+                <span className={`grid size-10 place-items-center rounded-xl ${tile}`} aria-hidden>
+                  <Icon className="size-5" />
+                </span>
+                <span>
+                  <span className="block text-[15px] font-bold leading-tight">{label}</span>
+                  <span className="mt-0.5 block text-[13px] leading-tight text-muted-foreground">{sub}</span>
+                </span>
+                <span className="absolute right-3 top-3 grid size-6 scale-50 place-items-center rounded-full bg-primary text-primary-foreground opacity-0 transition-[opacity,scale] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] peer-checked:scale-100 peer-checked:opacity-100" aria-hidden>
+                  <Check className="size-4" />
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <FormField id="su-name" label="Họ và tên" required error={errorOf("fullName")}>
         <Input autoComplete="name" className={BIG} {...r("fullName")} />
       </FormField>

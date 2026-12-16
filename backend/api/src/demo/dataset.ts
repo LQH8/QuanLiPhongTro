@@ -7,7 +7,9 @@ import type {
   AuditLog,
   BankAccount,
   Building,
+  ContractRequest,
   ContractTenant,
+  CronRun,
   Employee,
   EmployeeAssignment,
   Floor,
@@ -17,6 +19,7 @@ import type {
   Notification,
   OwnerVerification,
   Payment,
+  PaymentWebhookEvent,
   Profile,
   Property,
   RentalContract,
@@ -125,6 +128,10 @@ export interface DemoDataset {
   verifications: OwnerVerification[];
   auditLogs: AuditLog[];
   tenantInvitations: TenantInvitation[];
+  contractRequests: ContractRequest[];
+  cronRuns: CronRun[];
+  /** Incoming bank transfers the webhook could not apply (manual matching queue). */
+  webhookEvents: PaymentWebhookEvent[];
 }
 
 export function buildDemoDataset(now: Date = new Date()): DemoDataset {
@@ -137,11 +144,12 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   const created = ts(addMonthsToPeriod(currentPeriod, -14));
   const base = { owner_id: owner, created_at: created, updated_at: created };
 
+  const unlocked = { locked_at: null, locked_reason: null, locked_by: null } as const;
   const profiles: Profile[] = [
-    { id: owner, full_name: "Nguyễn Minh Khoa", email: "chunha.demo@homi.example", phone: "0912000001", avatar_url: null, created_at: created, updated_at: created },
-    { id: DEMO_IDS.admin, full_name: "Quản trị Homi", email: "admin.demo@homi.example", phone: null, avatar_url: null, created_at: created, updated_at: created },
-    { id: DEMO_IDS.tenantUser, full_name: "Trần Thu Hà", email: "nguoithue.demo@homi.example", phone: "0987000201", avatar_url: null, created_at: created, updated_at: created },
-    { id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", email: "quanly.demo@homi.example", phone: "0903000301", avatar_url: null, created_at: created, updated_at: created },
+    { id: owner, full_name: "Nguyễn Minh Khoa", email: "chunha.demo@homi.example", phone: "0912000001", avatar_url: null, created_at: created, updated_at: created, ...unlocked },
+    { id: DEMO_IDS.admin, full_name: "Quản trị Homi", email: "admin.demo@homi.example", phone: null, avatar_url: null, created_at: created, updated_at: created, ...unlocked },
+    { id: DEMO_IDS.tenantUser, full_name: "Trần Thu Hà", email: "nguoithue.demo@homi.example", phone: "0987000201", avatar_url: null, created_at: created, updated_at: created, ...unlocked },
+    { id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", email: "quanly.demo@homi.example", phone: "0903000301", avatar_url: null, created_at: created, updated_at: created, ...unlocked },
   ];
   const userRoles: UserRole[] = [
     { id: id("misc"), user_id: owner, role: "OWNER", created_at: created },
@@ -350,7 +358,8 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
         else if (x < 0.45) { status = "paid"; }
         else if (x < 0.6) { status = "partially_paid"; paid = Math.round(sum.total_amount * 0.5 / 1000) * 1000; }
         else { status = dueDate < today ? "overdue" : "issued"; paid = 0; }
-      } else if (m === 1 && r() < 0.12) {
+      } else if (m === 1 && (r() < 0.12 || isDemoTenant)) {
+        // the demo renter left last month unpaid → always one "Quá hạn" invoice in the portal, whatever today's date is
         status = "overdue";
         paid = 0;
       }
@@ -363,6 +372,8 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
       };
       invoices.push(invoice);
       invoiceItems.push(...items);
+      // keep the PRNG sequence identical to a paid month (3 draws below), so every other room's sample data is unchanged
+      if (paid === 0 && isDemoTenant && m === 1) { r(); r(); r(); }
       if (paid > 0) {
         const paidOn = addDays(issueDate, 1 + Math.floor(r() * 5));
         const method: Payment["method"] = r() < 0.8 ? "bank_transfer" : "cash";
@@ -406,9 +417,9 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   });
 
   const employees: Employee[] = [
-    { ...base, id: id("emp"), user_id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", phone: "0903000301", email: "quanly.demo@homi.example", role: "MANAGER", status: "active", invited_at: created, joined_at: created },
-    { ...base, id: id("emp"), user_id: null, full_name: "Phạm Văn Tâm", phone: "0904000302", email: "kythuat.demo@homi.example", role: "STAFF", status: "active", invited_at: created, joined_at: created },
-    { ...base, id: id("emp"), user_id: null, full_name: "Võ Ngọc Mai", phone: "0905000303", email: "letan.demo@homi.example", role: "STAFF", status: "invited", invited_at: ts(today), joined_at: null },
+    { ...base, id: id("emp"), user_id: DEMO_IDS.managerUser, full_name: "Lê Quốc Hưng", phone: "0903000301", email: "quanly.demo@homi.example", role: "MANAGER", status: "active", invited_at: created, joined_at: created, disabled_at: null, disabled_reason: null },
+    { ...base, id: id("emp"), user_id: null, full_name: "Phạm Văn Tâm", phone: "0904000302", email: "kythuat.demo@homi.example", role: "STAFF", status: "active", invited_at: created, joined_at: created, disabled_at: null, disabled_reason: null },
+    { ...base, id: id("emp"), user_id: null, full_name: "Võ Ngọc Mai", phone: "0905000303", email: "letan.demo@homi.example", role: "STAFF", status: "invited", invited_at: ts(today), joined_at: null, disabled_at: null, disabled_reason: null },
   ];
   const [eMgr, eTech, eRecep] = employees as [Employee, Employee, Employee];
   const employeeAssignments: EmployeeAssignment[] = [
@@ -429,7 +440,8 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   ];
   const occupied = rooms.filter((x) => x.status === "occupied");
   const maintenance: MaintenanceRequest[] = maintenanceDefs.map(([title, description, category, priority, status, daysAgo], i) => {
-    const room = i === 1 ? demoRoom : (occupied[(i * 5) % occupied.length] as Room);
+    // the demo renter's own requests: 1 (open), 5 (closed, rated 4★), 6 (resolved, not rated yet → "Đánh giá")
+    const room = i === 1 || i === 5 || i === 6 ? demoRoom : (occupied[(i * 5) % occupied.length] as Room);
     const contract = contracts.find((c) => c.room_id === room.id);
     const createdAt = ts(addDays(today, -daysAgo), 8 + i);
     return {
@@ -438,6 +450,10 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
       assigned_employee_id: status === "open" ? null : eTech.id, photo_paths: [],
       cost_amount: status === "resolved" || status === "closed" ? 150_000 + i * 50_000 : null,
       resolved_at: status === "resolved" || status === "closed" ? ts(addDays(today, -Math.max(0, daysAgo - 2))) : null,
+      rating: i === 5 ? 4 : null,
+      rating_comment: i === 5 ? "Sửa nhanh, gọn gàng." : null,
+      rated_at: i === 5 ? ts(addDays(today, -12), 20) : null,
+      rated_by: i === 5 ? DEMO_IDS.tenantUser : null,
       created_at: createdAt, updated_at: createdAt,
     };
   });
@@ -478,9 +494,51 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
       created_by: owner, created_at: ts(addDays(today, -1 - i)), expires_at: ts(addDays(today, 13 - i)), accepted_at: null,
     }));
 
+  // The demo renter asked last week to extend the contract (still waiting for the owner).
+  const demoContract = contracts.find((c) => c.room_id === demoRoom.id) as RentalContract;
+  const contractRequests: ContractRequest[] = [
+    {
+      ...base, id: id("misc"), contract_id: demoContract.id, tenant_id: demoTenant.id, requested_by: DEMO_IDS.tenantUser,
+      type: "renewal", desired_date: `${Number(demoContract.end_date.slice(0, 4)) + 1}${demoContract.end_date.slice(4)}`, // one more year
+      note: "Mình muốn ở thêm 1 năm, giữ giá cũ nếu được.", status: "pending", response_note: null, responded_by: null,
+      responded_at: null, created_at: ts(addDays(today, -5), 21), updated_at: ts(addDays(today, -5), 21),
+    },
+  ];
+
+  // Cron run log (system): the daily overdue job, one failed night.
+  const cronRuns: CronRun[] = [0, 1, 2, 3, 4, 5, 6].map((d) => {
+    const day = addDays(today, -d);
+    const failed = d === 2;
+    return {
+      id: 7 - d, job_name: "mark-overdue", status: failed ? "failed" : "succeeded", started_at: ts(day, 0),
+      finished_at: `${day}T00:00:02+07:00`, rows_affected: failed ? null : (d * 3) % 5, error: failed ? "DB_TIMEOUT" : null, request_id: null,
+    };
+  });
+
+  // Bank transfers that arrived without (or with a wrong) payment code — they wait in "Cần ghép tay" on Thu tiền.
+  // Fixed ids (8e10 block) so they never collide with generated ids.
+  const openInvoices = invoices.filter((i) => i.period === currentPeriod && ["issued", "overdue"].includes(i.status) && i.paid_amount === 0);
+  const roomCodeOf = (roomId: string) => rooms.find((x) => x.id === roomId)?.code ?? "";
+  const [openA, openB] = openInvoices;
+  const event = (n: number, amount: number, content: string, status: PaymentWebhookEvent["match_status"], error: string, hoursAgo: number): PaymentWebhookEvent => {
+    const at = new Date(now.getTime() - hoursAgo * 3_600_000).toISOString();
+    return {
+      id: `00000000-0000-4000-8e10-${String(n).padStart(12, "0")}`, owner_id: owner, provider: "sepay",
+      provider_event_id: String(4_800_000 + n), account_number: "0011001234567", amount, content,
+      reference_code: `FT${String(25_340_000 + n)}`, transfer_type: "in", transaction_at: at, payload: {},
+      match_status: status, matched_invoice_id: null, processed_at: at, error, received_at: at,
+    };
+  };
+  const webhookEvents: PaymentWebhookEvent[] = [
+    ...(openA ? [event(1, openA.total_amount, `CHUYEN TIEN PHONG ${roomCodeOf(openA.room_id)} THANG NAY`, "unmatched", "NO_PAYMENT_CODE", 5)] : []),
+    event(2, 1_500_000, "NGUYEN THI LAN CHUYEN KHOAN", "unmatched", "NO_PAYMENT_CODE", 30),
+    ...(openB ? [event(3, openB.total_amount, "SH7K2Q9MXA TIEN NHA", "manual", "INVOICE_NOT_FOUND", 52)] : []),
+  ];
+
   return {
     now, currentPeriod, profiles, userRoles, properties, buildings, floors, rooms, tenants, contracts, contractTenants,
     utilityRates, readings, services, roomServices, bankAccounts, invoices, invoiceItems, payments, maintenance,
     employees, employeeAssignments, notifications, plans, subscriptions, verifications, auditLogs, tenantInvitations,
+    contractRequests, cronRuns, webhookEvents,
   };
 }

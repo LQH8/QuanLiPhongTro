@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck, Check, ClipboardList, Mail, Minus, UserCog, Wrench } from "lucide-react";
+import { Building2, CalendarCheck, Check, ClipboardList, Lock, Mail, Minus, UserCog, Wrench } from "lucide-react";
 import { EMPLOYEE_STATUS, formatDate, ROLE_LABEL, ROLE_CAPABILITIES, type Capability } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { IconTile } from "@/components/ui/icon-tile";
 import { InviteEmployeeDialog } from "@/components/forms/people-forms";
+import { EmployeeLockButton } from "@/components/forms/employee-lock-button";
 import { Stagger } from "@/components/motion/stagger";
 import { ownerContext } from "@/lib/page";
 import { cn } from "@/lib/utils";
@@ -96,10 +97,22 @@ export default async function EmployeesPage() {
                           <p className="text-[13px] text-muted-foreground">Toàn bộ khu trọ</p>
                         )}
                       </div>
-                      <p className="mt-auto flex items-center gap-1.5 border-t border-border pt-3 text-[13px] text-muted-foreground-subtle">
-                        <CalendarCheck className="size-4" aria-hidden />
-                        {e.joined_at ? `Tham gia ${formatDate(e.joined_at)}` : "Chưa nhận lời mời"}
-                      </p>
+                      {e.status === "disabled" ? (
+                        <p className="flex items-start gap-1.5 rounded-xl bg-surface-muted px-3 py-2 text-[13px] text-muted-foreground-subtle">
+                          <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                          <span>
+                            Đã khóa{e.disabled_at ? ` từ ${formatDate(e.disabled_at)}` : ""}
+                            {e.disabled_reason ? ` · ${e.disabled_reason}` : ""}
+                          </span>
+                        </p>
+                      ) : null}
+                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+                        <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground-subtle">
+                          <CalendarCheck className="size-4" aria-hidden />
+                          {e.joined_at ? `Tham gia ${formatDate(e.joined_at)}` : "Chưa nhận lời mời"}
+                        </p>
+                        <EmployeeLockButton employeeId={e.id} name={e.full_name} locked={e.status === "disabled"} />
+                      </div>
                     </Card>
                   </li>
                 );

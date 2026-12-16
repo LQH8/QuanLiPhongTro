@@ -661,3 +661,9 @@ export async function reviewOwnerVerification(
     }),
   );
 }
+
+// renter portal (contract requests, repair ratings) + platform admin (owner lock, plans)
+export * from "./portal-admin";
+
+// owner operations (manual SePay matching, contract renewal, employee lock, first-run setup)
+export * from "./owner-ops";

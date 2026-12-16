@@ -30,6 +30,12 @@ export function fromPostgrestError(error: { code?: string; message?: string } | 
     TENANT_ALREADY_LINKED: ["CONFLICT", "Người thuê này đã có tài khoản cổng thông tin."],
     INVALID_STATE: ["CONFLICT", "Dữ liệu đã thay đổi trạng thái, vui lòng tải lại."],
     INVALID_INPUT: ["VALIDATION_ERROR", "Dữ liệu không hợp lệ."],
+    // owner operations (20261216000100 … 0400)
+    EVENT_ALREADY_MATCHED: ["CONFLICT", "Giao dịch này đã được ghép vào một hóa đơn."],
+    EVENT_NOT_MATCHABLE: ["VALIDATION_ERROR", "Chỉ ghép được tiền chuyển vào có số tiền lớn hơn 0."],
+    RENEWAL_END_DATE_INVALID: ["VALIDATION_ERROR", "Ngày kết thúc mới phải sau ngày kết thúc hiện tại."],
+    INVALID_TIERS: ["VALIDATION_ERROR", "Bậc giá chưa hợp lệ: các bậc phải nối tiếp nhau từ 0, bậc cuối không giới hạn."],
+    BANK_ACCOUNT_TAKEN: ["CONFLICT", "Số tài khoản này đã được đăng ký trên Homi. Liên hệ hỗ trợ nếu đây là tài khoản của bạn."],
   };
   const hit = Object.keys(business).find((k) => msg.includes(k));
   if (hit) {

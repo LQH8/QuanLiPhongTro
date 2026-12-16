@@ -47,5 +47,8 @@ describe("ROOM_STATUS labels", () => {
   it("uses one name per room status", () => {
     expect(Object.values(ROOM_STATUS).map((s) => s.label)).toEqual(["Trống", "Đang thuê", "Đã cọc", "Bảo trì"]);
     expect(ROOM_STATUS.vacant.tone).toBe("neutral");
+    expect(ROOM_STATUS.occupied.tone).toBe("success");
+    expect(ROOM_STATUS.reserved.tone).toBe("warning");
+    expect(ROOM_STATUS.maintenance.tone).toBe("danger");
   });
 });

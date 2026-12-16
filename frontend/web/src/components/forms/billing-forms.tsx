@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useWatch } from "react-hook-form";
-import { Ban, Droplets, Send, TriangleAlert, Undo2, Zap } from "lucide-react";
+import { Ban, Droplets, Send, TriangleAlert, Undo2, Wallet, Zap } from "lucide-react";
 import {
   cashPaymentSchema,
   generateInvoicesSchema,
@@ -162,6 +162,28 @@ export function InvoiceActions({ invoiceId, status, outstanding, dueDays = 5 }: 
 function CashPaymentDialog({ invoiceId, outstanding }: { invoiceId: string; outstanding: number }) {
   return (
     <FormDialog triggerLabel="Ghi nhận tiền mặt" title="Ghi nhận thanh toán tiền mặt" description={`Còn phải thu: ${formatVND(outstanding)}`} variant="secondary" icon={false} size="sm">
+      {(close) => <CashForm invoiceId={invoiceId} outstanding={outstanding} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+/**
+ * "Thu tiền" straight from a list row (dashboard "Chưa đóng tiền"): the same cash-payment form as the invoice page,
+ * so the amount, idempotency key and server action are identical.
+ */
+export function QuickCashPaymentButton({ invoiceId, outstanding, roomCode, tenantName, className }: { invoiceId: string; outstanding: number; roomCode: string; tenantName: string; className?: string }) {
+  return (
+    <FormDialog
+      triggerLabel="Thu tiền"
+      title={`Thu tiền mặt · phòng ${roomCode}`}
+      description={`${tenantName} · còn phải thu ${formatVND(outstanding)}`}
+      variant="soft"
+      triggerSize="sm"
+      icon={<Wallet aria-hidden />}
+      triggerClassName={className}
+      triggerAriaLabel={`Thu tiền phòng ${roomCode}, ${tenantName}`}
+      size="sm"
+    >
       {(close) => <CashForm invoiceId={invoiceId} outstanding={outstanding} onDone={close} />}
     </FormDialog>
   );

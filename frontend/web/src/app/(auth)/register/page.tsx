@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { SignUpForm } from "@/components/forms/auth-forms";
+import { Suspense } from "react";
+import { AuthSwitchLink, SignUpForm } from "@/components/forms/auth-forms";
 import { AuthConfigNotice } from "@/components/shared/config-notice";
 import { AuthHeading } from "../auth-heading";
 
@@ -10,12 +11,14 @@ export default function RegisterPage() {
     <div className="space-y-6">
       <AuthHeading title="Tạo tài khoản" sub="Miễn phí tới 10 phòng, không cần thẻ. Mất khoảng 1 phút." />
       <AuthConfigNotice />
-      <SignUpForm />
+      <Suspense>
+        <SignUpForm />
+      </Suspense>
       <p className="text-center text-[15px] text-muted-foreground-subtle">
         Đã có tài khoản?{" "}
-        <Link href="/login" className="font-bold text-secondary hover:underline">
-          Đăng nhập
-        </Link>
+        <Suspense fallback={<Link href="/login" className="font-bold text-secondary hover:underline">Đăng nhập</Link>}>
+          <AuthSwitchLink to="/login">Đăng nhập</AuthSwitchLink>
+        </Suspense>
       </p>
     </div>
   );

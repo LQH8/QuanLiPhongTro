@@ -6,7 +6,7 @@ import { FadeIn } from "@/components/motion/stagger";
 
 export default function NotFound() {
   return (
-    <main id="main" className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 py-12 text-center">
+    <main id="main" className="flex min-h-dvh flex-col items-center justify-center px-6 py-12 text-center">
       <Logo />
       <FadeIn className="mt-8 flex w-full max-w-md flex-col items-center rounded-3xl border border-border bg-surface px-6 py-9 shadow-lift">
         <p className="font-display text-[56px] font-extrabold leading-none tracking-tight text-brand">404</p>

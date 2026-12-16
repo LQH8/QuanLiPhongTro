@@ -1,20 +1,25 @@
 # COMPONENT GUIDELINE — Homi
 
-> Phiên bản 3.0 · 2026-12-12 — khớp hệ thiết kế v3 (teal/mint) đang chạy trong code. Thay bản 1.0 (navy/blue).
+> Phiên bản 3.1 · 2026-12-16 — nút tactile + bề mặt Lofi Chill v3. Bản 3.0 (2026-12-12) khớp hệ thiết kế v3 (teal/mint); thay bản 1.0 (navy/blue).
 > Quy tắc chung: [UI_UX_GUIDELINE.md](UI_UX_GUIDELINE.md), [BRAND_GUIDELINE.md](BRAND_GUIDELINE.md). Web: `frontend/web/src/components/{ui,motion,layout,charts,brand}`;
 > Mobile: `frontend/mobile/src/components` (+ `components/motion`).
-> Trạng thái bắt buộc cho mọi thành phần tương tác: default · hover (nâng 1–3 px) · focus-visible (ring 2 px) · pressed (scale 0.96) · disabled · loading (giữ kích thước).
+> Trạng thái bắt buộc cho mọi thành phần tương tác: default · hover (nâng 1 px) · focus-visible (ring 2 px, cách 2 px) · pressed (lún 1 px + scale 0.975) · disabled · loading (giữ kích thước).
 
 ## Button — biến thể thật trong `ui/button.tsx`
 
+Mô hình vật lý nằm ở `globals.css` (`.btn`, `.btn-*`), component chỉ chọn class. Mọi nút: `font-semibold`, `tracking-[-0.01em]`, icon lucide
+nét 1.8; hover nâng 1 px; nhấn **lún 1 px + scale 0.975** (tắt khi giảm chuyển động); `loading` + `loadingText="Đang lưu…"` giữ nguyên chiều rộng.
+Bo góc: `rounded-2xl` cho `lg`/`xl` (nút lớn), `rounded-xl` cho `sm`/`md` (nút trong bảng, 36 px).
+
 | Variant | Màu | Khi dùng |
 |---|---|---|
-| `primary` (mặc định) | nền tealDeep (`secondary`), bóng teal | **1 hành động chính / màn hình** |
+| `primary` (mặc định) | gradient `--action-top → --action-bottom` (sáng `#0D8077 → #0F766E`: chữ trắng 4.8–5.5:1; tối mint → teal.500, chữ tối), viền sáng kem bên trong phía trên, bóng teal | **1 hành động chính / màn hình** |
+| `accent` | như primary + 1 lượt tia sáng ấm 650 ms khi hover | CTA nổi bật: "Lập hóa đơn tháng", "Thanh toán bằng QR" |
 | `coral` | nền coral-strong | hành động nổi bật thứ hai: "Báo hỏng ngay", "Chụp đồng hồ", nhắc nợ |
 | `hero` | nền trắng, chữ teal | nút đặt trên thẻ hero |
-| `secondary` | thẻ trắng có viền | hành động phụ |
+| `secondary` | "giấy": nền kem `--raised` (`#FFFDF9` / tối `#1D2F34`), viền ấm 1 px, bóng đế mỏng | hành động phụ |
 | `soft` | nền teal nhạt | hành động phụ có màu (trong thẻ trống, gợi ý) |
-| `outline` / `ghost` / `link` | trung tính | thao tác trong bảng, điều hướng nội tuyến |
+| `outline` / `ghost` / `link` | trung tính; prop `tone` đổi nền hover theo nghĩa: `warning` amber (nhắc tiền), `info` sky (nước, in), `coral` (điện), `danger` ruby (hủy, xóa) | thao tác trong bảng, nút icon, điều hướng nội tuyến |
 | `success` | nền emerald-strong | xác nhận một việc đã đúng (hiếm) |
 | `destructive` | nền ruby | hủy, đảo, khóa — **luôn** qua `ConfirmDialog` |
 | `navy` | nền deep pine (`primary`) | giữ để tương thích; không dùng cho màn mới |

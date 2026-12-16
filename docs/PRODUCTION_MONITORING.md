@@ -1,4 +1,4 @@
-# PRODUCTION MONITORING — SmartHost AI
+# PRODUCTION MONITORING — Homi
 
 > Phiên bản 1.0 · 2026-12-08 · Trạng thái: **thiết kế + điểm đo đã có trong code**; dashboard/cảnh báo trên Vercel/Supabase
 > **chưa cấu hình** (chưa có môi trường). Tên menu/tính năng của Vercel và Supabase: xác minh với tài liệu chính thức.

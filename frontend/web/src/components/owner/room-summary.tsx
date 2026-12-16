@@ -2,10 +2,11 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { RoomListItem } from "@smarthost/types";
 import { ROOM_KIND, roomKindOf, type RoomKind } from "@/components/owner/room-kind";
+import { LegendMark } from "@/components/owner/room-map";
 import { cn } from "@/lib/utils";
 
 /**
- * Phone-size stand-in for the room map: one count per room kind (word + colour dot, same source as the map legend)
+ * Phone-size stand-in for the room map: one count per room kind (word + the legend's dot/icon, same source as the map legend)
  * and a link to the full map. Each count links to the rooms page; "Còn nợ" has no room status of its own, so it opens the full list.
  */
 export function RoomSummary({ rooms, className }: { rooms: Array<Pick<RoomListItem, "status" | "outstandingAmount">>; className?: string }) {
@@ -29,7 +30,9 @@ export function RoomSummary({ rooms, className }: { rooms: Array<Pick<RoomListIt
                   n === 0 && "text-muted-foreground",
                 )}
               >
-                <span className={cn("size-2.5 shrink-0 rounded-full", ROOM_KIND[k].dot)} aria-hidden />
+                <span className="inline-flex w-4 shrink-0 justify-center" aria-hidden>
+                  <LegendMark kind={k} />
+                </span>
                 <span className="min-w-0 flex-1 text-[15px] font-medium">{ROOM_KIND[k].label}</span>
                 <span className="text-[19px] font-bold tabular-nums text-foreground">{n}</span>
               </Link>
