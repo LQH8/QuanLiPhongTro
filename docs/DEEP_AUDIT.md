@@ -16,8 +16,8 @@
 Không có lỗi phân quyền HIGH: mọi server action lấy `ownerId` từ phiên, mọi hàm `security definer` mới đặt
 `search_path = ''`, kiểm tra vai trò + chủ nhà và thu hồi quyền `public/anon`.
 
-Migration mới: `20261218000100_billing_integrity.sql`, `20261218000200_bank_account_routing.sql` (**chưa áp lên Supabase** —
-cần chủ dự án duyệt `npx supabase db push`).
+Migration mới: `20261218000100_billing_integrity.sql`, `20261218000200_bank_account_routing.sql` — đã áp lên project Homi
+ngày 2026-12-19 sau khi chủ dự án duyệt (`migration list --remote` khớp 25/25).
 
 ## 2. Logic nghiệp vụ (tiền, hóa đơn, hợp đồng)
 
