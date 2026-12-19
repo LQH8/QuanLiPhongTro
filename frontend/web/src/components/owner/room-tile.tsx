@@ -90,7 +90,6 @@ export function RoomTile({
         >
           <Link
             href={`/dashboard/rooms/${id}`}
-            aria-label={ariaLabel}
             className={cn(
               "motion-lift motion-press relative flex h-16 flex-col justify-center rounded-xl border px-2.5 outline-offset-2",
               "[transition:transform_var(--dur-fast)_var(--ease-standard),box-shadow_var(--dur-fast)_var(--ease-standard),background-color_var(--dur-base)_var(--ease-standard),border-color_var(--dur-base)_var(--ease-standard),color_var(--dur-base)_var(--ease-standard)]",
@@ -99,16 +98,23 @@ export function RoomTile({
             )}
           >
             <span className="text-[15px] font-bold leading-tight">{code}</span>
-            <span className="truncate text-[12px] font-medium leading-tight opacity-90">{line}</span>
-            <span aria-hidden className="absolute right-2 top-2 inline-flex size-2">
-              {ripples > 0 ? <span key={ripples} className={cn("absolute inset-0 animate-ripple rounded-full", meta.dot)} /> : null}
-              <span className={cn("relative size-2 rounded-full transition-colors duration-(--dur-base)", meta.dot)} />
-            </span>
+            <span className="truncate text-[13px] font-medium leading-tight">{line}</span>
+            {/* full status for screen readers, AFTER the visible text so the accessible name starts with what is shown */}
+            <span className="sr-only"> — {ariaLabel}</span>
+            {meta.icon ? (
+              // Bảo trì (wrench) / Còn nợ (banknote): an icon instead of the dot, so the status never rests on colour alone
+              <meta.icon aria-hidden className="absolute right-1.5 top-1.5 size-3.5" />
+            ) : (
+              <span aria-hidden className="absolute right-2 top-2 inline-flex size-2">
+                {ripples > 0 ? <span key={ripples} className={cn("absolute inset-0 animate-ripple rounded-full", meta.dot)} /> : null}
+                <span className={cn("relative size-2 rounded-full transition-colors duration-(--dur-base)", meta.dot)} />
+              </span>
+            )}
           </Link>
         </div>
       </SharedElement>
 
-      {/* Mini preview: mouse hover / keyboard focus only, after 150 ms; hides at once. Info is also in aria-label. */}
+      {/* Mini preview: mouse hover / keyboard focus only, after 150 ms; hides at once. Info is also in the sr-only text. */}
       <div
         aria-hidden
         className={cn(

@@ -5,3 +5,6 @@ export * from "./tenant";
 export * from "./billing";
 export * from "./operations";
 export * from "./telemetry";
+export * from "./ai";
+export * from "./portal-admin";
+export * from "./owner-ops";

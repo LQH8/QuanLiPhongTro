@@ -1,4 +1,4 @@
-# SECURITY — SmartHost AI
+# SECURITY — Homi
 
 > Phiên bản 2.0 · 2026-12-07. Áp dụng cho web, mobile, packages và Supabase.
 > Quy trình audit chi tiết: skill `cybersecurity-audit`; mẫu RLS: skill `multi-tenant-security`.
@@ -54,8 +54,10 @@
 | portal.view | | | | | ✓ |
 | admin.view / admin.manage | ✓ / ✓ | | | | |
 
-Phạm vi bổ sung: MANAGER/STAFF chỉ thấy khu trọ trong `employee_assignments` (không có gán = không thấy gì);
-nhân viên `status <> 'active'` mất quyền ngay.
+Phạm vi bổ sung: **MANAGER** thay mặt chủ nhà vận hành **mọi khu trọ** của chủ đó (trừ nhân viên, gói dịch vụ, cài đặt —
+bảng trên); **STAFF** chỉ thấy khu trọ trong `employee_assignments` (không có gán = không thấy gì). Đây là hành vi thực thi
+trong `private.has_owner_access` / `can_access_property` (xem DATABASE_DESIGN.md §RLS helpers; quyết định ghi ở DEEP_AUDIT.md S-M1).
+Nhân viên `status <> 'active'` và nhân viên của chủ nhà bị khóa mất quyền ngay.
 
 ## 5. Row Level Security
 - Bật RLS trên **mọi** bảng `public`; **không bao giờ tắt RLS để sửa lỗi**.
@@ -93,7 +95,8 @@ kiểm tra MIME bằng magic bytes, tối đa 5 MB (`UPLOAD_LIMITS`), không ph�
 - `.env*` không commit (`.gitignore`); chỉ commit `.env.example` không chứa giá trị thật.
 - Biến public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_DATA_MODE`,
   `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_DATA_MODE`.
-- Biến bí mật (chỉ server): `SUPABASE_SECRET_KEY`, `SEPAY_WEBHOOK_API_KEY`, `CRON_SECRET`, `ID_NUMBER_HMAC_KEY`, `ANTHROPIC_API_KEY`.
+- Biến bí mật (chỉ server): `SUPABASE_SECRET_KEY`, `SEPAY_WEBHOOK_API_KEY`, `CRON_SECRET`, `ID_NUMBER_HMAC_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`.
+- Trợ lý AI gửi câu hỏi + kết quả công cụ (đã lược số điện thoại, CCCD, số tài khoản) tới nhà cung cấp AI đã chọn. Gói **miễn phí** của Gemini cho phép Google dùng nội dung để cải thiện sản phẩm → chỉ dùng với dữ liệu demo/thử; dữ liệu người thuê thật cần gói Gemini trả phí hoặc Claude. Gọi Gemini ở chế độ không lưu trạng thái (`generateContentStream`, không dùng Interactions API).
 - Không chia sẻ credential giữa các AI agent qua prompt; agent không truy cập production.
 
 ## 9. Dữ liệu cá nhân & pháp lý

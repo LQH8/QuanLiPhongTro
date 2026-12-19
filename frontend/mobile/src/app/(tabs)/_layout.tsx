@@ -1,21 +1,27 @@
 import { duration, pressScale } from "@smarthost/config";
-import { BottomTabBar, Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
+import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
 import { House, ReceiptText, ScanLine, UserRound, Wrench, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View, type ColorValue } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
-import { useMotion } from "@/components";
+import { PressableScale, useMotion } from "@/components";
 import { springTo, timing } from "@/components/motion/config";
-import { fonts, useTheme } from "@/theme";
+import { elevation, fonts, useTheme } from "@/theme";
 
-/** Active icon scale: the press dip mirrored upward (1 + 2 × (1 − pressScale)), so the lift matches the press language. */
+/** Active icon scale: the press dip mirrored upward (1 + 2 × (1 − pressScale)). */
 const ACTIVE_ICON_SCALE = 1 + 2 * (1 - pressScale);
-/** Indicator pill size (px). */
-const PILL_WIDTH = 24;
-const PILL_HEIGHT = 3;
+/** Sliding pill behind the active icon (px). */
+const PILL_W = 60;
+const PILL_H = 32;
+/** Floating scan button. */
+const FAB = 64;
+const BAR_H = 64;
+const SCAN_ROUTE = "scan";
+
+const ICONS: Record<string, LucideIcon> = { home: House, invoices: ReceiptText, scan: ScanLine, maintenance: Wrench, account: UserRound };
 
 /** Tab icon that springs up a little when its tab becomes active (UI thread). Reduced motion: no scale. */
-function TabIcon({ Icon, color, focused }: { Icon: LucideIcon; color: ColorValue; focused: boolean }) {
+function TabIcon({ Icon, color, focused }: { Icon: LucideIcon; color: string; focused: boolean }) {
   const { reduced } = useMotion();
   const scale = useSharedValue(focused && !reduced ? ACTIVE_ICON_SCALE : 1);
   useEffect(() => {
@@ -25,91 +31,151 @@ function TabIcon({ Icon, color, focused }: { Icon: LucideIcon; color: ColorValue
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <Animated.View style={style}>
-      <Icon color={String(color)} size={22} strokeWidth={focused ? 2 : 1.75} />
+      <Icon color={color} size={22} strokeWidth={focused ? 2.2 : 1.8} />
     </Animated.View>
   );
 }
 
 /**
- * The stock bottom tab bar (labels, roles, badges, safe area and long-press all unchanged) plus one small pill on its
- * top edge that slides to the active tab with the gentle spring. Reduced motion: the pill moves with a short fade.
+ * Homi tab bar: 4 tabs + a raised round Scan button in the centre. The active tab gets a soft teal pill behind its icon
+ * that slides between tabs (gentle spring), a bolder label and teal colour — never motion alone.
+ * Reduced motion: the pill jumps and fades in.
  */
-function HomiTabBar(props: BottomTabBarProps) {
-  const { colors, radius } = useTheme();
+function HomiTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const { colors } = useTheme();
   const { reduced } = useMotion();
   const [width, setWidth] = useState(0);
-  const count = props.state.routes.length;
-  const index = props.state.index;
+  const count = state.routes.length;
   const slot = count > 0 ? width / count : 0;
+  const activeRoute = state.routes[state.index];
+  const onScan = activeRoute?.name === SCAN_ROUTE;
   const x = useSharedValue(0);
-  const opacity = useSharedValue(1);
+  const opacity = useSharedValue(0);
 
   useEffect(() => {
     if (slot === 0) return;
-    const target = slot * index + (slot - PILL_WIDTH) / 2;
-    if (reduced) {
+    const target = slot * state.index + (slot - PILL_W) / 2;
+    if (onScan) {
+      opacity.set(withTiming(0, timing(duration.fast, "exit")));
+      return;
+    }
+    if (reduced || opacity.get() === 0) {
       x.set(target);
-      opacity.set(0);
       opacity.set(withTiming(1, timing(duration.fast, "enter")));
     } else {
       x.set(withSpring(target, springTo("gentle")));
     }
-  }, [index, slot, reduced, x, opacity]);
+  }, [state.index, slot, onScan, reduced, x, opacity]);
 
   const pill = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateX: x.get() }] }));
 
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <BottomTabBar {...props} />
+    <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: insets.bottom }, elevation(colors, 2)]}>
       {slot > 0 ? (
         <Animated.View
           pointerEvents="none"
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
-          style={[styles.pill, { width: PILL_WIDTH, height: PILL_HEIGHT, borderRadius: radius.full, backgroundColor: colors.accent }, pill]}
+          style={[styles.pill, { backgroundColor: colors.brandSoft }, pill]}
         />
       ) : null}
+      <View style={styles.row} accessibilityRole="tablist">
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key]!;
+          const label = typeof options.title === "string" ? options.title : route.name;
+          const focused = state.index === index;
+          const Icon = ICONS[route.name] ?? House;
+          const onPress = () => {
+            const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+            if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+          };
+          const onLongPress = () => emitter.emit({ type: "tabLongPress", target: route.key });
+
+          if (route.name === SCAN_ROUTE) {
+            return (
+              <View key={route.key} style={styles.slot}>
+                <PressableScale
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: focused }}
+                  accessibilityLabel="Quét mã QR"
+                  haptic="medium"
+                  onPress={onPress}
+                  onLongPress={onLongPress}
+                  style={({ pressed }) => [
+                    styles.fab,
+                    { backgroundColor: pressed ? colors.accentPressed : colors.scanFab, borderColor: colors.surface },
+                    elevation(colors, 3),
+                  ]}>
+                  <ScanLine color={colors.scanFabForeground} size={28} strokeWidth={2.2} />
+                </PressableScale>
+                <Text numberOfLines={1} style={[styles.label, styles.fabLabel, { color: focused ? colors.brandStrong : colors.textMutedSubtle, fontFamily: focused ? fonts.bold : fonts.medium }]}>
+                  {label}
+                </Text>
+              </View>
+            );
+          }
+
+          const color = focused ? colors.brandStrong : colors.textMutedSubtle;
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+              onPress={onPress}
+              onLongPress={onLongPress}
+              style={styles.slot}>
+              <View style={styles.iconBox}>
+                <TabIcon Icon={Icon} color={color} focused={focused} />
+              </View>
+              <Text numberOfLines={1} style={[styles.label, { color, fontFamily: focused ? fonts.bold : fonts.medium }]}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-/**
- * Bottom tab bar (system navigation, 5 sections): white bar with a 1 px rule, line icons, the active tab marked by its
- * colour, a slightly larger icon and the sliding pill — never by motion alone.
- */
+/** Bottom tabs (5 sections) with the floating Scan button in the middle. */
 export default function TabsLayout() {
   const { colors } = useTheme();
-  const icon = (Icon: LucideIcon) =>
-    function Icon_({ color, focused }: { color: ColorValue; focused: boolean }) {
-      return <TabIcon Icon={Icon} color={color} focused={focused} />;
-    };
-  const label = ({ focused, color, children }: { focused: boolean; color: ColorValue; children: string }) => (
-    <Text numberOfLines={1} style={[styles.label, { color, fontFamily: focused ? fonts.semibold : fonts.medium }]}>
-      {children}
-    </Text>
-  );
   return (
     <Tabs
       tabBar={(props) => <HomiTabBar {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMutedSubtle,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.rule, borderTopWidth: 1, height: 68, paddingTop: 6 },
-        tabBarLabel: label,
-        headerStyle: { backgroundColor: colors.surface, borderBottomColor: colors.rule, borderBottomWidth: 1 },
+        headerStyle: { backgroundColor: colors.surface, borderBottomColor: colors.border, borderBottomWidth: 1 },
         headerShadowVisible: false,
-        headerTitleStyle: { fontFamily: fonts.semibold, color: colors.text, fontSize: 17 },
+        headerTitleStyle: { fontFamily: fonts.bold, color: colors.text, fontSize: 18 },
       }}>
-      <Tabs.Screen name="home" options={{ title: "Trang chủ", headerShown: false, tabBarIcon: icon(House) }} />
-      <Tabs.Screen name="invoices" options={{ title: "Hóa đơn", tabBarIcon: icon(ReceiptText) }} />
-      <Tabs.Screen name="scan" options={{ title: "Quét QR", tabBarIcon: icon(ScanLine) }} />
-      <Tabs.Screen name="maintenance" options={{ title: "Sửa chữa", tabBarIcon: icon(Wrench) }} />
-      <Tabs.Screen name="account" options={{ title: "Tài khoản", tabBarIcon: icon(UserRound) }} />
+      <Tabs.Screen name="home" options={{ title: "Trang chủ", headerShown: false }} />
+      <Tabs.Screen name="invoices" options={{ title: "Hóa đơn" }} />
+      <Tabs.Screen name="scan" options={{ title: "Quét QR" }} />
+      <Tabs.Screen name="maintenance" options={{ title: "Sửa chữa" }} />
+      <Tabs.Screen name="account" options={{ title: "Tài khoản" }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
+  bar: { borderTopWidth: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  row: { flexDirection: "row", height: BAR_H },
+  slot: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4, minHeight: 48 },
+  iconBox: { width: PILL_W, height: PILL_H, alignItems: "center", justifyContent: "center" },
+  pill: { position: "absolute", top: (BAR_H - PILL_H - 20) / 2, left: 0, width: PILL_W, height: PILL_H, borderRadius: PILL_H / 2 },
   label: { fontSize: 12, lineHeight: 16 },
-  pill: { position: "absolute", top: 0, left: 0 },
+  fab: {
+    width: FAB,
+    height: FAB,
+    borderRadius: FAB / 2,
+    borderWidth: 4,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: -FAB / 2 - 4,
+  },
+  fabLabel: { marginTop: -2 },
 });

@@ -5,7 +5,7 @@ test.describe("OWNER journey", () => {
   test("navigates every dashboard section via the top navigation", async ({ page }) => {
     const errors = trackErrors(page);
     await loginAs(page, "OWNER");
-    await expect(page.getByText("Chế độ demo — dữ liệu mẫu")).toBeVisible();
+    await expect(page.getByText("Dữ liệu mẫu", { exact: false }).first()).toBeVisible();
     await expectHealthyPage(page);
     for (const label of ["Khu nhà trọ", "Tòa nhà", "Phòng", "Khách thuê", "Hợp đồng", "Điện nước", "Hóa đơn", "Thu tiền", "Sửa chữa", "Nhân viên", "Báo cáo", "Trợ lý AI", "Gói dịch vụ", "Cài đặt", "Tổng quan"]) {
       await test.step(`nav → ${label}`, async () => {
@@ -16,14 +16,15 @@ test.describe("OWNER journey", () => {
     expect(errors).toEqual([]);
   });
 
-  test("home shows the quick jobs, unpaid list and room map", async ({ page }) => {
+  test("home shows the quick jobs, unpaid list and room map", async ({ page, isMobile }) => {
     await loginAs(page, "OWNER");
     const quick = page.getByRole("navigation", { name: "Việc nhanh" });
-    for (const job of ["Ghi điện nước", "Hóa đơn", "Thu tiền", "Thêm khách", "Sửa chữa"]) {
+    for (const job of ["Ghi điện nước", "Lập hóa đơn", "Thu tiền", "Thêm khách", "Sửa chữa"]) {
       await expect(quick.getByRole("link", { name: new RegExp(`^${job}`) })).toBeVisible();
     }
     await expect(page.getByRole("heading", { name: /^Chưa đóng tiền/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Sơ đồ phòng" })).toBeVisible();
+    // phones get a per-status room summary instead of the ~2.000px tall map
+    await expect(page.getByRole("heading", { name: isMobile ? "Phòng" : "Sơ đồ phòng", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/^Chào /);
   });
 
@@ -31,7 +32,7 @@ test.describe("OWNER journey", () => {
     await loginAs(page, "OWNER");
     await page.goto("/dashboard/reports");
     const main = page.locator("main");
-    for (const kpi of ["Tỷ lệ lấp đầy", "Doanh thu", "Tỷ lệ thu"]) await expect(main.getByText(kpi).first()).toBeVisible();
+    for (const kpi of ["Tỷ lệ lấp đầy", "Đã thu trong", "Tỷ lệ thu"]) await expect(main.getByText(kpi).filter({ visible: true }).first()).toBeVisible();
     await expect(main.getByText(/\d+(,\d+)?\s?%/).first()).toBeVisible();
   });
 
@@ -131,8 +132,8 @@ test.describe("OWNER journey", () => {
     await expect(page.getByText(DEMO_REFUSAL)).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.goto("/dashboard/invoices?status=issued");
-    await page.getByRole("link", { name: /^HD/ }).first().click();
+    await page.goto("/dashboard/invoices?tab=unpaid");
+    await page.getByRole("link", { name: /^Hóa đơn HD/ }).first().click();
     await expectHealthyPage(page);
     await expect(page.getByRole("img", { name: /Mã VietQR/ })).toBeVisible();
     await expect(page.locator("main").getByText(/^SH[0-9A-Z]{8}$/).first()).toBeVisible();

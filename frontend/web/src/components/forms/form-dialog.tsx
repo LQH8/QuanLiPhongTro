@@ -13,6 +13,8 @@ export function FormDialog({
   variant = "primary",
   triggerSize = "md",
   icon = true,
+  triggerClassName,
+  triggerAriaLabel,
   children,
 }: {
   triggerLabel: string;
@@ -21,15 +23,19 @@ export function FormDialog({
   size?: "sm" | "md" | "lg";
   variant?: ButtonProps["variant"];
   triggerSize?: ButtonProps["size"];
-  icon?: boolean;
+  /** true = "+" icon (create), false = none, or a custom icon element (e.g. a pencil for edit dialogs). */
+  icon?: boolean | React.ReactNode;
+  triggerClassName?: string;
+  /** Needed when the visible label alone is ambiguous in a list ("Sửa" → "Sửa người thuê Mai"). */
+  triggerAriaLabel?: string;
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant={variant} size={triggerSize}>
-          {icon ? <Plus /> : null}
+        <Button variant={variant} size={triggerSize} className={triggerClassName} aria-label={triggerAriaLabel}>
+          {icon === true ? <Plus /> : icon || null}
           {triggerLabel}
         </Button>
       </DialogTrigger>
@@ -46,7 +52,7 @@ export function FormActions({ pending, submitLabel, onCancel }: { pending: boole
       <Button type="button" variant="outline" onClick={onCancel}>
         Hủy
       </Button>
-      <Button type="submit" loading={pending}>
+      <Button type="submit" loading={pending} loadingText="Đang lưu…">
         {submitLabel}
       </Button>
     </div>

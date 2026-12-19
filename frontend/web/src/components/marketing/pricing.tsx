@@ -6,38 +6,50 @@ import { getDataSource } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { Reveal } from "./reveal";
 
+/** Plans from subscription_plans (monthly price). The "pro" plan is the featured hero card. */
 export async function PricingPlans() {
   let plans;
   try {
     plans = await (await getDataSource()).listSubscriptionPlans();
   } catch {
-    return <p className="mt-8 rounded-xl border border-border bg-surface p-6 text-base text-muted-foreground-subtle">Bảng giá đang cập nhật.</p>;
+    return <p className="mt-8 rounded-2xl border border-border bg-surface p-6 text-base text-muted-foreground-subtle">Bảng giá đang cập nhật, vui lòng quay lại sau.</p>;
   }
   return (
-    // monthly price only (no yearly toggle on the landing page): the cards simply stagger in on scroll
-    <Reveal as="ul" group className="mt-8 grid gap-4 lg:grid-cols-3">
+    <Reveal as="ul" group className="mt-10 grid items-stretch gap-4 lg:grid-cols-3">
       {plans.map((p) => {
         const featured = p.code === "pro";
         return (
-          <li key={p.id} className={cn("flex flex-col rounded-2xl border bg-surface p-6 shadow-card", featured ? "border-2 border-secondary" : "border-border")}>
-            <h3 className="flex flex-wrap items-center justify-between gap-2 text-xl font-semibold text-foreground">
+          <li
+            key={p.id}
+            className={cn(
+              "motion-lift flex flex-col rounded-3xl p-6 sm:p-7",
+              featured ? "surface-hero lg:-my-3 lg:py-10" : "border border-border bg-surface shadow-card",
+            )}
+          >
+            <h3 className={cn("flex flex-wrap items-center justify-between gap-2 font-display text-2xl font-bold", featured ? "text-hero-foreground" : "text-primary")}>
               {p.name}
-              {featured ? <span className="rounded-full bg-secondary-soft px-2.5 py-1 text-[13px] font-semibold text-secondary-hover">Nhiều chủ trọ chọn</span> : null}
+              {featured ? (
+                <span className="rounded-full bg-window px-3 py-1 text-[13px] font-bold text-primary">Nhiều chủ trọ chọn</span>
+              ) : null}
             </h3>
-            <p className="mt-1 text-[15px] text-muted-foreground-subtle">{p.description}</p>
-            <p className="mt-5 flex items-baseline gap-1.5">
-              <span className="text-[32px] font-semibold tabular-nums text-foreground">{p.price_monthly_amount ? formatVND(p.price_monthly_amount) : "0 ₫"}</span>
-              <span className="text-[15px] text-muted-foreground">/tháng</span>
+            <p className={cn("mt-1 text-[15px]", featured ? "text-hero-muted" : "text-muted-foreground-subtle")}>{p.description}</p>
+            <p className="mt-6 flex items-baseline gap-1.5">
+              <span className={cn("font-display text-[40px] font-extrabold leading-none tracking-tight tabular-nums", featured ? "text-hero-foreground" : "text-foreground")}>
+                {p.price_monthly_amount ? formatVND(p.price_monthly_amount) : "0 ₫"}
+              </span>
+              <span className={cn("text-[15px]", featured ? "text-hero-muted" : "text-muted-foreground")}>/tháng</span>
             </p>
-            <ul className="mt-5 flex-1 space-y-2.5 text-[15px]">
+            <ul className="mt-6 flex-1 space-y-3 text-[15px]">
               {p.features.map((f) => (
                 <li key={f} className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 size-[18px] shrink-0 text-success-strong" aria-hidden />
-                  {f}
+                  <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", featured ? "bg-hero-foreground/20 text-hero-foreground" : "bg-success-soft text-success-strong")}>
+                    <Check className="size-3.5" aria-hidden />
+                  </span>
+                  <span className={featured ? "text-hero-foreground" : undefined}>{f}</span>
                 </li>
               ))}
             </ul>
-            <Link href="/register" className={cn(buttonVariants({ variant: featured ? "primary" : "secondary", size: "lg" }), "mt-6 w-full")}>
+            <Link href="/register" className={cn(buttonVariants({ variant: featured ? "hero" : "secondary", size: "lg" }), "mt-7 w-full")}>
               Chọn gói {p.name}
             </Link>
           </li>

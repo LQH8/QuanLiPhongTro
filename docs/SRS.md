@@ -1,4 +1,4 @@
-# SRS — Đặc tả yêu cầu phần mềm SmartHost AI
+# SRS — Đặc tả yêu cầu phần mềm Homi
 
 > Smart Rental Management System · Phiên bản 2.0 · 2026-12-07 · Trạng thái: Draft (cần ChatGPT/Codex review)
 > Hợp đồng dữ liệu: `packages/types/src/database.ts` · Thiết kế CSDL: [DATABASE_DESIGN.md](DATABASE_DESIGN.md)
@@ -6,7 +6,7 @@
 ## 1. Giới thiệu
 
 ### 1.1 Mục đích
-SmartHost AI là nền tảng SaaS quản lý nhà trọ thông minh gồm **Website** (Next.js) và **Mobile App** (Expo),
+Homi là nền tảng SaaS quản lý nhà trọ thông minh gồm **Website** (Next.js) và **Mobile App** (Expo),
 dùng chung một backend Supabase. Chủ nhà quản lý khu trọ, tòa nhà, phòng, người thuê, hợp đồng, điện nước,
 dịch vụ, hóa đơn, thanh toán, sửa chữa, nhân viên; người thuê xem hóa đơn, thanh toán QR và gửi yêu cầu sửa chữa.
 
@@ -32,7 +32,7 @@ dịch vụ, hóa đơn, thanh toán, sửa chữa, nhân viên; người thuê 
 |---|---|---|
 | `SUPER_ADMIN` | Quản trị nền tảng: tài khoản, xác minh chủ nhà, gói dịch vụ, nhật ký | `/admin/*` |
 | `OWNER` | Chủ nhà trọ, toàn quyền trên dữ liệu `owner_id` của mình | `/dashboard/*` |
-| `MANAGER` | Quản lý khu nhà, được OWNER mời; phạm vi theo `employee_assignments` | `/dashboard/*` (giới hạn) |
+| `MANAGER` | Quản lý, được OWNER mời; vận hành mọi khu trọ của chủ nhà, trừ nhân viên / gói dịch vụ / cài đặt | `/dashboard/*` (giới hạn) |
 | `STAFF` | Nhân viên: ghi chỉ số, xử lý sửa chữa, xem phòng/người thuê được gán | `/dashboard/*` (giới hạn) |
 | `TENANT` | Người thuê: chỉ thấy dữ liệu của chính mình | `/portal/*`, Mobile App |
 

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { SignInForm } from "@/components/forms/auth-forms";
+import { AuthSwitchLink, SignInForm } from "@/components/forms/auth-forms";
 import { AuthConfigNotice } from "@/components/shared/config-notice";
 import { isDemoMode } from "@/lib/env";
+import { AuthHeading, OrDivider } from "../auth-heading";
 import { DemoLogin } from "../demo-login";
 
 export const metadata = { title: "Đăng nhập" };
@@ -10,18 +11,23 @@ export const metadata = { title: "Đăng nhập" };
 export default function LoginPage() {
   const demo = isDemoMode();
   return (
-    <div className="space-y-6">
-      <h1 className="text-[28px] font-semibold text-foreground">Đăng nhập</h1>
-      {demo ? <DemoLogin /> : null}
+    <div className="space-y-5 lg:space-y-4">
+      <AuthHeading title="Chào mừng trở lại" sub="Đăng nhập để quản lý khu trọ hoặc xem hóa đơn của bạn." />
+      {demo ? (
+        <>
+          <DemoLogin />
+          <OrDivider>hoặc đăng nhập bằng email</OrDivider>
+        </>
+      ) : null}
       <AuthConfigNotice />
       <Suspense>
         <SignInForm />
       </Suspense>
       <p className="text-center text-[15px] text-muted-foreground-subtle">
         Chưa có tài khoản?{" "}
-        <Link href="/register" className="font-semibold text-secondary hover:underline">
-          Đăng ký
-        </Link>
+        <Suspense fallback={<Link href="/register" className="font-bold text-secondary hover:underline">Đăng ký miễn phí</Link>}>
+          <AuthSwitchLink to="/register">Đăng ký miễn phí</AuthSwitchLink>
+        </Suspense>
       </p>
     </div>
   );

@@ -1,4 +1,4 @@
-# DATABASE_DESIGN.md — SmartHost AI
+# DATABASE_DESIGN.md — Homi
 
 > Thiết kế cơ sở dữ liệu **chính thức**. Nguồn sự thật theo thứ tự: `backend/supabase/migrations/*.sql` (đã chạy) →
 > tài liệu này → `packages/types/src/database.ts` (kiểu TypeScript phải khớp migration).
@@ -24,7 +24,7 @@
 ### Danh tính, phân quyền, gói dịch vụ
 | Bảng | Mục đích | Ràng buộc chính |
 |---|---|---|
-| `profiles` | 1–1 với `auth.users` (họ tên, email, SĐT) | tạo bởi trigger `on_auth_user_created` |
+| `profiles` | 1–1 với `auth.users` (họ tên, email, SĐT); `locked_at`, `locked_reason`, `locked_by` = SUPER_ADMIN khóa tài khoản chủ nhà | tạo bởi trigger `on_auth_user_created`; khóa/mở **chỉ** qua `admin_set_owner_lock` (lý do 5–500 ký tự, `locked_at`/`locked_reason`/`locked_by` cùng rỗng hoặc cùng có) |
 | `user_roles` | Vai trò nền tảng: SUPER_ADMIN, OWNER, MANAGER, STAFF, TENANT | `unique (user_id, role)`; client không ghi được |
 | `subscription_plans` | Gói free / pro / business + giới hạn | dữ liệu tham chiếu trong migration 1100 |
 | `subscriptions` | Gói của từng chủ nhà | tối đa 1 gói "sống" / chủ nhà |
@@ -47,6 +47,7 @@
 | `tenants` | Người thuê; `user_id` khi có tài khoản portal | CCCD: chỉ `id_number_hash` (HMAC) + `id_number_last4`; có hash thì bắt buộc `id_consent_at` |
 | `rental_contracts` | Hợp đồng thuê | **exclusion constraint**: không trùng thời gian hợp đồng `active` trên cùng phòng; `end_date > start_date` |
 | `contract_tenants` | Người ở cùng hợp đồng | PK `(contract_id, tenant_id)` |
+| `contract_requests` | Người thuê gửi chủ nhà: `renewal` (gia hạn — `desired_date` = ngày hết hạn mới) / `move_out` (báo chuyển đi — ngày trả phòng); `status` pending → accepted / declined | FK kép `(owner_id, contract_id)`, `(owner_id, tenant_id)`; tối đa 1 yêu cầu `pending` mỗi (hợp đồng, loại); không có quyền ghi trực tiếp — chỉ qua `create_contract_request` / `respond_contract_request`; RLS đọc: OWNER/MANAGER của chủ nhà, người thuê của chính mình |
 
 ### Điện nước, dịch vụ, hóa đơn, thanh toán
 | Bảng | Mục đích | Ràng buộc chính |
@@ -64,7 +65,7 @@
 ### Vận hành, nhật ký, AI
 | Bảng | Mục đích |
 |---|---|
-| `maintenance_requests` | Yêu cầu sửa chữa (người thuê hoặc nhân viên tạo); ảnh trong bucket riêng tư |
+| `maintenance_requests` | Yêu cầu sửa chữa (người thuê hoặc nhân viên tạo); ảnh trong bucket riêng tư. Đánh giá 1–5 sao: `rating`, `rating_comment` (≤ 500), `rated_at`, `rated_by` — chỉ qua `rate_maintenance_request` (trigger `guard_maintenance_rating` chặn client sửa các cột này) |
 | `notifications` | Thông báo in-app/email/push/Zalo (outbox); người nhận chỉ được sửa `read_at`, `status` |
 | `audit_logs` | Nhật ký bất biến cho `invoices`, `payments`, `rental_contracts`, `bank_accounts` (trigger) |
 | `ai_conversations`, `ai_messages` | Lịch sử trợ lý AI theo người dùng; client chỉ ghi được tin nhắn `role='user'` |
@@ -74,6 +75,7 @@
 |---|---|---|
 | `auth_events` | Nhật ký xác thực (chỉ backend ghi) | bất biến; admin + chính chủ đọc |
 | `telemetry_events` | Telemetry client (best effort) | idempotent theo `event_id`; chỉ admin đọc |
+| `cron_runs` | Nhật ký mỗi lần chạy tác vụ định kỳ (`job_name`, `status` running/succeeded/failed, `rows_affected`, `error` ngắn) | chỉ server (secret key) ghi; chỉ SUPER_ADMIN đọc; không chứa dữ liệu chủ nhà |
 | `tenant_invitations` | Lời mời liên kết tài khoản cổng thông tin cho người thuê | 1 lời mời `pending`/người thuê; hết hạn 14 ngày; chỉ ghi qua `invite_tenant_account` / `accept_tenant_invitation`; OWNER/MANAGER đọc |
 
 Vector store cho RAG (pgvector) **chưa** có trong migration — thêm ở Phase 6 bằng migration riêng.
@@ -90,6 +92,7 @@ Hàm trợ giúp trong schema `private` (không expose qua API), `SECURITY DEFIN
 | `private.can_access_room(owner_id, room_id)` | như trên, theo phòng |
 | `private.my_tenant_ids()` / `my_contract_ids()` / `my_room_ids()` | dữ liệu người thuê của chính user đăng nhập |
 | `private.is_tenant_of_owner(owner_id)` | user là người thuê của chủ đó (đọc tài khoản ngân hàng để hiện QR, tải ảnh sửa chữa) |
+| `private.owner_is_locked(owner_id)` | chủ nhà bị SUPER_ADMIN khóa. `has_owner_access`, `can_access_property`, `accessible_owner_ids`, `staff_property_ids`, `staff_room_ids` (bản 20261216000700) trả **false/rỗng** khi chủ nhà bị khóa → chủ nhà và mọi nhân viên mất toàn bộ quyền phía quản lý; quyền người thuê (`my_*_ids`) không đổi. Migration sau thay các hàm này **phải giữ** điều kiện khóa |
 
 Ma trận tóm tắt (R = đọc, W = ghi trực tiếp, F = chỉ qua hàm):
 
@@ -133,11 +136,36 @@ Lỗi nghiệp vụ: `errcode P0001` + message là mã ổn định; thiếu quy
 | `accept_tenant_invitation(invitation_id)` | chính người thuê (email đã xác thực khớp) | gán `tenants.user_id`, cấp vai trò TENANT; `link_tenant_account()` đã bị thu hồi quyền |
 | `my_pending_invitations()` | mọi user | lời mời gửi tới email đã xác thực của chính mình (nhân viên + người thuê) |
 | `review_owner_verification(id, decision, reason)` | SUPER_ADMIN | |
-| `admin_platform_overview()`, `admin_list_owners()` | SUPER_ADMIN | số liệu tổng, không trả dữ liệu cá nhân người thuê |
+| `admin_platform_overview()`, `admin_list_owners()` | SUPER_ADMIN | số liệu tổng, không trả dữ liệu cá nhân người thuê; `admin_list_owners` trả thêm `locked_at`, `locked_reason` |
+| `create_contract_request(contract, type, desired_date, note)` | người thuê đang ở hợp đồng (`contract_tenants.left_at is null`) | `CONTRACT_NOT_FOUND` (không lộ hợp đồng người khác), `CONTRACT_NOT_ACTIVE`, `INVALID_DATE` (gia hạn ≤ ngày hết hạn; chuyển đi trước hôm nay), `CONTRACT_REQUEST_PENDING`; thông báo chủ nhà (`contract_request`) |
+| `respond_contract_request(request, decision, note)` | OWNER, MANAGER | chỉ từ `pending` (`INVALID_STATE`); thông báo người thuê. Không tự đổi hợp đồng — chủ nhà gia hạn/chấm dứt bằng hàm hợp đồng |
+| `rate_maintenance_request(request, rating, comment)` | người thuê đã báo (hoặc là `tenant_id` của yêu cầu) | `MAINTENANCE_NOT_FOUND` (của người khác), `MAINTENANCE_NOT_COMPLETED` (chưa resolved/closed), `MAINTENANCE_ALREADY_RATED` (chỉ 1 lần); thông báo chủ nhà |
+| `my_account_lock()` | mọi user | trạng thái khóa của chủ nhà mà user thuộc về (chính mình hoặc chủ thuê mình); lý do chỉ trả cho chính chủ nhà |
+| `admin_set_owner_lock(owner, locked, reason)` | SUPER_ADMIN | lý do bắt buộc (`INVALID_INPUT`); không khóa SUPER_ADMIN (`OWNER_NOT_FOUND`); `INVALID_STATE` nếu không đổi gì; ghi `audit_logs` `account.locked` / `account.unlocked` kèm lý do. Không xóa dữ liệu, không hủy phiên Auth — phiên còn hạn vẫn không đọc/ghi được gì vì RLS |
+| `admin_system_monitoring(days)` | SUPER_ADMIN | jsonb: webhook theo trạng thái + 50 sự kiện lỗi/chưa khớp gần nhất (**không** trả nội dung chuyển khoản/payload, số tài khoản chỉ 4 số cuối), AI (tin nhắn, token theo ngày từ `ai_messages`), cron (lần chạy gần nhất mỗi job, lỗi) |
+| `match_webhook_event(event, invoice, note)` | OWNER, MANAGER của chủ nhà sở hữu giao dịch | Ghép tay giao dịch SePay `unmatched`/`manual`/`overpaid`. Khóa event `FOR UPDATE`; event phải là tiền vào (`EVENT_NOT_MATCHABLE`); đã có payment `confirmed` gắn event → `EVENT_ALREADY_MATCHED`; hóa đơn phải cùng chủ nhà (khác chủ/không tồn tại → `FORBIDDEN`) và còn nợ ở `issued/partially_paid/overdue` (`INVOICE_NOT_PAYABLE`). Ghi tiền qua `private.apply_payment_core` — cùng đường với `apply_payment` (trần số tiền, idempotency theo (event, hóa đơn), cập nhật `match_status`, `overpaid` khi thừa). Audit `payment_webhook_events.manual_match` |
+| `dismiss_webhook_event(event, reason)` | OWNER, MANAGER | đánh dấu `ignored` (giao dịch không phải tiền phòng), lý do ≥ 3 ký tự, không áp dụng khi đã có payment `confirmed`; audit `payment_webhook_events.dismiss` |
+| `renew_rental_contract(contract, new_end_date, rent?, deposit?, note)` | OWNER, MANAGER | **gia hạn tại chỗ** (xem dưới); chỉ hợp đồng `active` (`CONTRACT_NOT_ACTIVE`), ngày mới > ngày hết hạn cũ (`RENEWAL_END_DATE_INVALID`), tối đa +10 năm; trùng lịch phòng → `ROOM_NOT_AVAILABLE`; audit `rental_contracts.renew` (trước/sau); thông báo người thuê `contract_renewed` |
+| `set_employee_locked(employee, locked, reason)` | OWNER | khóa: `status = disabled`, `disabled_at`, `disabled_reason` (bắt buộc ≥ 3 ký tự); mở: về `active` (đã nhận lời mời) hoặc `invited`; kích hoạt lại vẫn qua `enforce_plan_limit_reactivate`; audit `employees.lock` / `employees.unlock`; thông báo nhân viên |
+| `set_utility_rate(owner, property?, type, model, price?, tiers?, effective_from)` | OWNER, MANAGER | bậc thang kiểm bằng `private.valid_utility_tiers` (liên tục từ 0, số nguyên, chỉ bậc cuối mở, 1–10 bậc — `INVALID_TIERS`); cùng ngày bắt đầu → cập nhật tại chỗ, khác → đóng giá cũ (`effective_to = effective_from` mới) rồi thêm dòng mới; giá cũ giữ cho kỳ trước; audit `utility_rates.set` |
+| `save_services(owner, services jsonb, apply_to_all_rooms)` | OWNER, MANAGER | upsert theo `(owner_id, code)`, chỉ `fixed`/`per_person`; tùy chọn gắn vào mọi phòng (`room_services`, không ghi đè giá riêng); audit `services.save` |
+| `save_bank_account(owner, bin, code, name, number, holder, make_default)` | OWNER | tài khoản đã thuộc chủ nhà khác → `BANK_ACCOUNT_TAKEN`; chỉ một tài khoản mặc định; tên chủ tài khoản viết hoa |
 
-Trigger: `set_updated_at` (mọi bảng có `updated_at`), `handle_new_user` (chỉ nhận `account_type` OWNER/TENANT từ metadata — **không bao giờ** SUPER_ADMIN), `enforce_plan_limit` (rooms, properties, employees — khi INSERT) + `enforce_plan_limit_reactivate` (khi archived→active, disabled→invited/active — SEC-007), `guard_room_status`, `audit` (bảng tài chính + `rooms`), `audit_logs_immutable`, `reading_attribution` (`recorded_by`/`confirmed_by` do server đặt; chỉ OWNER/MANAGER xác nhận được — SEC-010), `sync_profile_email` trên `auth.users` (email hồ sơ chỉ đổi theo Supabase Auth — SEC-009).
+Doanh thu nền tảng (trang `/admin`): **MRR** = Σ giá tháng của gói của các subscription `active` (gói năm: `round(giá năm / 12)` khi kỳ ≥ 300 ngày); `trialing` = 0; `past_due` tách riêng thành "có nguy cơ mất". ARR = MRR × 12. Công thức duy nhất: `packages/shared/src/platform-revenue.ts` (`computePlatformRevenue`). Tiền phòng người thuê trả chủ nhà (GMV) **không** phải doanh thu Homi, chỉ hiển thị phụ. Chi phí AI ước tính = token × đơn giá giả định (`AI_COST_ASSUMPTION`), không phải hóa đơn thật.
 
-Quyền cột (SEC-001/002/009): `employees` — client chỉ ghi `owner_id, full_name, email, phone, role` (insert) và `full_name, phone, role, status` (update); `tenants.user_id` không ghi được từ client; `profiles` chỉ cập nhật `full_name, phone, avatar_url`.
+Ghép tay SePay (20261216000100): `apply_payment` được tách thành `private.apply_payment_core` (logic tiền, **không** cấp EXECUTE cho anon/authenticated/service_role) + vỏ `public.apply_payment` (kiểm tra đầu vào và quyền như trước). Chỉ hai hàm SECURITY DEFINER `apply_payment` và `match_webhook_event` gọi lõi, nên `paid_amount` vẫn chỉ đổi qua một đường. Hàng đợi trên trang Thanh toán: event `transfer_type = 'in'`, `amount > 0`, `match_status in (unmatched, manual, overpaid)` và chưa có payment `confirmed` (index `payment_webhook_events_queue_idx`).
+
+Gia hạn hợp đồng (20261216000200) — **tại chỗ**, không tạo hợp đồng kế tiếp: cập nhật `end_date` (và tùy chọn `rent_amount`/`deposit_amount`) trên cùng dòng `rental_contracts`. Lý do: hóa đơn, `contract_tenants`, yêu cầu của người thuê và cổng người thuê đều gắn theo `contract_id` — giữ nguyên id thì không phải chuyển người ở ghép, không đứt lịch sử nợ, không có hai hợp đồng `active` chồng nhau trên một phòng. Lịch sử thay đổi nằm ở `audit_logs` (`rental_contracts.renew`, trước/sau + ghi chú). Giá thuê mới áp dụng cho các hóa đơn được tạo **sau** khi gia hạn; hóa đơn đã tạo không đổi.
+
+Khóa nhân viên (20261216000300): cột `employees.disabled_at timestamptz`, `employees.disabled_reason text` (3–300 ký tự). Trạng thái chỉ đổi qua `set_employee_locked` — quyền UPDATE cột `status` của `authenticated` bị thu hồi (còn `full_name, phone, role`). Mọi helper RLS (`has_owner_access`, `can_access_property`, `accessible_owner_ids`, `staff_property_ids`, `staff_room_ids`) chỉ tính `employees.status = 'active'`, nên nhân viên bị khóa mất phạm vi ngay ở câu lệnh kế tiếp (không cần hủy phiên Auth); web session cũng chỉ nhận MANAGER/STAFF từ bản ghi `active`.
+
+Thiết lập lần đầu (20261216000400, `/onboarding/setup` bước 3–4): `set_utility_rate`, `save_services`, `save_bank_account` — nhận `p_owner_id` từ server (session) và tự kiểm quyền, khóa `private.lock_owner` khi đổi bảng giá để tránh hai dòng chồng thời gian.
+
+Realtime: `public.invoices` nằm trong publication `supabase_realtime` (20261216000900). Supabase Realtime áp dụng RLS SELECT của người đăng ký → người thuê chỉ nhận thay đổi hóa đơn của mình (hook `useInvoiceStatus` trên trang hóa đơn cổng người thuê).
+
+Trigger: `set_updated_at` (mọi bảng có `updated_at`), `handle_new_user` (chỉ nhận `account_type` OWNER/TENANT từ metadata — **không bao giờ** SUPER_ADMIN; `EMPLOYEE` = nhân viên được mời, tạo tài khoản **không vai trò**, MANAGER/STAFF chỉ có khi `accept_employee_invite`), `enforce_plan_limit` (rooms, properties, employees — khi INSERT) + `enforce_plan_limit_reactivate` (khi archived→active, disabled→invited/active — SEC-007), `guard_room_status`, `audit` (bảng tài chính + `rooms`), `audit_logs_immutable`, `reading_attribution` (`recorded_by`/`confirmed_by` do server đặt; chỉ OWNER/MANAGER xác nhận được — SEC-010), `sync_profile_email` trên `auth.users` (email hồ sơ chỉ đổi theo Supabase Auth — SEC-009).
+
+Quyền cột (SEC-001/002/009): `employees` — client chỉ ghi `owner_id, full_name, email, phone, role` (insert) và `full_name, phone, role` (update; `status` chỉ qua `set_employee_locked` từ 20261216000300); `tenants.user_id` không ghi được từ client; `profiles` chỉ cập nhật `full_name, phone, avatar_url`.
 Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST được lưu ở `metadata.client_reported` (chỉ để đối chiếu, **không tin cậy**); cột `ip/user_agent/request_id` không còn được điền từ header của client.
 
 ## 5. Storage (đều private)
@@ -168,6 +196,15 @@ Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST 
 | `20261208000100_observability_and_rate_limits` | auth_events, telemetry_events, rate limit, audit có trace |
 | `20261208000200_rls_performance` | policy SELECT dạng InitPlan (đánh giá 1 lần/câu lệnh) |
 | `20261208000300_security_hardening` | bảng `tenant_invitations` + luồng mời/chấp nhận, quyền cột, STAFF theo phòng, storage theo phòng, plan limit khi kích hoạt lại, người ở ghép rời đi, attribution chỉ số, audit header (SEC-001…015) — có khối ROLLBACK |
+| `20261216000100_payment_manual_matching` | `private.apply_payment_core`, `apply_payment` (vỏ), `match_webhook_event`, `dismiss_webhook_event`, index hàng đợi ghép tay |
+| `20261216000200_contract_renewal` | `renew_rental_contract` (gia hạn tại chỗ) |
+| `20261216000300_employee_lock` | `employees.disabled_at/disabled_reason`, thu hồi UPDATE `status`, `set_employee_locked` |
+| `20261216000400_onboarding_setup` | `private.valid_utility_tiers`, `set_utility_rate`, `save_services`, `save_bank_account` |
+| `20261216000500_contract_requests` | bảng `contract_requests` + `create_contract_request` / `respond_contract_request` |
+| `20261216000600_maintenance_ratings` | cột đánh giá trên `maintenance_requests` + trigger chặn client + `rate_maintenance_request` |
+| `20261216000700_owner_account_lock` | cột khóa trên `profiles`, `owner_is_locked`, thay các helper RLS (thêm điều kiện khóa), `current_session_context` (+`owner_locked`), `my_account_lock`, `admin_set_owner_lock`, `admin_list_owners` |
+| `20261216000800_platform_admin_monitoring` | audit `subscription_plans`, bảng `cron_runs`, `admin_system_monitoring` |
+| `20261216000900_realtime_invoices` | thêm `invoices` vào publication `supabase_realtime` |
 
 Quy tắc:
 1. Không sửa migration đã áp dụng ở môi trường dùng chung — viết migration mới (`npm run supabase -- migration new <ten>`).
@@ -188,4 +225,4 @@ Giới hạn của PGlite: không kiểm được PostgREST (schema được exp
 
 ## 8. Dev seed
 
-`backend/supabase/seed.sql` (chỉ local): chủ nhà `chunha.dev@smarthost.local`, người thuê `nguoithue.dev@smarthost.local`, mật khẩu `SmartHost@123`; 1 khu, 1 tòa, 3 phòng, 1 hợp đồng, 1 hóa đơn đã phát hành. Chạy lại không tạo trùng.
+`backend/supabase/seed.sql` (chỉ local): chủ nhà `chunha.dev@smarthost.local`, người thuê `nguoithue.dev@smarthost.local`, mật khẩu `Homi@123`; 1 khu, 1 tòa, 3 phòng, 1 hợp đồng, 1 hóa đơn đã phát hành. Chạy lại không tạo trùng.

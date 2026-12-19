@@ -1,4 +1,4 @@
-# SmartHost AI — QA Report
+# Homi — QA Report
 
 > Báo cáo kiểm thử thực tế. Chỉ ghi kết quả đã chạy; **FIXED** chỉ dùng sau khi đã tái hiện lại và xác minh.
 > Lượt kiểm thử #1 · 2026-12-07 · Người kiểm thử: Claude Code (QA tự động + thao tác trình duyệt)
@@ -108,7 +108,7 @@ Bảng dữ liệu chuyển sang dạng thẻ trên mobile; nút "Lập hóa đ�
 | BUG-002 | Header landing tràn ngang ở màn hình 360px | Landing (web) | MEDIUM | FIXED |
 | BUG-003 | Trang hóa đơn không thuộc quyền trả HTTP 200 thay vì 404 | Tenant portal | LOW | WONTFIX (hành vi framework) |
 | BUG-004 | Icon "sparkle" trang trí ở hero landing (vi phạm brand) | Landing (web) | LOW | FIXED |
-| BUG-005 | Logo "SmartHost AI" xuống dòng ở 360px (hồi quy từ BUG-002) | Layout (web) | LOW | FIXED |
+| BUG-005 | Logo "Homi" xuống dòng ở 360px (hồi quy từ BUG-002) | Layout (web) | LOW | FIXED |
 
 ### BUG-001 — Nút "Tạo hợp đồng" biến mất khi chưa đủ điều kiện
 - **Module / Mức độ:** Hợp đồng · LOW (khả năng khám phá)
@@ -149,7 +149,7 @@ Bảng dữ liệu chuyển sang dạng thẻ trên mobile; nút "Lập hóa đ�
 
 ### BUG-005 — Logo xuống dòng ở 360px (hồi quy từ BUG-002)
 - **Module / Mức độ:** Layout · LOW (thẩm mỹ nhận diện thương hiệu)
-- **Tái hiện:** sau khi sửa BUG-002, ảnh chụp `/` ở 360px cho thấy chữ "SmartHost AI" bị ngắt hai dòng.
+- **Tái hiện:** sau khi sửa BUG-002, ảnh chụp `/` ở 360px cho thấy chữ "Homi" bị ngắt hai dòng.
 - **Nguyên nhân:** chữ logo co lại khi nhóm nút chiếm chỗ; thiếu `whitespace-nowrap`/`shrink-0`.
 - **File đã sửa:** `frontend/web/src/components/layout/logo.tsx`
 - **Kiểm thử lại:** ảnh chụp 360px — logo một dòng, `scrollWidth = 360`; `responsive.spec` 31/31 pass (hồi quy mọi kích thước).

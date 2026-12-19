@@ -32,7 +32,21 @@ export const roomInputSchema = z.object({
 });
 export type RoomInput = z.input<typeof roomInputSchema>;
 
+/** Edit forms: `{ id, data }` so the create schema is reused unchanged (building is not movable — see updateRoom). */
+export const propertyUpdateSchema = z.object({ propertyId: uuidSchema, data: propertyInputSchema });
+export type PropertyUpdateInput = z.input<typeof propertyUpdateSchema>;
+
+export const roomUpdateSchema = z.object({ roomId: uuidSchema, data: roomInputSchema });
+export type RoomUpdateInput = z.input<typeof roomUpdateSchema>;
+
 export const roomStatusUpdateSchema = z.object({
   roomId: uuidSchema,
   status: z.enum(["vacant", "reserved", "maintenance"]), // "occupied" is set by contract activation only
 });
+
+/** Printed room QR card. The raw token is generated server-side; only its sha256 is stored. */
+export const roomQrCreateSchema = z.object({
+  roomId: uuidSchema,
+  purpose: z.enum(["room_info", "tenant_onboarding", "maintenance_report"]).default("room_info"),
+});
+export type RoomQrCreateInput = z.input<typeof roomQrCreateSchema>;

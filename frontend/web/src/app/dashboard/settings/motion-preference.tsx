@@ -44,7 +44,7 @@ export function MotionPreferenceControl() {
         role="radiogroup"
         aria-labelledby="motion-pref-label"
         aria-describedby="motion-pref-hint"
-        className="mt-3 inline-flex rounded-full border border-border bg-surface-muted p-1"
+        className="mt-3 inline-flex rounded-2xl bg-surface-muted p-1"
         onKeyDown={(e) => {
           const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
           if (!step) return;
@@ -66,15 +66,15 @@ export function MotionPreferenceControl() {
               tabIndex={active ? 0 : -1}
               onClick={() => choose(i)}
               className={cn(
-                "motion-press relative min-h-10 min-w-20 rounded-full px-4 text-[15px] font-medium outline-offset-2",
-                active ? "text-foreground" : "text-muted-foreground-subtle hover:text-foreground",
+                "motion-press relative min-h-11 min-w-20 rounded-xl px-4 text-[15px] font-semibold outline-offset-2",
+                active ? "text-secondary-hover" : "text-muted-foreground-subtle hover:text-foreground",
               )}
             >
               {active ? (
                 <motion.span
                   layoutId="motion-pref-pill"
                   aria-hidden
-                  className="absolute inset-0 rounded-full border border-border bg-surface shadow-card"
+                  className="absolute inset-0 rounded-xl bg-surface shadow-card"
                   transition={picked ? { duration: duration.base / 1000, ease: bezier.standard } : { duration: 0 }}
                 />
               ) : null}

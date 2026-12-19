@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@google/genai": "^3.9.0",
     "@hookform/resolvers": "latest",
     "@smarthost/api-client": "*",
     "@smarthost/config": "*",
@@ -50,6 +52,7 @@
     "jsdom": "latest",
     "@testing-library/react": "latest",
     "@testing-library/jest-dom": "latest",
-    "@playwright/test": "latest"
+    "@playwright/test": "latest",
+    "@axe-core/playwright": "^4.14.1"
   }
 }

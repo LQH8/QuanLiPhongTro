@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * SmartHost AI — database attack suite (red team, phase 1). Runs entirely in PGlite (no network, no real data).
+ * Homi — database attack suite (red team, phase 1). Runs entirely in PGlite (no network, no real data).
  *
  * Applies every migration in backend/supabase/migrations on the minimal Supabase shim, builds fixtures for
  * Owner A (pro), Owner B (free), Owner C (pro, the attacker), Tenant A/B/C, Staff of A (property P1 only),
@@ -62,7 +62,7 @@ async function attack(id, title, fn, { sec = null, kind = "attack" } = {}) {
 }
 
 // ── setup ───────────────────────────────────────────────────────────────────
-out("SmartHost AI — DB attack suite (PGlite)\n");
+out("Homi — DB attack suite (PGlite)\n");
 await db.exec(SHIM);
 for (const f of await migrationFiles()) {
   try {

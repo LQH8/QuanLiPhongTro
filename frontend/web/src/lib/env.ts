@@ -16,7 +16,12 @@ export const serverEnvSchema = z.object({
   ID_NUMBER_HMAC_KEY: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
   /** Separate key for hashing emails in auth logs (never reuse ID_NUMBER_HMAC_KEY for another purpose). */
   LOG_HMAC_KEY: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
+  /** Assistant provider. Unset: Gemini when GEMINI_API_KEY is set, otherwise Claude (see lib/ai/client.ts). */
+  AI_PROVIDER: z.preprocess(emptyToUndefined, z.enum(["gemini", "anthropic"]).optional()),
+  GEMINI_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Model id for the assistant (gemini-… or claude-…, must match the provider). Unset: the provider default. */
+  AI_MODEL_DEFAULT: z.preprocess(emptyToUndefined, z.string().regex(/^(claude|gemini)-[a-z0-9.-]+$/).optional()),
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
@@ -54,6 +59,19 @@ export function isSupabaseConfigured(env: ServerEnv = serverEnv()): boolean {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }
 
+export type AiProvider = "gemini" | "anthropic";
+
+/** Explicit AI_PROVIDER wins; otherwise Gemini when its key is set, else Claude. */
+export function aiProviderOf(env: ServerEnv = serverEnv()): AiProvider {
+  if (env.AI_PROVIDER) return env.AI_PROVIDER;
+  return env.GEMINI_API_KEY ? "gemini" : "anthropic";
+}
+
+/** Name of the key the chosen provider needs (shown to admins when it is missing). */
+export function aiKeyName(env: ServerEnv = serverEnv()): "GEMINI_API_KEY" | "ANTHROPIC_API_KEY" {
+  return aiProviderOf(env) === "gemini" ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY";
+}
+
 export function isAiConfigured(env: ServerEnv = serverEnv()): boolean {
-  return Boolean(env.ANTHROPIC_API_KEY);
+  return aiProviderOf(env) === "gemini" ? Boolean(env.GEMINI_API_KEY) : Boolean(env.ANTHROPIC_API_KEY);
 }

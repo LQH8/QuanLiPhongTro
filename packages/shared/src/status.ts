@@ -3,7 +3,10 @@
  * from @smarthost/config — status is never shown by color alone (always with the label).
  */
 import type {
+  ContractRequestStatus,
+  ContractRequestType,
   ContractStatus,
+  CronRunStatus,
   EmployeeStatus,
   InvoiceStatus,
   MaintenancePriority,
@@ -15,6 +18,7 @@ import type {
   AppRole,
   MaintenanceCategory,
   PaymentMethod,
+  PropertyStatus,
   UtilityType,
 } from "@smarthost/types";
 
@@ -25,9 +29,11 @@ export interface StatusMeta {
 }
 
 export const ROOM_STATUS: Record<RoomStatus, StatusMeta> = {
-  vacant: { label: "Còn trống", tone: "info" },
+  // One name + tone per status everywhere (web chips/tiles/tables/legend, mobile): vacant grey, occupied emerald,
+  // deposit amber, maintenance ruby (+ wrench icon) — ruby keeps "Bảo trì" clearly apart from amber "Đã cọc".
+  vacant: { label: "Trống", tone: "neutral" },
   occupied: { label: "Đang thuê", tone: "success" },
-  reserved: { label: "Đã đặt cọc", tone: "warning" },
+  reserved: { label: "Đã cọc", tone: "info" }, // sky: clearly apart from coral "Còn nợ" on a projector
   maintenance: { label: "Bảo trì", tone: "danger" },
 };
 
@@ -118,4 +124,42 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
 export const UTILITY_LABEL: Record<UtilityType, { label: string; unit: string }> = {
   electricity: { label: "Điện", unit: "kWh" },
   water: { label: "Nước", unit: "m³" },
+};
+
+export const PROPERTY_STATUS: Record<PropertyStatus, StatusMeta> = {
+  active: { label: "Đang hoạt động", tone: "success" },
+  archived: { label: "Đã lưu trữ", tone: "neutral" },
+};
+
+/** Renter's residency on the owner's tenant list: has an active contract or not (derived, not a DB enum). */
+export type TenantResidency = "renting" | "none";
+export const TENANT_RESIDENCY: Record<TenantResidency, StatusMeta> = {
+  renting: { label: "Đang thuê", tone: "success" },
+  none: { label: "Không có hợp đồng", tone: "neutral" },
+};
+
+export const CRON_STATUS: Record<CronRunStatus, StatusMeta> = {
+  running: { label: "Đang chạy", tone: "info" },
+  succeeded: { label: "Thành công", tone: "success" },
+  failed: { label: "Lỗi", tone: "danger" },
+};
+
+export const CONTRACT_REQUEST_TYPE_LABEL: Record<ContractRequestType, string> = {
+  renewal: "Gia hạn hợp đồng",
+  move_out: "Báo chuyển đi",
+};
+
+export const CONTRACT_REQUEST_STATUS: Record<ContractRequestStatus, StatusMeta> = {
+  pending: { label: "Chờ chủ nhà phản hồi", tone: "warning" },
+  accepted: { label: "Chủ nhà đã đồng ý", tone: "success" },
+  declined: { label: "Chủ nhà chưa đồng ý", tone: "danger" },
+};
+
+/** Star labels for the 1–5 repair rating (screen readers + caption under the stars). */
+export const RATING_LABEL: Record<1 | 2 | 3 | 4 | 5, string> = {
+  1: "Rất tệ",
+  2: "Chưa tốt",
+  3: "Tạm được",
+  4: "Tốt",
+  5: "Rất tốt",
 };

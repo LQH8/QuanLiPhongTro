@@ -5,6 +5,8 @@ import type {
   AuditLog,
   BankAccount,
   Building,
+  ContractRequest,
+  CronRun,
   Employee,
   Floor,
   Invoice,
@@ -25,7 +27,7 @@ import type {
   ISODateTime,
   UUID,
 } from "./database";
-import type { AppRole, InvoiceStatus, RoomStatus, UtilityType } from "./enums";
+import type { AppRole, InvoiceStatus, RoomStatus, UtilityType, WebhookMatchStatus } from "./enums";
 
 export interface SessionUser {
   id: UUID;
@@ -34,6 +36,11 @@ export interface SessionUser {
   roles: AppRole[];
   /** For OWNER: own id. For MANAGER/STAFF: employer's owner id. Null for TENANT / SUPER_ADMIN. */
   ownerId: UUID | null;
+  /**
+   * True when the owner context (own OWNER account or employer) was locked by a platform admin. The session then carries
+   * no owner-side roles and ownerId = null; owner-side pages show the "account locked" screen.
+   */
+  accountLocked?: boolean;
 }
 
 export interface KpiDelta {
@@ -122,6 +129,8 @@ export interface TenantListItem extends Tenant {
   propertyName: string | null;
   activeContractId: UUID | null;
   outstandingAmount: number;
+  /** Email of a pending, unexpired portal/app invitation (null if none). Account linked ⇔ `user_id` is set. */
+  pendingInvitationEmail: string | null;
 }
 
 export interface ContractListItem extends RentalContract {
@@ -153,6 +162,8 @@ export interface InvoiceDetail extends InvoiceListItem {
   tenantPhone: string;
   buildingName: string;
   bankAccount: BankAccount | null;
+  /** Days to pay after issue, from the contract (rental_contracts.payment_due_days); null = contract not found. */
+  paymentDueDays: number | null;
 }
 
 export interface PaymentListItem extends Payment {
@@ -211,6 +222,9 @@ export interface OwnerAccountListItem {
   propertyCount: number;
   roomCount: number;
   createdAt: ISODateTime;
+  /** Set when a platform admin locked the account (admin_set_owner_lock). */
+  lockedAt?: ISODateTime | null;
+  lockedReason?: string | null;
 }
 
 export interface OwnerVerificationListItem extends OwnerVerification {
@@ -235,6 +249,65 @@ export interface InvoiceFilters {
   search?: string;
 }
 
+/** Renter request on a contract, with display fields for the owner side. */
+export interface ContractRequestListItem extends ContractRequest {
+  contractNo: string;
+  roomCode: string;
+  tenantName: string;
+  contractEndDate: ISODate;
+}
+
+/**
+ * Homi platform revenue = what landlords pay Homi for plans (NOT the rent that flows through Homi).
+ * Formula (packages/shared/src/platform-revenue.ts): MRR = Σ monthly-equivalent price of every `active` subscription
+ * (yearly billing → price_yearly_amount / 12, rounded); `trialing` is free; `past_due` is billed but unpaid (at risk).
+ */
+export interface PlatformRevenue {
+  /** Monthly recurring revenue, VND. */
+  mrrAmount: number;
+  /** mrr × 12 */
+  arrAmount: number;
+  payingOwners: number;
+  trialingOwners: number;
+  /** monthly-equivalent amount of past_due subscriptions (billed, not paid) */
+  atRiskAmount: number;
+  pastDueOwners: number;
+  byPlan: Array<{ code: string; name: string; owners: number; mrrAmount: number }>;
+}
+
+export interface WebhookProblemItem {
+  id: UUID;
+  providerEventId: string;
+  amount: number;
+  matchStatus: string;
+  error: string | null;
+  receivedAt: ISODateTime;
+  transferType: "in" | "out";
+  accountLast4: string;
+  ownerName: string | null;
+}
+
+export interface SystemMonitoring {
+  days: number;
+  webhooks: { byStatus: Record<string, number>; withError: number; problems: WebhookProblemItem[] };
+  ai: {
+    conversations: number;
+    userMessages: number;
+    assistantMessages: number;
+    tokensIn: number;
+    tokensOut: number;
+    activeOwners: number;
+    byDay: Array<{ day: ISODate; messages: number; tokensIn: number; tokensOut: number }>;
+    /** Estimated provider cost in VND (assumed unit prices — see estimateAiCostAmount in @smarthost/shared). */
+    estimatedCostAmount: number;
+  };
+  cron: {
+    latest: Array<Pick<CronRun, "status" | "error"> & { jobName: string; startedAt: ISODateTime; finishedAt: ISODateTime | null; rowsAffected: number | null }>;
+    failures: Array<{ id: number; jobName: string; startedAt: ISODateTime; error: string | null }>;
+    runs: number;
+  };
+}
+
 export type {
   BankAccount,
   Notification,
@@ -243,3 +316,22 @@ export type {
   UtilityReading,
   MaintenanceRequest,
 };
+
+// ── owner operations (manual SePay matching, first-run setup) ──────────────────────────────────────────────
+/** A bank transfer the webhook could not apply (no/unknown payment code, void invoice, …) — waits for manual matching. */
+export interface PaymentMatchQueueItem {
+  id: UUID;
+  /** Part of the transfer NOT yet applied to any invoice (= bankAmount unless an overpaid transfer was split). */
+  amount: number;
+  /** The whole bank transfer. */
+  bankAmount: number;
+  content: string;
+  referenceCode: string | null;
+  transactionAt: ISODateTime;
+  receivedAt: ISODateTime;
+  matchStatus: WebhookMatchStatus;
+  /** Why the webhook did not apply it: NO_PAYMENT_CODE, INVOICE_NOT_FOUND, INVOICE_NOT_PAYABLE, … (null = unknown) */
+  reason: string | null;
+  /** Last 4 digits of the receiving account (never the full number to the client). */
+  accountLast4: string;
+}

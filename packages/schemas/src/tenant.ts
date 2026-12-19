@@ -21,6 +21,18 @@ export const tenantInputSchema = z.object({
 });
 export type TenantInput = z.input<typeof tenantInputSchema>;
 
+/** Edit form. Leaving `idNumber` empty keeps the stored CCCD hash/last4 (never cleared by an edit). */
+export const tenantUpdateSchema = z.object({ tenantId: uuidSchema, data: tenantInputSchema });
+export type TenantUpdateInput = z.input<typeof tenantUpdateSchema>;
+
+/** Owner/manager invites a renter to create (or link) an app account with this email. */
+export const tenantInviteSchema = z.object({ tenantId: uuidSchema, email: emailSchema });
+export type TenantInviteInput = z.input<typeof tenantInviteSchema>;
+
+/** The signed-in invitee accepts ONE invitation addressed to their confirmed email. */
+export const invitationAcceptSchema = z.object({ kind: z.enum(["tenant", "employee"]), invitationId: uuidSchema });
+export type InvitationAcceptInput = z.input<typeof invitationAcceptSchema>;
+
 export const contractInputSchema = z
   .object({
     roomId: uuidSchema,

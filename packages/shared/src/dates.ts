@@ -55,6 +55,23 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Add n months to a "YYYY-MM-DD" date, clamped to the target month's last day (31/01 + 1 → 28/02 or 29/02). */
+export function addMonthsToDate(date: string, months: number): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const first = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d, last));
+  return first.toISOString().slice(0, 10);
+}
+
+/**
+ * Extend an INCLUSIVE contract end date by n months: the new term covers exactly n more months.
+ * 30/06 + 6 → 31/12 (not 30/12), 28/02/2027 + 12 → 29/02/2028, 15/01 + 1 → 15/02.
+ */
+export function extendEndDate(endDate: string, months: number): string {
+  return addDays(addMonthsToDate(addDays(endDate, 1), months), -1);
+}
+
 /** Whole days from a to b ("YYYY-MM-DD"). */
 export function daysBetween(a: string, b: string): number {
   const ms = Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`);

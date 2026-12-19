@@ -1,19 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { maintenanceRequestInputSchema, maintenanceUpdateSchema, type MaintenanceRequestInput } from "@smarthost/schemas";
 import type { z } from "zod";
+import { MAINTENANCE_CATEGORIES, MAINTENANCE_PRIORITIES } from "@smarthost/types";
 import { MAINTENANCE_CATEGORY_LABEL, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS } from "@smarthost/shared";
-import { Check, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { StatusIcon } from "@/components/ui/badge";
+import { IconTile } from "@/components/ui/icon-tile";
 import { FormField } from "@/components/ui/form-field";
+import { MAINTENANCE_CATEGORY_LOOK } from "@/components/owner/maintenance-category";
+import { cn } from "@/lib/utils";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { updateMaintenanceAction } from "@/lib/server/owner-actions";
 import { createMaintenanceRequestAction } from "@/lib/server/portal-actions";
-import { reviewVerificationAction } from "@/lib/server/admin-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberOrNull, toastResult, useActionForm } from "./use-action-form";
+import { numberOrNull, useActionForm } from "./use-action-form";
 
 type UpdateInput = z.input<typeof maintenanceUpdateSchema>;
 
@@ -35,15 +35,24 @@ function MaintenanceUpdateForm({ requestId, currentStatus, employees, onDone }: 
   const r = form.register;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4">
-      <FormField id="m-status" label="Trạng thái" required error={errorOf("status")}>
-        <Select {...r("status")}>
-          {(["assigned", "in_progress", "resolved", "closed", "cancelled"] as const).map((s) => (
-            <option key={s} value={s}>
-              {MAINTENANCE_STATUS[s].label}
-            </option>
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-foreground">
+          Trạng thái <span className="text-danger-strong">*</span>
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(["assigned", "in_progress", "resolved", "closed", "cancelled"] as const).map((st) => (
+            <label
+              key={st}
+              className="motion-press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 text-[14px] font-semibold has-checked:border-secondary has-checked:bg-secondary-soft has-checked:text-secondary-hover has-focus-visible:outline-2 has-focus-visible:outline-ring"
+            >
+              <input type="radio" value={st} {...r("status")} className="sr-only" />
+              <StatusIcon tone={MAINTENANCE_STATUS[st].tone} />
+              {MAINTENANCE_STATUS[st].label}
+            </label>
           ))}
-        </Select>
-      </FormField>
+        </div>
+        {errorOf("status") ? <p className="mt-1 text-[13px] text-danger-strong">{errorOf("status")}</p> : null}
+      </fieldset>
       <FormField id="m-assignee" label="Người phụ trách" error={errorOf("assignedEmployeeId")}>
         <Select {...r("assignedEmployeeId", { setValueAs: (v: string) => (v ? v : null) })}>
           <option value="">Chưa phân công</option>
@@ -96,24 +105,48 @@ function MaintenanceRequestForm({ rooms, onDone }: { rooms: Array<{ id: string; 
       <FormField id="mr-title" label="Tiêu đề" required error={errorOf("title")} className="sm:col-span-2">
         <Input {...r("title")} placeholder="VD: Vòi nước bị rỉ" />
       </FormField>
-      <FormField id="mr-cat" label="Loại sự cố" required error={errorOf("category")}>
-        <Select {...r("category")}>
-          {Object.entries(MAINTENANCE_CATEGORY_LABEL).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-2 text-sm font-semibold text-foreground">
+          Loại sự cố <span className="text-danger-strong">*</span>
+        </legend>
+        <div className="grid grid-cols-3 gap-2">
+          {MAINTENANCE_CATEGORIES.map((c) => {
+            const look = MAINTENANCE_CATEGORY_LOOK[c];
+            return (
+              <label
+                key={c}
+                className="motion-press flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-surface px-1 py-2 text-center text-[13px] font-semibold has-checked:border-secondary has-checked:bg-secondary-soft has-checked:ring-2 has-checked:ring-secondary/30 has-focus-visible:outline-2 has-focus-visible:outline-ring"
+              >
+                <input type="radio" value={c} {...r("category")} className="sr-only" />
+                <IconTile icon={look.icon} tone={look.tone} size="sm" />
+                {MAINTENANCE_CATEGORY_LABEL[c]}
+              </label>
+            );
+          })}
+        </div>
+        {errorOf("category") ? <p className="mt-1 text-[13px] text-danger-strong">{errorOf("category")}</p> : null}
+      </fieldset>
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-2 text-sm font-semibold text-foreground">
+          Mức độ <span className="text-danger-strong">*</span>
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {MAINTENANCE_PRIORITIES.map((p) => (
+            <label
+              key={p}
+              className={cn(
+                "motion-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[14px] font-semibold has-focus-visible:outline-2 has-focus-visible:outline-ring",
+                p === "urgent" || p === "high" ? "has-checked:border-danger has-checked:bg-danger-soft has-checked:text-danger-strong" : "has-checked:border-secondary has-checked:bg-secondary-soft has-checked:text-secondary-hover",
+              )}
+            >
+              <input type="radio" value={p} {...r("priority")} className="sr-only" />
+              <StatusIcon tone={MAINTENANCE_PRIORITY[p].tone} />
+              {MAINTENANCE_PRIORITY[p].label}
+            </label>
           ))}
-        </Select>
-      </FormField>
-      <FormField id="mr-pri" label="Mức độ" required error={errorOf("priority")}>
-        <Select {...r("priority")}>
-          {Object.entries(MAINTENANCE_PRIORITY).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v.label}
-            </option>
-          ))}
-        </Select>
-      </FormField>
+        </div>
+        {errorOf("priority") ? <p className="mt-1 text-[13px] text-danger-strong">{errorOf("priority")}</p> : null}
+      </fieldset>
       <FormField id="mr-desc" label="Mô tả" required error={errorOf("description")} className="sm:col-span-2">
         <Textarea {...r("description")} rows={4} />
       </FormField>
@@ -121,47 +154,5 @@ function MaintenanceRequestForm({ rooms, onDone }: { rooms: Array<{ id: string; 
         <FormActions pending={pending} submitLabel="Gửi yêu cầu" onCancel={onDone} />
       </div>
     </form>
-  );
-}
-
-export function ReviewVerificationButtons({ verificationId }: { verificationId: string }) {
-  const [pending, start] = useTransition();
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  return (
-    <div className="flex flex-wrap justify-end gap-2">
-      <Button size="sm" loading={pending} onClick={() => start(async () => void toastResult(await reviewVerificationAction({ verificationId, decision: "approved" }), "Đã duyệt hồ sơ"))}>
-        <Check /> Duyệt
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button size="sm" variant="outline">
-            <X /> Từ chối
-          </Button>
-        </DialogTrigger>
-        <DialogContent title="Từ chối hồ sơ xác minh" description="Lý do sẽ được gửi cho chủ nhà." size="sm">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              start(async () => {
-                if (toastResult(await reviewVerificationAction({ verificationId, decision: "rejected", rejectionReason: reason }), "Đã từ chối hồ sơ")) setOpen(false);
-              });
-            }}
-          >
-            <FormField id="rv-reason" label="Lý do" required>
-              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
-            </FormField>
-            <div className="mt-6 flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                Hủy
-              </Button>
-              <Button type="submit" variant="destructive" loading={pending} disabled={!reason.trim()}>
-                Từ chối
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </div>
   );
 }

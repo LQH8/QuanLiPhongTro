@@ -2,7 +2,10 @@ import type { TileTone } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<TileTone, string> = {
-  blue: "bg-secondary-soft text-secondary-hover",
+  blue: "bg-brand-soft text-brand-strong",
+  teal: "bg-brand-soft text-brand-strong",
+  sky: "bg-info-soft text-info-strong",
+  coral: "bg-coral-soft text-coral-strong",
   green: "bg-success-soft text-success-strong",
   amber: "bg-warning-soft text-warning-strong",
   red: "bg-danger-soft text-danger-strong",

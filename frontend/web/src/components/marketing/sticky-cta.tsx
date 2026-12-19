@@ -60,7 +60,7 @@ export function StickyCta({ heroId, endId }: { heroId: string; endId: string }) 
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="Đóng"
-          className="motion-press inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground [&_svg]:size-5")}
         >
           <X className="size-5" aria-hidden />
         </button>

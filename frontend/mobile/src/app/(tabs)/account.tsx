@@ -1,10 +1,11 @@
 import { router, type Href } from "expo-router";
-import { Bell, FileText, History, House, LogOut, UserRound, Zap } from "lucide-react-native";
+import { Bell, FileText, History, House, LogOut, MailOpen, UserRound, Zap } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import {
   AppText,
   Button,
   haptics,
+  HeroCard,
   IconTile,
   ListItem,
   Plate,
@@ -19,13 +20,14 @@ import { isDemoMode } from "@/lib/env";
 import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/theme";
 
-const ITEMS: Array<{ title: string; icon: typeof Zap; tone: TileTone; href: Href }> = [
-  { title: "Hồ sơ cá nhân", icon: UserRound, tone: "blue", href: "/profile" },
+const ITEMS: { title: string; icon: typeof Zap; tone: TileTone; href: Href }[] = [
+  { title: "Hồ sơ cá nhân", icon: UserRound, tone: "teal", href: "/profile" },
   { title: "Phòng đang thuê", icon: House, tone: "navy", href: "/room" },
-  { title: "Hợp đồng", icon: FileText, tone: "navy", href: "/contract" },
+  { title: "Hợp đồng", icon: FileText, tone: "sky", href: "/contract" },
   { title: "Lịch sử trả tiền", icon: History, tone: "green", href: "/transactions" },
-  { title: "Điện nước", icon: Zap, tone: "amber", href: "/utilities" },
-  { title: "Thông báo", icon: Bell, tone: "blue", href: "/notifications" },
+  { title: "Điện nước", icon: Zap, tone: "coral", href: "/utilities" },
+  { title: "Thông báo", icon: Bell, tone: "sky", href: "/notifications" },
+  { title: "Lời mời", icon: MailOpen, tone: "amber", href: "/invitations" },
 ];
 
 const MOTION_OPTIONS: { value: MotionPreference; label: string }[] = [
@@ -66,9 +68,9 @@ function MotionSetting() {
               }}
               style={[
                 styles.option,
-                { borderRadius: radius.sm, backgroundColor: selected ? colors.surface : "transparent", borderColor: selected ? colors.rule : "transparent" },
+                { borderRadius: radius.sm, backgroundColor: selected ? colors.surface : "transparent", borderColor: selected ? colors.brand : "transparent" },
               ]}>
-              <AppText variant={selected ? "bodyStrong" : "body"} style={{ color: selected ? colors.text : colors.textMutedSubtle }}>
+              <AppText variant={selected ? "bodyStrong" : "body"} style={{ color: selected ? colors.brandStrong : colors.textMutedSubtle }}>
                 {o.label}
               </AppText>
             </PressableScale>
@@ -85,22 +87,22 @@ export default function Account() {
   const initial = (user?.fullName ?? "?").trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase() ?? "?";
   return (
     <Screen>
-      <Plate style={styles.profile}>
-        <View style={[styles.avatar, { borderRadius: radius.full, backgroundColor: colors.infoSoft }]}>
-          <AppText variant="title" style={{ color: colors.infoStrong }}>
+      <HeroCard style={styles.profile}>
+        <View style={[styles.avatar, { borderRadius: radius.full, backgroundColor: colors.heroButton }]}>
+          <AppText variant="title" style={{ color: colors.heroButtonForeground }}>
             {initial}
           </AppText>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="heading" numberOfLines={1}>
+          <AppText variant="heading" tone="hero" numberOfLines={1}>
             {user?.fullName}
           </AppText>
-          <AppText variant="caption" tone="muted" numberOfLines={1}>
+          <AppText variant="caption" tone="heroMuted" numberOfLines={1}>
             {user?.email ?? user?.phone ?? ""}
             {isDemoMode ? " · tài khoản mẫu" : ""}
           </AppText>
         </View>
-      </Plate>
+      </HeroCard>
       <Plate flush>
         {ITEMS.map((it, i) => (
           <ListItem
@@ -129,6 +131,6 @@ const styles = StyleSheet.create({
   setting: { gap: 12 },
   segment: { flexDirection: "row", padding: 4, gap: 4 },
   option: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1 },
-  profile: { flexDirection: "row", alignItems: "center", gap: 14 },
+  profile: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18 },
   avatar: { width: 56, height: 56, alignItems: "center", justifyContent: "center" },
 });

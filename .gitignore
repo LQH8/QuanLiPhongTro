@@ -26,3 +26,6 @@ npm-debug.log*
 # k6 load-test output (may contain session cookies / large timelines)
 tests/load/results/*
 !tests/load/results/.gitkeep
+
+# Personal notes with credentials (never commit)
+*.local.md

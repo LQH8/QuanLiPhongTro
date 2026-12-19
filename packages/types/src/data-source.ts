@@ -9,11 +9,14 @@
  * or api-client mutations (mobile), which run against Supabase with RLS and DB functions.
  */
 import type { ISODate, UUID } from "./database";
-import type { ContractStatus, MaintenanceStatus, TenantStatus, UtilityType } from "./enums";
+import type { ContractRequest } from "./database";
+import type { UtilityRate } from "./database";
+import type { ContractRequestStatus, ContractStatus, MaintenanceStatus, TenantStatus, UtilityType } from "./enums";
 import type {
   AuditLogListItem,
   BuildingWithStats,
   ContractListItem,
+  ContractRequestListItem,
   EmployeeListItem,
   InvoiceDetail,
   InvoiceFilters,
@@ -24,7 +27,9 @@ import type {
   OwnerOverview,
   OwnerVerificationListItem,
   PaymentListItem,
+  PaymentMatchQueueItem,
   PlatformOverview,
+  PlatformRevenue,
   PropertyWithStats,
   RevenuePoint,
   RoomDetail,
@@ -33,6 +38,7 @@ import type {
   Service,
   SubscriptionPlan,
   SubscriptionWithPlan,
+  SystemMonitoring,
   TenantHome,
   TenantListItem,
   UtilityReadingListItem,
@@ -93,4 +99,23 @@ export interface SmartHostDataSource {
   listOwnerVerifications(): Promise<OwnerVerificationListItem[]>;
   listPlatformPayments(): Promise<PaymentListItem[]>;
   listAuditLogs(filters?: { limit?: number }): Promise<AuditLogListItem[]>;
+
+  // ── Renter requests on contracts (renewal / move-out)
+  /** Owner side (OWNER/MANAGER): requests of this owner, newest first. */
+  listContractRequests(ownerId: UUID, filters?: { status?: ContractRequestStatus }): Promise<ContractRequestListItem[]>;
+  /** Renter: own requests, newest first. */
+  listTenantContractRequests(userId: UUID): Promise<ContractRequest[]>;
+
+  // ── Platform admin (SUPER_ADMIN only), continued
+  /** Homi's own revenue from subscriptions (formula: PlatformRevenue). */
+  getPlatformRevenue(): Promise<PlatformRevenue>;
+  /** Every plan, including inactive ones (the public list only has active plans). */
+  listAllSubscriptionPlans(): Promise<SubscriptionPlan[]>;
+  getSystemMonitoring(filters?: { days?: number }): Promise<SystemMonitoring>;
+
+  // ── Owner operations
+  /** OWNER/MANAGER: incoming bank transfers of this owner that no payment applied yet (manual matching queue). */
+  listPaymentMatchQueue(ownerId: UUID): Promise<PaymentMatchQueueItem[]>;
+  /** Electricity / water rates of this owner (all properties), newest effective_from first. */
+  listUtilityRates(ownerId: UUID): Promise<UtilityRate[]>;
 }

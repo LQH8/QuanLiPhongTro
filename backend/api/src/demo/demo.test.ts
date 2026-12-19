@@ -34,4 +34,15 @@ describe("DemoDataSource", () => {
     const foreign = others.find((i) => !mine.has(i.id));
     expect(await ds.getTenantInvoice(DEMO_IDS.tenantUser, foreign!.id)).toBeNull();
   });
+
+  it("tenant list exposes the account state: linked, invited or none", async () => {
+    const list = await ds.listTenants(DEMO_IDS.owner);
+    const linked = list.filter((t) => t.user_id);
+    const invited = list.filter((t) => t.pendingInvitationEmail);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.every((t) => t.pendingInvitationEmail === null)).toBe(true);
+    expect(invited).toHaveLength(2);
+    expect(invited.every((t) => !t.user_id && t.pendingInvitationEmail === t.pendingInvitationEmail?.toLowerCase())).toBe(true);
+  });
 });
+

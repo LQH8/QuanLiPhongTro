@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { brand, palette, semanticColors } from "@smarthost/config";
+import { brand, palette, semanticColors, surfaces } from "@smarthost/config";
 
 // vitest root = frontend/web (jsdom env: import.meta.url is not a file: URL)
 const css = readFileSync(join(process.cwd(), "src/app/brand.css"), "utf8");
@@ -52,6 +52,11 @@ const MAP = {
   "brand-soft": "brandSoft",
   "brand-strong": "brandStrong",
   "brand-foreground": "brandForeground",
+  "brand-bright": "brandBright",
+  window: "window",
+  coral: "coral",
+  "coral-soft": "coralSoft",
+  "coral-strong": "coralStrong",
 } as const;
 
 describe("brand.css mirrors design tokens", () => {
@@ -65,10 +70,19 @@ describe("brand.css mirrors design tokens", () => {
     },
   );
   it("uses the official brand colors", () => {
-    expect(light.primary).toBe(brand.navy.toLowerCase());
-    expect(light.secondary).toBe(brand.blue.toLowerCase());
+    expect(light.primary).toBe(brand.ink.toLowerCase());
+    expect(light.secondary).toBe(brand.tealDeep.toLowerCase());
     expect(light.brand).toBe(brand.teal.toLowerCase());
-    expect(light.sidebar).toBe(brand.navy.toLowerCase());
-    expect(light["chart-1"]).toBe(palette.navy[700].toLowerCase());
+    expect(light.sidebar).toBe(brand.ink.toLowerCase());
+    expect(light["sidebar-pill"]).toBe(brand.mint.toLowerCase());
+    expect(light["chart-1"]).toBe(palette.teal[600].toLowerCase());
+    expect(light["hero-from"]).toBe(brand.teal.toLowerCase());
+  });
+  it.each(["light", "dark"] as const)("%s canvas & surface layers mirror `surfaces`", (mode) => {
+    const vars = mode === "light" ? light : dark;
+    for (const [token, value] of Object.entries(surfaces[mode])) {
+      const cssVar = token.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      expect(vars[cssVar], `--${cssVar}`).toBe(value.toLowerCase());
+    }
   });
 });

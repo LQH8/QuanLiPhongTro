@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Homi "H" mark: two stems = the walls, a chevron = the roof, the crossbar = a lit window (brand teal).
+ * Homi "H" mark: two stems = the walls, a chevron = the roof, the crossbar = a warmly lit window (amber, with a soft glow).
  * Pure SVG + CSS keyframes from globals.css, so it renders on the server and works without JS.
  *
  *  - static   the logo
@@ -56,7 +56,7 @@ export function LogoMark({
         width={18}
         height={8.5}
         rx={2.5}
-        className={cn(success ? "fill-success" : "fill-brand", variant === "loader" && "animate-loader")}
+        className={cn(success ? "fill-success" : "fill-window", variant === "loader" && "animate-loader")}
         style={
           draw
             ? anim("logo-window", "460ms", "760ms", "var(--ease-standard)")

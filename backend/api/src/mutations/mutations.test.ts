@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RoomService, Service, UtilityRate, UtilityReading } from "@smarthost/types";
 import { FakeDb } from "../testing/fake-supabase";
 import { fromPostgrestError } from "../errors";
-import { buildInvoiceDraftItems, createProperty, createTenant, recordCashPayment } from "./index";
+import { buildInvoiceDraftItems, createProperty, createRoomQrCode, createTenant, recordCashPayment, reversePayment } from "./index";
 
 const uuid = "8b3c1c56-8f4e-4f0e-9d3e-1a2b3c4d5e6f";
 
@@ -63,6 +63,37 @@ describe("mutations", () => {
   });
 });
 
+describe("room QR codes", () => {
+  it("stores only the token hash, with owner_id from the session", async () => {
+    const db = new FakeDb();
+    const hash = "b".repeat(64);
+    const r = await createRoomQrCode(db.client(), "owner-a", { roomId: uuid, tokenHash: hash, owner_id: "attacker" } as never);
+    expect(r.ok).toBe(true);
+    expect(db.rows("room_qr_codes")[0]).toMatchObject({ owner_id: "owner-a", room_id: uuid, token_hash: hash, purpose: "room_info" });
+  });
+  it("rejects anything that is not a sha256 hex hash (a raw token must never be stored)", async () => {
+    const db = new FakeDb();
+    const r = await createRoomQrCode(db.client(), "owner-a", { roomId: uuid, tokenHash: "raw-token-value" });
+    expect(r.ok).toBe(false);
+    expect(db.rows("room_qr_codes")).toHaveLength(0);
+  });
+});
+
+describe("reversePayment", () => {
+  it("goes through reverse_payment() with a trimmed reason (no direct row update)", async () => {
+    const db = new FakeDb();
+    let args: unknown;
+    db.rpcHandlers.reverse_payment = (a: unknown) => {
+      args = a;
+      return { data: uuid };
+    };
+    const r = await reversePayment(db.client(), "owner-a", { paymentId: uuid, reason: "  Nhầm phòng  " });
+    expect(r.ok).toBe(true);
+    expect(args).toEqual({ p_payment_id: uuid, p_reason: "Nhầm phòng" });
+    expect(db.rows("payments")).toHaveLength(0);
+  });
+});
+
 describe("buildInvoiceDraftItems", () => {
   const base = { owner_id: "o", created_at: "", updated_at: "" };
   const readings: UtilityReading[] = [
@@ -96,5 +127,43 @@ describe("buildInvoiceDraftItems", () => {
     expect(items.find((i) => i.item_type === "electricity")?.amount).toBe(120 * 3800);
     expect(items.find((i) => i.service_id === "trash")).toMatchObject({ quantity: 2, amount: 60000 });
     for (const i of items) expect(Number.isInteger(i.amount)).toBe(true);
+  });
+
+  const args = (over: Partial<Parameters<typeof buildInvoiceDraftItems>[0]> = {}) => ({
+    contract: { rent_amount: 3_000_000, start_date: "2026-01-01", end_date: "2027-12-31" },
+    period: "2026-11-01",
+    occupants: 1,
+    readings,
+    rates,
+    propertyId: "prop",
+    roomServices: [],
+    services,
+    ...over,
+  });
+
+  it("refuses a recorded reading that has no price for the period instead of dropping it", () => {
+    expect(() => buildInvoiceDraftItems(args({ rates: [] }))).toThrow(/chưa có bảng giá điện/);
+  });
+
+  it("bills the prorated final month of a contract that ends mid-month (terminated on move-out)", () => {
+    const items = buildInvoiceDraftItems(args({ contract: { rent_amount: 3_000_000, start_date: "2026-01-01", end_date: "2026-11-15" } }));
+    expect(items.find((i) => i.item_type === "rent")?.amount).toBe(1_500_000);
+  });
+
+  it("stores an average unit price for tiered electricity so quantity × price ≈ amount", () => {
+    const tiered: UtilityRate = {
+      ...base, id: "rate-tier", property_id: "prop", utility_type: "electricity", pricing_model: "tiered", unit_price_amount: null,
+      tiers: [{ from: 0, to: 50, unit_price_amount: 2000 }, { from: 50, to: null, unit_price_amount: 3000 }],
+      effective_from: "2026-01-01", effective_to: null,
+    };
+    const line = buildInvoiceDraftItems(args({ rates: [tiered] })).find((i) => i.item_type === "electricity");
+    // 120 kWh: 50 × 2000 + 70 × 3000 = 310.000
+    expect(line).toMatchObject({ quantity: 120, amount: 310_000, unit_price_amount: 2583 });
+    expect(line?.description).toMatch(/giá bậc thang/);
+  });
+
+  it("bills a replaced meter from 0", () => {
+    const reset = [{ ...readings[0]!, previous_value: 1000, current_value: 40, meter_reset: true }];
+    expect(buildInvoiceDraftItems(args({ readings: reset })).find((i) => i.item_type === "electricity")?.amount).toBe(40 * 3800);
   });
 });

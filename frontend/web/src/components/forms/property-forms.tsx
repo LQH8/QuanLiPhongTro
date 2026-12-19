@@ -3,9 +3,12 @@
 import { buildingInputSchema, propertyInputSchema, type BuildingInput, type PropertyInput } from "@smarthost/schemas";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { createBuildingAction, createPropertyAction } from "@/lib/server/owner-actions";
+import { Archive, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { archivePropertyAction, createBuildingAction, createPropertyAction, updatePropertyAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberValue, useActionForm } from "./use-action-form";
+import { numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
 
 export function CreatePropertyDialog() {
   return (
@@ -15,11 +18,47 @@ export function CreatePropertyDialog() {
   );
 }
 
-function PropertyForm({ onDone }: { onDone: () => void }) {
-  const { form, onSubmit, pending, errorOf } = useActionForm<PropertyInput, { id: string }>(propertyInputSchema, createPropertyAction, {
-    successMessage: "Đã thêm khu trọ",
+export interface PropertyEditValues {
+  propertyId: string;
+  name: string;
+  address: string;
+  ward: string | null;
+  district: string | null;
+  province: string;
+  description: string | null;
+}
+
+export function EditPropertyDialog({ property }: { property: PropertyEditValues }) {
+  return (
+    <FormDialog
+      triggerLabel="Sửa"
+      triggerAriaLabel={`Sửa khu trọ ${property.name}`}
+      title={`Sửa khu trọ ${property.name}`}
+      variant="secondary"
+      icon={<Pencil />}
+    >
+      {(close) => <PropertyForm onDone={close} edit={property} />}
+    </FormDialog>
+  );
+}
+
+function PropertyForm({ onDone, edit }: { onDone: () => void; edit?: PropertyEditValues }) {
+  const action = edit
+    ? async (values: PropertyInput) => unwrapDataErrors(await updatePropertyAction({ propertyId: edit.propertyId, data: values }))
+    : createPropertyAction;
+  const { form, onSubmit, pending, errorOf } = useActionForm<PropertyInput, { id: string }>(propertyInputSchema, action, {
+    successMessage: edit ? "Đã lưu khu trọ" : "Đã thêm khu trọ",
     onSuccess: onDone,
-    defaultValues: { province: "Hà Nội" },
+    defaultValues: edit
+      ? {
+          name: edit.name,
+          address: edit.address,
+          ward: edit.ward ?? "",
+          district: edit.district ?? "",
+          province: edit.province,
+          description: edit.description ?? "",
+        }
+      : { province: "Hà Nội" },
   });
   const r = form.register;
   return (
@@ -43,7 +82,7 @@ function PropertyForm({ onDone }: { onDone: () => void }) {
         <Textarea {...r("description")} />
       </FormField>
       <div className="sm:col-span-2">
-        <FormActions pending={pending} submitLabel="Lưu khu trọ" onCancel={onDone} />
+        <FormActions pending={pending} submitLabel={edit ? "Lưu thay đổi" : "Lưu khu trọ"} onCancel={onDone} />
       </div>
     </form>
   );
@@ -88,5 +127,22 @@ function BuildingForm({ properties, onDone }: { properties: Array<{ id: string; 
         <FormActions pending={pending} submitLabel="Lưu tòa nhà" onCancel={onDone} />
       </div>
     </form>
+  );
+}
+
+/** "Lưu trữ khu trọ" — hides an active property from daily screens (no delete). Confirm first. */
+export function ArchivePropertyButton({ propertyId, name }: { propertyId: string; name: string }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" className="text-muted-foreground-subtle">
+          <Archive /> Lưu trữ
+        </Button>
+      }
+      title={`Lưu trữ ${name}?`}
+      description="Khu trọ sẽ chuyển sang trạng thái “Đã lưu trữ” và không hiện trong việc hằng ngày. Dữ liệu phòng, hợp đồng, hóa đơn vẫn được giữ nguyên."
+      confirmLabel="Lưu trữ khu trọ"
+      onConfirm={async () => toastResult(await archivePropertyAction({ propertyId }), "Đã lưu trữ khu trọ")}
+    />
   );
 }

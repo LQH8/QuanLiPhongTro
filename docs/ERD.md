@@ -1,4 +1,4 @@
-# ERD.md — SmartHost AI
+# ERD.md — Homi
 
 Sơ đồ quan hệ của 29 bảng trong schema `public` (sinh từ `backend/supabase/migrations`). Mọi bảng nghiệp vụ có `owner_id`
 và khóa ngoại kép `(owner_id, parent_id)`; để sơ đồ dễ đọc, chỉ vẽ khóa ngoại nghiệp vụ.

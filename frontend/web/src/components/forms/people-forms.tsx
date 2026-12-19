@@ -1,12 +1,33 @@
 "use client";
 
-import { contractInputSchema, employeeInviteSchema, tenantInputSchema, type ContractInput, type EmployeeInviteInput, type TenantInput } from "@smarthost/schemas";
+import {
+  contractInputSchema,
+  employeeInviteSchema,
+  tenantInputSchema,
+  tenantInviteSchema,
+  type ContractInput,
+  type EmployeeInviteInput,
+  type TenantInput,
+  type TenantInviteInput,
+} from "@smarthost/schemas";
+import { useState } from "react";
+import { FileX2, Pencil, Send, ShieldCheck } from "lucide-react";
+import { CopyValue } from "@/components/ui/copy-value";
+import { Button, type ButtonProps } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatVND, todayVN, addDays } from "@smarthost/shared";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
-import { createContractAction, createTenantAction, inviteEmployeeAction } from "@/lib/server/owner-actions";
+import {
+  createContractAction,
+  createTenantAction,
+  inviteEmployeeAction,
+  inviteTenantAccountAction,
+  terminateContractAction,
+  updateTenantAction,
+} from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberValue, useActionForm } from "./use-action-form";
+import { numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
 
 export function CreateTenantDialog() {
   return (
@@ -16,11 +37,63 @@ export function CreateTenantDialog() {
   );
 }
 
-function TenantForm({ onDone }: { onDone: () => void }) {
-  const { form, onSubmit, pending, errorOf } = useActionForm<TenantInput, { id: string }>(tenantInputSchema, createTenantAction, {
-    successMessage: "Đã thêm người thuê",
+/** Values of an existing renter for the edit dialog. The raw CCCD is never sent back to the browser — only last4. */
+export interface TenantEditValues {
+  tenantId: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  dateOfBirth: string | null;
+  gender: "male" | "female" | "other" | null;
+  permanentAddress: string | null;
+  occupation: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  notes: string | null;
+  idNumberLast4: string | null;
+}
+
+/** `triggerVariant` / `triggerClassName`: lets a card render this trigger like its sibling action buttons. */
+export function EditTenantDialog({ tenant, triggerVariant = "ghost", triggerClassName }: { tenant: TenantEditValues; triggerVariant?: ButtonProps["variant"]; triggerClassName?: string }) {
+  return (
+    <FormDialog
+      triggerLabel="Sửa"
+      triggerAriaLabel={`Sửa thông tin ${tenant.fullName}`}
+      title={`Sửa thông tin ${tenant.fullName}`}
+      description="Để trống ô CCCD nếu không đổi — số đã lưu được giữ nguyên."
+      size="lg"
+      variant={triggerVariant}
+      triggerSize="sm"
+      triggerClassName={triggerClassName}
+      icon={<Pencil />}
+    >
+      {(close) => <TenantForm onDone={close} edit={tenant} />}
+    </FormDialog>
+  );
+}
+
+function TenantForm({ onDone, edit }: { onDone: () => void; edit?: TenantEditValues }) {
+  const action = edit
+    ? async (values: TenantInput) => unwrapDataErrors(await updateTenantAction({ tenantId: edit.tenantId, data: values }))
+    : createTenantAction;
+  const { form, onSubmit, pending, errorOf } = useActionForm<TenantInput, { id: string }>(tenantInputSchema, action, {
+    successMessage: edit ? "Đã lưu thông tin người thuê" : "Đã thêm người thuê",
     onSuccess: onDone,
-    defaultValues: { idConsent: false },
+    defaultValues: edit
+      ? {
+          fullName: edit.fullName,
+          phone: edit.phone,
+          email: edit.email ?? "",
+          dateOfBirth: edit.dateOfBirth ?? undefined,
+          gender: edit.gender ?? undefined,
+          permanentAddress: edit.permanentAddress ?? "",
+          occupation: edit.occupation ?? "",
+          emergencyContactName: edit.emergencyContactName ?? "",
+          emergencyContactPhone: edit.emergencyContactPhone ?? "",
+          notes: edit.notes ?? "",
+          idConsent: false,
+        }
+      : { idConsent: false },
   });
   const r = form.register;
   const opt = { setValueAs: (v: string) => (v === "" ? undefined : v) };
@@ -52,18 +125,36 @@ function TenantForm({ onDone }: { onDone: () => void }) {
       <FormField id="t-address" label="Địa chỉ thường trú" error={errorOf("permanentAddress")} className="sm:col-span-2">
         <Input {...r("permanentAddress")} />
       </FormField>
-      <FormField id="t-cccd" label="Số CCCD" hint="12 chữ số — không lưu dạng rõ" error={errorOf("idNumber")}>
-        <Input {...r("idNumber", opt)} inputMode="numeric" autoComplete="off" />
-      </FormField>
-      <div className="flex flex-col justify-end gap-1.5">
-        <div className="flex items-start gap-2">
-          <Checkbox id="t-consent" {...r("idConsent")} aria-invalid={errorOf("idConsent") ? true : undefined} />
-          <Label htmlFor="t-consent" className="font-normal leading-snug">
-            Người thuê đồng ý cho lưu thông tin CCCD phục vụ đăng ký tạm trú
-          </Label>
+      <fieldset className="grid gap-4 rounded-2xl bg-info-soft/60 p-4 ring-1 ring-inset ring-info/20 sm:col-span-2 sm:grid-cols-2">
+        <legend className="sr-only">Căn cước công dân</legend>
+        <p className="flex items-start gap-2 text-[14px] font-semibold text-info-strong sm:col-span-2" aria-hidden>
+          <ShieldCheck className="mt-0.5 size-[18px] shrink-0" />
+          CCCD được mã hóa một chiều — Homi chỉ giữ 4 số cuối để đối chiếu.
+        </p>
+        <FormField
+          id="t-cccd"
+          label={edit ? "Số CCCD mới" : "Số CCCD"}
+          hint={
+            edit
+              ? edit.idNumberLast4
+                ? `Đang lưu: ••••${edit.idNumberLast4} — để trống để giữ nguyên`
+                : "Chưa lưu CCCD — để trống nếu chưa có"
+              : "12 chữ số — không lưu dạng rõ"
+          }
+          error={errorOf("idNumber")}
+        >
+          <Input {...r("idNumber", opt)} inputMode="numeric" autoComplete="off" />
+        </FormField>
+        <div className="flex flex-col justify-end gap-1.5">
+          <div className="flex min-h-11 items-start gap-2 rounded-xl bg-surface p-3">
+            <Checkbox id="t-consent" {...r("idConsent")} aria-invalid={errorOf("idConsent") ? true : undefined} />
+            <Label htmlFor="t-consent" className="font-normal leading-snug">
+              Người thuê đồng ý cho lưu thông tin CCCD phục vụ đăng ký tạm trú{edit ? " (chỉ cần khi nhập số mới)" : ""}
+            </Label>
+          </div>
+          {errorOf("idConsent") ? <p role="alert" className="text-xs font-medium text-danger-strong">{errorOf("idConsent")}</p> : null}
         </div>
-        {errorOf("idConsent") ? <p role="alert" className="text-xs font-medium text-danger-strong">{errorOf("idConsent")}</p> : null}
-      </div>
+      </fieldset>
       <FormField id="t-ec-name" label="Người liên hệ khẩn cấp" error={errorOf("emergencyContactName")}>
         <Input {...r("emergencyContactName")} />
       </FormField>
@@ -74,8 +165,80 @@ function TenantForm({ onDone }: { onDone: () => void }) {
         <Textarea {...r("notes")} />
       </FormField>
       <div className="sm:col-span-2">
-        <FormActions pending={pending} submitLabel="Lưu người thuê" onCancel={onDone} />
+        <FormActions pending={pending} submitLabel={edit ? "Lưu thay đổi" : "Lưu người thuê"} onCancel={onDone} />
       </div>
+    </form>
+  );
+}
+
+/**
+ * "Mời dùng app": stores a pending invitation for this email (14 days). Nothing is emailed automatically — the owner
+ * shares the link; the renter signs up / signs in with THIS email and accepts it under "Lời mời".
+ */
+export function InviteTenantDialog({
+  tenantId,
+  tenantName,
+  email,
+  reinvite = false,
+  triggerVariant = "soft",
+  triggerClassName,
+}: {
+  tenantId: string;
+  tenantName: string;
+  email: string | null;
+  reinvite?: boolean;
+  triggerVariant?: ButtonProps["variant"];
+  triggerClassName?: string;
+}) {
+  return (
+    <FormDialog
+      triggerLabel={reinvite ? "Mời lại" : "Mời dùng app"}
+      triggerAriaLabel={`${reinvite ? "Mời lại" : "Mời dùng app"}: ${tenantName}`}
+      title={`Mời ${tenantName} dùng Homi`}
+      description="Người thuê xem hóa đơn, trả tiền bằng QR và báo sửa chữa trên app hoặc web."
+      variant={triggerVariant}
+      triggerSize="sm"
+      triggerClassName={triggerClassName}
+      icon={<Send />}
+    >
+      {(close) => <InviteTenantForm tenantId={tenantId} email={email} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function InviteTenantForm({ tenantId, email, onDone }: { tenantId: string; email: string | null; onDone: () => void }) {
+  const [joinUrl, setJoinUrl] = useState<string | null>(null);
+  const { form, onSubmit, pending, errorOf } = useActionForm<TenantInviteInput, { id: string; joinUrl: string }>(tenantInviteSchema, inviteTenantAccountAction, {
+    successMessage: "Đã tạo lời mời",
+    onSuccess: (data) => setJoinUrl(data.joinUrl),
+    defaultValues: { tenantId, email: email ?? "" },
+  });
+  if (joinUrl) {
+    return (
+      <div className="space-y-4" role="status" aria-live="polite">
+        <p className="text-[15px]">
+          Đã tạo lời mời cho <span className="font-semibold">{form.getValues("email")}</span>, hiệu lực 14 ngày. Gửi liên kết này cho người thuê qua Zalo hoặc tin nhắn:
+        </p>
+        <CopyValue value={joinUrl} label="liên kết nhận lời mời" className="w-full justify-between rounded-xl bg-surface-muted px-3 py-2" valueClassName="truncate text-[15px]" />
+        <p className="text-[14px] text-muted-foreground-subtle">Người thuê đăng ký hoặc đăng nhập bằng đúng email này, mở liên kết rồi bấm “Nhận lời mời”.</p>
+        <div className="flex justify-end">
+          <Button type="button" onClick={onDone}>
+            Xong
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4">
+      <input type="hidden" {...form.register("tenantId")} />
+      <FormField id="ti-email" label="Email của người thuê" required hint="Người thuê phải đăng ký/đăng nhập bằng đúng email này" error={errorOf("email")}>
+        <Input type="email" autoComplete="off" {...form.register("email")} />
+      </FormField>
+      <p className="rounded-xl bg-info-soft px-3 py-2.5 text-[14px] text-info-strong">
+        Homi không tự gửi email. Sau khi tạo lời mời, bạn sẽ có liên kết để gửi cho người thuê. Người thuê đăng ký/đăng nhập bằng email này rồi vào mục “Lời mời” để nhận.
+      </p>
+      <FormActions pending={pending} submitLabel="Tạo lời mời" onCancel={onDone} />
     </form>
   );
 }
@@ -171,19 +334,41 @@ function ContractForm({ rooms, tenants, onDone }: { rooms: RoomOption[]; tenants
 
 export function InviteEmployeeDialog({ properties }: { properties: Array<{ id: string; name: string }> }) {
   return (
-    <FormDialog triggerLabel="Mời nhân viên" title="Mời nhân viên" description="Nhân viên chỉ thấy dữ liệu của các khu trọ được phân công.">
+    <FormDialog triggerLabel="Mời nhân viên" title="Mời nhân viên" description="Nhân viên chỉ thấy các khu trọ được phân công. Quản lý vận hành mọi khu trọ của bạn (không quản lý nhân viên, gói dịch vụ, cài đặt).">
       {(close) => <EmployeeForm properties={properties} onDone={close} />}
     </FormDialog>
   );
 }
 
 function EmployeeForm({ properties, onDone }: { properties: Array<{ id: string; name: string }>; onDone: () => void }) {
+  const [invited, setInvited] = useState(false);
   const { form, onSubmit, pending, errorOf } = useActionForm<EmployeeInviteInput, { id: string }>(employeeInviteSchema, inviteEmployeeAction, {
-    successMessage: "Đã gửi lời mời",
-    onSuccess: onDone,
+    successMessage: "Đã tạo lời mời",
+    onSuccess: () => setInvited(true),
     defaultValues: { role: "STAFF", propertyIds: [] },
   });
   const r = form.register;
+  if (invited) {
+    return (
+      <div className="space-y-4" role="status" aria-live="polite">
+        <p className="text-[15px]">
+          Đã mời <span className="font-semibold">{form.getValues("fullName")}</span> ({form.getValues("email")}). Gửi liên kết này cho nhân viên:
+        </p>
+        <CopyValue
+          value={`${window.location.origin}/invitations`}
+          label="liên kết nhận lời mời"
+          className="w-full justify-between rounded-xl bg-surface-muted px-3 py-2"
+          valueClassName="truncate text-[15px]"
+        />
+        <p className="text-[14px] text-muted-foreground-subtle">Nhân viên đăng nhập bằng email được mời rồi vào “Lời mời” để nhận vai trò.</p>
+        <div className="flex justify-end">
+          <Button type="button" onClick={onDone}>
+            Xong
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
       <FormField id="e-name" label="Họ và tên" required error={errorOf("fullName")}>
@@ -213,8 +398,27 @@ function EmployeeForm({ properties, onDone }: { properties: Array<{ id: string; 
         {errorOf("propertyIds") ? <p role="alert" className="mt-1 text-xs font-medium text-danger-strong">{errorOf("propertyIds")}</p> : null}
       </fieldset>
       <div className="sm:col-span-2">
-        <FormActions pending={pending} submitLabel="Gửi lời mời" onCancel={onDone} />
+        <FormActions pending={pending} submitLabel="Tạo lời mời" onCancel={onDone} />
       </div>
     </form>
+  );
+}
+
+/** "Chấm dứt hợp đồng" (thanh lý hôm nay). Reason required; the DB function re-checks role + contract state. */
+export function TerminateContractButton({ contractId, label }: { contractId: string; label: string }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" tone="danger" size="sm" className="text-danger-strong">
+          <FileX2 /> Chấm dứt
+        </Button>
+      }
+      title="Chấm dứt hợp đồng?"
+      description={`${label} sẽ được thanh lý từ hôm nay. Phòng trở về trạng thái trống; hóa đơn và lịch sử thanh toán được giữ nguyên.`}
+      confirmLabel="Chấm dứt hợp đồng"
+      reasonLabel="Lý do thanh lý"
+      minReason={5}
+      onConfirm={async (reason) => toastResult(await terminateContractAction({ contractId, terminatedOn: todayVN(), reason }), "Đã chấm dứt hợp đồng")}
+    />
   );
 }

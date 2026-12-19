@@ -17,6 +17,9 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { SHIM, createDb, migrationFiles, migrationsDir, readSql, seedFile, sessions } from "./lib/pglite-supabase.mjs";
+import { runPortalAdminChecks } from "./lib/portal-admin-checks.mjs";
+import { runOwnerOpsChecks } from "./lib/owner-ops-checks.mjs";
+import { runBillingIntegrityChecks } from "./lib/billing-integrity-checks.mjs";
 
 
 const db = createDb();
@@ -68,7 +71,7 @@ async function expectError(sql, params, needle) {
 }
 
 // ── run ─────────────────────────────────────────────────────────────────────
-log("SmartHost AI — migration validation (PGlite)");
+log("Homi — migration validation (PGlite)");
 await db.exec(SHIM);
 log("Applying migrations:");
 const files = await migrationFiles();
@@ -79,14 +82,15 @@ if (existsSync(seedFile)) {
 }
 
 log("Schema checks:");
-await check("32 public tables exist, all with RLS enabled", async () => {
+// 32 base tables + contract_requests, cron_runs (20261216000500/0800); other feature migrations may add more
+await check("34+ public tables exist, all with RLS enabled", async () => {
   const total = await one(`select count(*) from pg_tables where schemaname = 'public'`);
   const noRls = await one(
     `select string_agg(c.relname, ', ') from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
   );
   if (noRls) throw new Error(`tables without RLS: ${noRls}`);
-  assertEq(total, 32, "table count");
+  if (Number(total) < 34) throw new Error(`table count: expected at least 34, got ${total}`);
 });
 await check("3 subscription plans as reference data", async () => {
   assertEq(await one(`select count(*) from public.subscription_plans`), 3, "plans");
@@ -483,6 +487,15 @@ await check("anon cannot call the new access helpers", async () => {
   await expectError(`select private.accessible_owner_ids()`, [], "permission denied");
 });
 await asUser(U.staff);
+
+// renter portal + platform admin features (contract requests, ratings, owner lock, plans, monitoring, realtime)
+await runPortalAdminChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+
+// owner operations: manual SePay matching, contract renewal, employee lock, first-run setup writes
+await runOwnerOpsChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+
+// billing integrity fixes (final month after termination, reversal → queue, overpaid excess, 0 đ invoices, bank routing)
+await runBillingIntegrityChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

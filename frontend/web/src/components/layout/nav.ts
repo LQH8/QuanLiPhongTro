@@ -34,6 +34,7 @@ export const PORTAL_NAV: NavItem[] = [
   { href: "/portal/invoices", label: "Hóa đơn", icon: "ReceiptText", primary: true },
   { href: "/portal/maintenance", label: "Sửa chữa", icon: "Wrench", primary: true },
   { href: "/portal/notifications", label: "Thông báo", icon: "Bell", primary: true },
+  { href: "/portal/assistant", label: "Trợ lý Homi", icon: "MessageSquare" },
   { href: "/portal/room", label: "Phòng của tôi", icon: "DoorOpen" },
   { href: "/portal/contract", label: "Hợp đồng", icon: "FileSignature" },
   { href: "/portal/payments", label: "Lịch sử trả tiền", icon: "Wallet" },
@@ -49,6 +50,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/accounts", label: "Tài khoản", icon: "Users" },
   { href: "/admin/plans", label: "Gói dịch vụ", icon: "BadgeCheck" },
   { href: "/admin/reports", label: "Báo cáo", icon: "ChartColumn" },
+  { href: "/admin/monitoring", label: "Theo dõi hệ thống", icon: "Activity" },
   { href: "/admin/audit-logs", label: "Nhật ký", icon: "ScrollText" },
   { href: "/admin/settings", label: "Cấu hình", icon: "Settings" },
 ];

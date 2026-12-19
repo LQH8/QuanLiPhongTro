@@ -2,7 +2,7 @@
   "name": "smarthost-ai",
   "version": "0.1.0",
   "private": true,
-  "description": "SmartHost AI — Smart Rental Management System (web + mobile monorepo)",
+  "description": "Homi — Smart Rental Management System (web + mobile monorepo)",
   "workspaces": [
     "frontend/*",
     "backend/api",

@@ -28,3 +28,14 @@ export async function adminContext() {
   const ds = await getDataSource();
   return { user, ds };
 }
+
+/** Latest notifications for the shell's bell popover. Never blocks the shell: errors → empty list. */
+export async function shellNotifications(userId: string, limit = 8) {
+  try {
+    const ds = await getDataSource();
+    const items = await ds.listNotifications(userId);
+    return items.slice(0, limit).map((n) => ({ id: n.id, title: n.title, body: n.body, createdAt: n.created_at, read: Boolean(n.read_at) }));
+  } catch {
+    return [];
+  }
+}
