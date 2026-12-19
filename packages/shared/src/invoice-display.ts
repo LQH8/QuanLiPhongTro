@@ -29,11 +29,14 @@ export interface InvoiceDisplayStatus {
 }
 
 export function displayInvoiceStatus(
-  invoice: Pick<Invoice, "status" | "due_date">,
+  invoice: Pick<Invoice, "status" | "due_date"> & Partial<Pick<Invoice, "total_amount" | "paid_amount">>,
   now: Date = new Date(),
 ): InvoiceDisplayStatus {
   const days = invoiceDaysToDue(invoice.due_date, now);
-  const late = days !== null && days < 0 && CAN_GO_OVERDUE.has(invoice.status);
+  // nothing left to pay (e.g. a 0 đ invoice) is never late — same rule as mark_overdue_invoices()
+  const settled =
+    invoice.total_amount !== undefined && invoice.paid_amount !== undefined && Number(invoice.total_amount) <= Number(invoice.paid_amount);
+  const late = days !== null && days < 0 && CAN_GO_OVERDUE.has(invoice.status) && !settled;
   const status: InvoiceStatus = late ? "overdue" : invoice.status;
   return { status, ...INVOICE_STATUS[status], overdueDays: late ? -days : 0 };
 }

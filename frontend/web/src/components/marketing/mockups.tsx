@@ -53,7 +53,7 @@ export function ProductPreview() {
     ["B105", "Đỗ Tuấn", 2900000, "Hạn 15/12", "warning"],
   ];
   return (
-    <figure aria-label="Minh họa trang chủ của chủ nhà, dữ liệu mẫu" className="relative mx-auto w-full max-w-[34rem] pb-2 pt-12 sm:pb-12">
+    <figure aria-label="Minh họa trang chủ của chủ nhà, dữ liệu mẫu" className="relative mx-auto w-full max-w-[34rem] pb-2 pt-[4.75rem] sm:pb-12">
       <div className="rounded-[28px] bg-surface p-3.5 text-foreground shadow-pop ring-1 ring-hero-foreground/20 sm:p-4">
         <div className="flex items-center justify-between gap-3 px-1 pb-3">
           <div>
@@ -90,7 +90,7 @@ export function ProductPreview() {
         </div>
       </div>
 
-      {/* floating moment: the bank confirmed a transfer */}
+      {/* floating moment: the bank confirmed a transfer — sits in the figure's top padding, above the card (not over "Chào Khoa") */}
       <div className="absolute -left-2 top-0 animate-float sm:-left-8">
         <div className="flex items-center gap-2.5 rounded-2xl bg-surface px-3 py-2.5 text-foreground shadow-pop ring-1 ring-border">
           <span className="grid size-9 place-items-center rounded-xl bg-success-soft text-success-strong">

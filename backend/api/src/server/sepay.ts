@@ -12,7 +12,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { WebhookMatchStatus } from "@smarthost/types";
 import { sepayWebhookSchema } from "@smarthost/schemas";
-import { extractPaymentCode, PAYMENT_CODE_REGEX } from "@smarthost/shared";
+import { bankMatchesGateway, extractPaymentCode, isPaymentCode } from "@smarthost/shared";
 
 export interface SepayProcessResult {
   /** HTTP status to return to SePay */
@@ -77,11 +77,18 @@ export async function processSepayWebhook(admin: SupabaseClient, rawBody: string
     return { httpStatus: 400, body: { success: false, message: "Invalid transactionDate" } };
   }
 
-  // owner = the landlord who registered this receiving account (exactly one match, else manual)
-  const accounts = await admin.from("bank_accounts").select("owner_id").eq("account_number", body.accountNumber).limit(2);
+  // owner = the landlord who registered this receiving account (exactly one match, else manual).
+  // Several rows (same number under different banks, registered before 20261218000200): narrow by the gateway.
+  const accounts = await admin
+    .from("bank_accounts")
+    .select("owner_id, bank_code, bank_name")
+    .eq("account_number", body.accountNumber)
+    .limit(10);
   if (accounts.error) return { httpStatus: 500, body: { success: false, message: "Temporary error" } };
-  const owners = (accounts.data ?? []) as Array<{ owner_id: string }>;
-  const ownerId = owners.length === 1 ? (owners[0]?.owner_id ?? null) : null;
+  const rows = (accounts.data ?? []) as Array<{ owner_id: string; bank_code: string; bank_name: string }>;
+  const candidates = rows.length > 1 ? rows.filter((r) => bankMatchesGateway(body.gateway, r)) : rows;
+  const owners = new Set(candidates.map((r) => r.owner_id));
+  const ownerId = owners.size === 1 ? ([...owners][0] ?? null) : null;
 
   const providerEventId = String(body.id);
   const inserted = await admin
@@ -131,9 +138,9 @@ export async function processSepayWebhook(admin: SupabaseClient, rawBody: string
   };
 
   if (body.transferType !== "in" || body.transferAmount <= 0) return mark("ignored");
-  if (!event.owner_id) return mark("manual", owners.length > 1 ? "AMBIGUOUS_ACCOUNT" : "UNKNOWN_ACCOUNT");
+  if (!event.owner_id) return mark("manual", owners.size > 1 ? "AMBIGUOUS_ACCOUNT" : "UNKNOWN_ACCOUNT");
 
-  const fromField = body.code && PAYMENT_CODE_REGEX.test(body.code) ? body.code.toUpperCase() : null;
+  const fromField = body.code && isPaymentCode(body.code) ? body.code.trim().toUpperCase() : null;
   const code = fromField ?? extractPaymentCode(`${body.content ?? ""} ${body.description ?? ""}`);
   if (!code) return mark("unmatched", "NO_PAYMENT_CODE");
 

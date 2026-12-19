@@ -3,22 +3,13 @@
 import { useWatch } from "react-hook-form";
 import { CalendarPlus } from "lucide-react";
 import { renewContractSchema, type RenewContractInput } from "@smarthost/schemas";
-import { formatDate, formatVND } from "@smarthost/shared";
+import { extendEndDate, formatDate, formatVND } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Textarea } from "@/components/ui/input";
 import { renewContractAction } from "@/lib/server/lifecycle-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberOrNull, useActionForm } from "./use-action-form";
-
-/** end date + n months, clamped to the month's last day (31/01 + 1 month → 28/02 or 29/02). */
-export function addMonthsToDate(date: string, months: number): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const first = new Date(Date.UTC(y, m - 1 + months, 1));
-  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-  first.setUTCDate(Math.min(d, last));
-  return first.toISOString().slice(0, 10);
-}
 
 export interface RenewableContract {
   id: string;
@@ -53,7 +44,7 @@ function RenewForm({ contract, onDone }: { contract: RenewableContract; onDone: 
     onSuccess: onDone,
     defaultValues: {
       contractId: contract.id,
-      newEndDate: addMonthsToDate(contract.endDate, 12),
+      newEndDate: extendEndDate(contract.endDate, 12),
       rentAmount: contract.rentAmount,
       depositAmount: contract.depositAmount,
     },
@@ -68,7 +59,7 @@ function RenewForm({ contract, onDone }: { contract: RenewableContract; onDone: 
       </FormField>
       <div className="-mt-2 flex flex-wrap gap-2" role="group" aria-label="Gia hạn nhanh">
         {[6, 12, 24].map((n) => {
-          const value = addMonthsToDate(contract.endDate, n);
+          const value = extendEndDate(contract.endDate, n);
           return (
             <Button key={n} type="button" size="sm" variant={end === value ? "soft" : "outline"} aria-pressed={end === value} onClick={() => form.setValue("newEndDate", value, { shouldValidate: true })}>
               +{n} tháng

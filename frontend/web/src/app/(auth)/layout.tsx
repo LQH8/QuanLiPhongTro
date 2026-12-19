@@ -36,9 +36,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <p className="text-[13px] text-hero-muted">Web · iOS · Android — dùng chung một tài khoản.</p>
       </aside>
-      <div className="flex min-h-dvh flex-col items-center px-4 py-8 sm:py-12 lg:justify-center lg:py-10">
+      {/* desktop: the card's top edge lines up with the brand panel's (both 1rem from the top) and the login card fits a 900px-tall screen */}
+      <div className="flex min-h-dvh flex-col items-center px-4 py-8 sm:py-12 lg:py-4">
         <Logo variant="draw" className="mb-6 lg:hidden" />
-        <main id="main" className="w-full max-w-[31rem] animate-fade-up surface-card rounded-3xl px-5 py-7 shadow-lift sm:px-8 sm:py-9">
+        <main id="main" className="w-full max-w-[31rem] animate-fade-up surface-card rounded-3xl px-5 py-7 shadow-lift sm:px-8 sm:py-9 lg:py-5">
           {children}
         </main>
       </div>

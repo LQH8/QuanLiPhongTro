@@ -27,7 +27,7 @@ export default function PrintReportPage({ searchParams }: { searchParams: Search
   );
 }
 
-const th = "border-b-2 border-border-strong px-2 py-2 text-left text-[12px] font-bold uppercase tracking-wide text-muted-foreground-subtle";
+const th = "border-b-2 border-border-strong px-2 py-2 text-left text-[12px] font-bold text-muted-foreground-subtle";
 const td = "border-b border-border px-2 py-1.5 text-[13px]";
 
 async function PrintBody({ searchParams }: { searchParams: SearchParams }) {

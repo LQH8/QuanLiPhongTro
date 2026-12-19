@@ -60,7 +60,7 @@ function RespondDialog({ request, decision }: { request: ContractRequestListItem
       triggerAriaLabel={`${accept ? "Đồng ý" : "Từ chối"} yêu cầu ${what}`}
       title={accept ? "Đồng ý yêu cầu" : "Từ chối yêu cầu"}
       description={`${CONTRACT_REQUEST_TYPE_LABEL[request.type]} · ${request.tenantName} · phòng ${request.roomCode}`}
-      variant={accept ? "secondary" : "ghost"}
+      variant={accept ? "primary" : "outline"}
       triggerSize="sm"
       icon={accept ? <Check /> : <X />}
       size="sm"

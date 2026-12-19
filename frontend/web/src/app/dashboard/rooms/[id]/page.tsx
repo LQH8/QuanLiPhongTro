@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, DoorOpen, FileSignature, Gauge, ReceiptText, User } from "lucide-react";
-import { can, CONTRACT_STATUS, displayInvoiceStatus, formatDate, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { calcConsumption, can, CONTRACT_STATUS, displayInvoiceStatus, formatDate, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -239,10 +239,10 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
                   </span>
                   <span className="text-right tabular-nums">
                     <span className="block font-semibold">
-                      {(r.meter_reset ? r.current_value : r.current_value - r.previous_value).toLocaleString("vi-VN")} {UTILITY_LABEL[r.utility_type].unit}
+                      {formatNumber(calcConsumption(r))} {UTILITY_LABEL[r.utility_type].unit}
                     </span>
                     <span className="block text-[13px] text-muted-foreground-subtle">
-                      {r.previous_value.toLocaleString("vi-VN")} → {r.current_value.toLocaleString("vi-VN")}
+                      {formatNumber(r.previous_value)} → {formatNumber(r.current_value)}
                     </span>
                   </span>
                 </li>

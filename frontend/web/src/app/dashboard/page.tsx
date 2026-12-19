@@ -21,7 +21,7 @@ import { RoomMap, RoomMapLegend } from "@/components/owner/room-map";
 import { RoomSummary } from "@/components/owner/room-summary";
 import { ownerContext } from "@/lib/page";
 import { isBankMatched } from "@/lib/payments";
-import { cn } from "@/lib/utils";
+import { cn, formatPercent, greeting } from "@/lib/utils";
 
 export const metadata = { title: "Tổng quan" };
 
@@ -30,11 +30,6 @@ const OPEN_REPAIR = new Set(["open", "assigned", "in_progress"]);
 const RANK: Record<string, number> = { overdue: 0, partially_paid: 1, issued: 2 };
 /** Overdue this long → the "Quá hạn" line pulses once when it first appears (attention, not alarm). */
 const VERY_LATE_DAYS = 7;
-
-function greeting() {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()));
-  return h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối";
-}
 
 const SEE_ALL = "inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-secondary hover:bg-secondary-soft";
 
@@ -147,7 +142,7 @@ export default async function OwnerHomePage() {
               <HeroChip>
                 {change >= 0 ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
                 {change >= 0 ? "+" : "−"}
-                {Math.abs(change * 100).toFixed(1).replace(".", ",")}% so với tháng trước
+                {formatPercent(Math.abs(change), 1)} so với tháng trước
               </HeroChip>
             ) : null}
           </div>
@@ -156,10 +151,10 @@ export default async function OwnerHomePage() {
           </p>
           <div className="relative mt-5">
             <div className="mb-2 flex justify-between text-[13px] font-semibold text-hero-muted">
-              <span>Tiến độ thu</span>
+              <span>Tiến độ thu {formatPeriod(period).toLowerCase()}</span>
               <span className="tabular-nums text-hero-foreground">{pct}%</span>
             </div>
-            <ProgressFill percent={pct} label="Tỷ lệ đã thu" className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
+            <ProgressFill percent={pct} label={`Tiến độ thu ${formatPeriod(period).toLowerCase()}`} className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
           </div>
           <dl className="relative mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-hero-foreground/10 p-3 ring-1 ring-inset ring-hero-foreground/15 sm:grid-cols-3 sm:gap-4 sm:p-4">
             <div className="col-span-2 border-b border-hero-foreground/15 pb-3 sm:col-span-1 sm:border-0 sm:pb-0">
@@ -177,7 +172,8 @@ export default async function OwnerHomePage() {
               <dd className="mt-0.5 text-[15px] font-bold tabular-nums text-hero-foreground sm:text-[17px]">{occupancy}%</dd>
             </div>
           </dl>
-          <div className="relative mt-5 flex flex-wrap gap-2">
+          {/* phones: both full width, one under the other (no orphaned ghost link); ≥640px: one row */}
+          <div className="relative mt-5 grid gap-2 sm:flex sm:flex-wrap">
             <Button asChild variant="hero" size="lg">
               <Link href="/dashboard/payments">
                 <Wallet aria-hidden /> Thu tiền
@@ -204,7 +200,7 @@ export default async function OwnerHomePage() {
               <li key={t.href}>
                 <Link href={t.href} className="group flex min-h-14 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-surface-muted">
                   <IconTile icon={t.icon} tone={t.count ? t.tone : "gray"} size="sm" />
-                  <span className={cn("min-w-0 flex-1 text-[15px]", t.count ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                  <span className={cn("min-w-0 flex-1 text-[15px]", t.count ? "font-semibold text-foreground" : "font-medium text-muted-foreground-subtle")}>
                     {t.count ? (
                       <>
                         <span className="tabular-nums">{t.count}</span> {t.label}
@@ -391,7 +387,7 @@ export default async function OwnerHomePage() {
                   <RoomChip code={p.roomCode} tone="green" className="h-10 min-w-12 text-sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{p.tenantName}</span>
-                    {isBankMatched(p) ? <MatchedMarker /> : <span className="text-[13px] text-muted-foreground">Tiền mặt · {formatDateTime(p.paid_at)}</span>}
+                    {isBankMatched(p) ? <MatchedMarker /> : <span className="text-[13px] text-muted-foreground-subtle">Tiền mặt · {formatDateTime(p.paid_at)}</span>}
                   </span>
                   <span className="whitespace-nowrap font-bold tabular-nums text-success-strong">+{formatVND(p.amount)}</span>
                 </li>

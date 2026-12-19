@@ -78,6 +78,26 @@ describe("AI tools", () => {
     expect(JSON.stringify(detail)).not.toMatch(PII);
   });
 
+  it("get_my_home reports consumption with the shared rule (a replaced meter counts from zero)", async () => {
+    const home = (await ds.getTenantHome(DEMO_IDS.tenantUser))!;
+    const base = home.latestReadings.electricity!;
+    const stub = {
+      getTenantHome: async () => ({
+        ...home,
+        latestReadings: {
+          electricity: { ...base, previous_value: 1250, current_value: 40, meter_reset: true },
+          water: { ...base, utility_type: "water" as const, previous_value: 100, current_value: 112.5, meter_reset: false },
+        },
+      }),
+    };
+    const out = (await run(TENANT_TOOLS, "get_my_home", { ds: stub, userId: DEMO_IDS.tenantUser })) as {
+      electricity: { used: number } | null;
+      water: { used: number } | null;
+    };
+    expect(out.electricity?.used).toBe(40);
+    expect(out.water?.used).toBe(12.5);
+  });
+
   it("tenant tools have no owner-wide tools", () => {
     const names = TENANT_TOOLS.map((t) => t.name);
     expect(names).not.toContain("list_invoices");

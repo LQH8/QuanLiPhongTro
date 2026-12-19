@@ -8,11 +8,11 @@ import type { TileTone } from "@/components/ui/icon-tile";
  * Names come from ROOM_STATUS (@smarthost/shared, also used by mobile): Trống · Đang thuê · Đã cọc · Bảo trì,
  * plus the map-only overlay "Còn nợ" (an occupied room with an outstanding balance).
  *
- *  Trống      neutral grey, dashed tile
+ *  Trống      neutral grey, dashed tile (a stronger dashed edge in dark mode so empty rooms do not vanish)
  *  Đang thuê  emerald (success)
- *  Đã cọc     amber (warning)
+ *  Đã cọc     sky (info) — NOT amber: amber sat too close to the coral "Còn nợ" on a projector
  *  Bảo trì    ruby (danger) + wrench icon + heavier border — never mistaken for an amber deposit
- *  Còn nợ     coral + banknote icon (map overlay only; the icon keeps it apart from amber and ruby)
+ *  Còn nợ     coral + banknote icon (map overlay only; the icon keeps it apart from sky and ruby)
  *
  * Colour always comes with a word (legend, the tile's second line, badges); Bảo trì and Còn nợ also carry an icon.
  */
@@ -55,15 +55,15 @@ export const ROOM_KIND: Record<RoomKind, RoomKindMeta> = {
     label: ROOM_STATUS.vacant.label,
     tone: ROOM_STATUS.vacant.tone,
     chip: "gray",
-    tile: "border-dashed border-border-strong bg-surface text-muted-foreground-subtle",
-    dot: "bg-border-strong",
+    tile: "border-dashed border-border-strong bg-surface text-muted-foreground-subtle dark:border-muted-foreground/70 dark:bg-transparent",
+    dot: "bg-border-strong dark:bg-muted-foreground",
   },
   reserved: {
     label: ROOM_STATUS.reserved.label,
-    tone: ROOM_STATUS.reserved.tone,
-    chip: "amber",
-    tile: "border-warning/45 bg-warning-soft text-warning-strong",
-    dot: "bg-warning",
+    tone: "info",
+    chip: "sky",
+    tile: "border-info/45 bg-info-soft text-info-strong",
+    dot: "bg-info",
   },
   maintenance: {
     label: ROOM_STATUS.maintenance.label,

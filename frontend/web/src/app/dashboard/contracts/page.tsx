@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, FileSignature, Users } from "lucide-react";
 import { CONTRACT_STATUSES, type ContractStatus } from "@smarthost/types";
-import { CONTRACT_STATUS, formatDate, formatVND } from "@smarthost/shared";
+import { CONTRACT_STATUS, displayContractStatus, formatDate, formatVND } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
@@ -34,23 +34,26 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
   const raw = sp(params, "status");
   const expiringFilter = raw === "expiring";
   const status = raw && (CONTRACT_STATUSES as readonly string[]).includes(raw) ? (raw as ContractStatus) : undefined;
-  const [all, rooms, tenants, requests] = await Promise.all([
+  const [stored, rooms, tenants, requests] = await Promise.all([
     ds.listContracts(ownerId),
     ds.listRooms(ownerId, { status: "vacant" }),
     ds.listTenants(ownerId),
     ds.listContractRequests(ownerId, { status: "pending" }).catch(() => []),
   ]);
+  // badge / tabs / counts use the status as of today (active past its end date → "Hết hạn"); actions keep the stored one
+  const all = stored.map((c) => ({ ...c, shownStatus: displayContractStatus(c) }));
   const tenantById = new Map(tenants.map((t) => [t.id, t]));
-  const isExpiring = (c: (typeof all)[number]) => c.status === "active" && c.daysUntilEnd <= EXPIRING_DAYS;
+  const isExpiring = (c: (typeof all)[number]) => c.shownStatus === "active" && c.daysUntilEnd <= EXPIRING_DAYS;
   const expiring = all.filter(isExpiring);
   const contracts = expiringFilter
     ? [...expiring].sort((a, b) => a.daysUntilEnd - b.daysUntilEnd)
     : status
-      ? all.filter((c) => c.status === status)
+      ? all.filter((c) => c.shownStatus === status)
       : all;
-  const active = all.filter((c) => c.status === "active");
+  const active = all.filter((c) => c.shownStatus === "active");
   const monthlyRent = active.reduce((s, c) => s + c.rent_amount, 0);
-  const occupants = active.reduce((s, c) => s + c.occupantCount, 0);
+  // people still living there = every stored-active contract, lapsed or not (same count as the tenants page)
+  const occupants = all.filter((c) => c.status === "active").reduce((s, c) => s + c.occupantCount, 0);
   const freeTenants = tenants.filter((t) => !t.activeContractId);
   const canCreate = rooms.length > 0 && freeTenants.length > 0;
   // Keep the action discoverable: when preconditions are missing show it disabled with the reason (QA BUG-001).
@@ -115,10 +118,10 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
         items={[
           { href: "/dashboard/contracts", label: "Tất cả", count: all.length, active: !status && !expiringFilter },
           { href: "/dashboard/contracts?status=expiring", label: "Sắp hết hạn", count: expiring.length, active: expiringFilter },
-          ...CONTRACT_STATUSES.filter((s) => s === status || all.some((c) => c.status === s)).map((s) => ({
+          ...CONTRACT_STATUSES.filter((s) => s === status || all.some((c) => c.shownStatus === s)).map((s) => ({
             href: `/dashboard/contracts?status=${s}`,
             label: CONTRACT_STATUS[s].label,
-            count: all.filter((c) => c.status === s).length,
+            count: all.filter((c) => c.shownStatus === s).length,
             active: status === s,
           })),
         ]}
@@ -134,13 +137,14 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
       ) : (
         <Stagger as="ul" className="grid gap-3 lg:grid-cols-2">
           {contracts.map((c) => {
-            const signed = c.status === "active" && c.signed_at;
+            const signed = c.shownStatus === "active" && c.signed_at;
+            const lapsed = c.shownStatus === "expired";
             const soon = isExpiring(c);
             return (
               <li key={c.id}>
-                <Card interactive accent={soon ? "coral" : c.status === "active" ? "info" : undefined} className="flex h-full flex-col gap-3 p-4 pt-5">
+                <Card interactive accent={soon || lapsed ? "coral" : c.shownStatus === "active" ? "info" : undefined} className="flex h-full flex-col gap-3 p-4 pt-5">
                   <div className="flex items-start gap-3">
-                    <RoomChip code={c.roomCode} tone={c.status === "active" ? "sky" : "gray"} />
+                    <RoomChip code={c.roomCode} tone={c.shownStatus === "active" ? "sky" : "gray"} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[17px] font-semibold">{c.primaryTenantName}</p>
                       <p className="text-[13px] text-muted-foreground-subtle">
@@ -158,7 +162,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                         Đã ký · đến {formatDate(c.end_date)}
                       </VerifiedBadge>
                     ) : (
-                      <StatusBadge status={c.status} map={CONTRACT_STATUS} />
+                      <StatusBadge status={c.shownStatus} map={CONTRACT_STATUS} />
                     )}
                     <ContractDaysLeft contract={c} />
                   </div>

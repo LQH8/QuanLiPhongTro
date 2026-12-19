@@ -335,8 +335,10 @@ export async function upsertUtilityReading(c: Client, ownerId: string, input: Ut
   const existingId = (existing.data as { id: string } | null)?.id;
   if (existingId) {
     // a reading that is already billed on a live invoice must not change silently
+    // void invoices do not count: "hủy hóa đơn rồi sửa chỉ số" must actually work
     const billed = await run(
-      c.from("invoice_items").select("invoice_id").eq("utility_reading_id", existingId).limit(1),
+      c.from("invoice_items").select("invoice_id, invoices!inner(status)")
+        .eq("utility_reading_id", existingId).neq("invoices.status", "void").limit(1),
     );
     if (!billed.ok) return billed.error;
     if (Array.isArray(billed.data) && billed.data.length > 0) {
@@ -395,24 +397,28 @@ export function buildInvoiceDraftItems(args: {
     { item_type: "rent", description: "Tiền phòng", quantity: 1, unit_price_amount: rent, amount: rent },
   ];
   for (const reading of readings) {
+    const label = UTILITY_LABEL[reading.utility_type].label;
     const rate = pickRate(rates, propertyId, reading.utility_type, period);
-    if (!rate) continue;
+    // a recorded reading without a price must not silently disappear from the invoice
+    if (!rate) throw new Error(`chưa có bảng giá ${label.toLowerCase()} áp dụng cho kỳ này`);
     const used = calcConsumption({
       previous_value: Number(reading.previous_value),
       current_value: Number(reading.current_value),
       meter_reset: reading.meter_reset,
     });
-    const label = UTILITY_LABEL[reading.utility_type].label;
+    const amount = calcUtilityCost(used, {
+      pricing_model: rate.pricing_model,
+      unit_price_amount: rate.unit_price_amount === null ? null : Number(rate.unit_price_amount),
+      tiers: rate.tiers,
+    });
+    const tiered = rate.pricing_model === "tiered";
     items.push({
       item_type: reading.utility_type,
-      description: `Tiền ${label.toLowerCase()} (${Number(reading.previous_value)} → ${Number(reading.current_value)})`,
+      description: `Tiền ${label.toLowerCase()} (${Number(reading.previous_value)} → ${Number(reading.current_value)}${tiered ? ", giá bậc thang" : ""})`,
       quantity: used,
-      unit_price_amount: Number(rate.unit_price_amount ?? 0),
-      amount: calcUtilityCost(used, {
-        pricing_model: rate.pricing_model,
-        unit_price_amount: rate.unit_price_amount === null ? null : Number(rate.unit_price_amount),
-        tiers: rate.tiers,
-      }),
+      // tiered: average price per unit (display only — the amount comes from the tier formula)
+      unit_price_amount: tiered ? (used > 0 ? Math.round(amount / used) : 0) : Number(rate.unit_price_amount ?? 0),
+      amount,
       utility_reading_id: reading.id,
     });
   }
@@ -440,7 +446,8 @@ export async function generateInvoices(
   const monthEnd = addDays(addMonthsToPeriod(period, 1), -1);
 
   const [contractsR, roomsR, linksR, readingsR, ratesR, roomServicesR, servicesR] = await Promise.all([
-    run(c.from("rental_contracts").select("*").eq("owner_id", ownerId).eq("status", "active")
+    // terminated contracts are still billed for the months they covered (final prorated month)
+    run(c.from("rental_contracts").select("*").eq("owner_id", ownerId).in("status", ["active", "terminated"])
       .lte("start_date", monthEnd).gte("end_date", period)),
     run(c.from("rooms").select("id, property_id").eq("owner_id", ownerId)),
     run(c.from("contract_tenants").select("contract_id, left_at").eq("owner_id", ownerId)),

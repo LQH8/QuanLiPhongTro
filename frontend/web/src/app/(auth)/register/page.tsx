@@ -8,9 +8,9 @@ export const metadata = { title: "Đăng ký" };
 
 export default function RegisterPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 lg:space-y-4">
       <AuthHeading title="Tạo tài khoản" sub="Miễn phí tới 10 phòng, không cần thẻ. Mất khoảng 1 phút." />
-      <AuthConfigNotice />
+      <AuthConfigNotice action="register" />
       <Suspense>
         <SignUpForm />
       </Suspense>

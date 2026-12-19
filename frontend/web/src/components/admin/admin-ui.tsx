@@ -1,6 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { formatNumber } from "@smarthost/shared";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,8 @@ export function AdminTitle({
   return (
     <header className="mb-5 flex animate-fade-up flex-wrap items-center gap-3.5">
       {icon ? <IconTile icon={icon} tone={tone} size="lg" /> : null}
-      <div className="min-w-0 flex-1">
+      {/* real basis: on a phone the actions wrap below instead of squeezing the title to one word per line */}
+      <div className="min-w-0 flex-1 basis-[14rem]">
         <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-tight text-primary sm:text-[30px]">{title}</h1>
         {sub ? <p className="mt-0.5 text-[15px] text-muted-foreground-subtle">{sub}</p> : null}
       </div>
@@ -113,7 +115,7 @@ export function ShareBar({ label, value, max, tone = "brand", suffix }: { label:
       <div className="flex items-baseline justify-between gap-3 text-[15px]">
         <span className="font-semibold">{label}</span>
         <span className="tabular-nums text-muted-foreground-subtle">
-          <span className="font-bold text-foreground">{value.toLocaleString("vi-VN")}</span> {suffix}
+          <span className="font-bold text-foreground">{formatNumber(value)}</span> {suffix}
         </span>
       </div>
       <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden>

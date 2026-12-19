@@ -59,13 +59,14 @@ export default function InvoiceDetailScreen() {
   const { colors } = useTheme();
   // celebrate only when the invoice turns paid while this screen is open
   const celebrate = usePaidTransition(query.data ? isPaidInvoice(query.data) : undefined);
+  const payableId = query.data && query.data.outstandingAmount > 0 ? query.data.id : null;
   return (
     <Screen
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
       footer={
-        query.data && query.data.outstandingAmount > 0 ? (
-          <Button title="Thanh toán bằng QR" size="lg" haptic="medium" onPress={() => router.push({ pathname: "/pay/[id]", params: { id: query.data!.id } })} />
+        payableId ? (
+          <Button title="Thanh toán bằng QR" size="lg" haptic="medium" onPress={() => router.push({ pathname: "/pay/[id]", params: { id: payableId } })} />
         ) : undefined
       }>
       <QueryView query={query}>

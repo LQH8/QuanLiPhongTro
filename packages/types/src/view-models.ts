@@ -162,6 +162,8 @@ export interface InvoiceDetail extends InvoiceListItem {
   tenantPhone: string;
   buildingName: string;
   bankAccount: BankAccount | null;
+  /** Days to pay after issue, from the contract (rental_contracts.payment_due_days); null = contract not found. */
+  paymentDueDays: number | null;
 }
 
 export interface PaymentListItem extends Payment {
@@ -319,7 +321,10 @@ export type {
 /** A bank transfer the webhook could not apply (no/unknown payment code, void invoice, …) — waits for manual matching. */
 export interface PaymentMatchQueueItem {
   id: UUID;
+  /** Part of the transfer NOT yet applied to any invoice (= bankAmount unless an overpaid transfer was split). */
   amount: number;
+  /** The whole bank transfer. */
+  bankAmount: number;
   content: string;
   referenceCode: string | null;
   transactionAt: ISODateTime;

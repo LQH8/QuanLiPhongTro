@@ -61,14 +61,14 @@ export function ContractTimeline({
           />
         ))}
       </div>
-      <ol className="mt-2 grid grid-cols-4 text-[12px] leading-tight text-muted-foreground-subtle">
+      <ol className="mt-2 grid grid-cols-4 text-[13px] leading-tight text-muted-foreground-subtle">
         {steps.map((s, i) => (
           <li
             key={s.label}
             className={cn(i === 0 ? "text-left" : i === steps.length - 1 ? "text-right" : "text-center", s.done && "font-semibold text-foreground")}
           >
             {s.label}
-            <span className="block font-normal tabular-nums text-muted-foreground">{s.done && s.date ? formatDate(s.date) : "—"}</span>
+            <span className="block font-normal tabular-nums text-muted-foreground-subtle">{s.done && s.date ? formatDate(s.date) : "—"}</span>
           </li>
         ))}
       </ol>

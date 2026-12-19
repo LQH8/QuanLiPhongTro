@@ -50,6 +50,7 @@ import {
   calcConsumption,
   computePlatformRevenue,
   daysBetween,
+  displayInvoiceStatus,
   estimateAiCostAmount,
   outstandingOf,
   todayVN,
@@ -158,6 +159,7 @@ export class DemoDataSource implements SmartHostDataSource {
       tenantPhone: this.tenant(inv.tenant_id)?.phone ?? "",
       buildingName: room ? (this.building(room.building_id)?.name ?? "") : "",
       bankAccount: this.d.bankAccounts.find((b) => b.owner_id === inv.owner_id && b.is_default) ?? null,
+      paymentDueDays: this.d.contracts.find((c) => c.id === inv.contract_id)?.payment_due_days ?? null,
     };
   }
 
@@ -193,7 +195,7 @@ export class DemoDataSource implements SmartHostDataSource {
       const period = addMonthsToPeriod(this.d.currentPeriod, -m);
       const next = addMonthsToPeriod(period, 1);
       const invoiced = this.d.invoices
-        .filter((i) => i.owner_id === ownerId && i.period === period && i.status !== "void")
+        .filter((i) => i.owner_id === ownerId && i.period === period && i.status !== "void" && i.status !== "draft")
         .reduce((s, i) => s + i.total_amount, 0);
       const collected = this.d.payments
         .filter((p) => p.owner_id === ownerId && p.status === "confirmed" && p.paid_at.slice(0, 10) >= period && p.paid_at.slice(0, 10) < next)
@@ -247,8 +249,8 @@ export class DemoDataSource implements SmartHostDataSource {
       monthRevenue: { value: cur, change: prev ? (cur - prev) / prev : null },
       outstandingAmount: openInvoices.reduce((s, i) => s + outstandingOf(i), 0),
       unpaidInvoices: openInvoices.length,
-      overdueInvoices: openInvoices.filter((i) => i.status === "overdue").length,
-      expiringContracts: this.d.contracts.filter((c) => c.owner_id === ownerId && c.status === "active" && c.end_date <= addDays(today, 30)).length,
+      overdueInvoices: openInvoices.filter((i) => displayInvoiceStatus(i).status === "overdue").length,
+      expiringContracts: this.d.contracts.filter((c) => c.owner_id === ownerId && c.status === "active" && c.end_date >= today && c.end_date <= addDays(today, 30)).length,
       openMaintenance: this.d.maintenance.filter((m) => m.owner_id === ownerId && OPEN_MAINTENANCE.has(m.status)).length,
       revenueSeries: revenue.slice(-6),
       occupancySeries: revenue.slice(-6).map((p, i, arr) => ({
@@ -696,14 +698,19 @@ export class DemoDataSource implements SmartHostDataSource {
 
   // ── owner operations ──────────────────────────────────────────────────
   async listPaymentMatchQueue(ownerId: string): Promise<PaymentMatchQueueItem[]> {
-    const applied = new Set(this.d.payments.filter((p) => p.status === "confirmed" && p.webhook_event_id).map((p) => p.webhook_event_id));
+    const appliedBy = new Map<string, number>();
+    for (const p of this.d.payments) {
+      if (p.status === "confirmed" && p.webhook_event_id) appliedBy.set(p.webhook_event_id, (appliedBy.get(p.webhook_event_id) ?? 0) + p.amount);
+    }
+    const unapplied = (e: { id: string; amount: number }) => Math.max(e.amount - (appliedBy.get(e.id) ?? 0), 0);
     return this.d.webhookEvents
       .filter((e) => e.owner_id === ownerId && e.transfer_type === "in" && e.amount > 0)
-      .filter((e) => ["unmatched", "manual", "overpaid"].includes(e.match_status) && !applied.has(e.id))
+      .filter((e) => ["unmatched", "manual", "overpaid"].includes(e.match_status) && unapplied(e) > 0)
       .sort((a, b) => b.received_at.localeCompare(a.received_at))
       .map((e) => ({
         id: e.id,
-        amount: e.amount,
+        amount: unapplied(e),
+        bankAmount: e.amount,
         content: e.content,
         referenceCode: e.reference_code,
         transactionAt: e.transaction_at,

@@ -36,6 +36,7 @@ export function usePill(containerRef: React.RefObject<HTMLElement | null>, selec
 
   React.useLayoutEffect(() => {
     measure();
+    // `deps` is the caller's re-measure trigger list (e.g. [pathname]); the rule cannot check a spread array.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, ...deps]);
 

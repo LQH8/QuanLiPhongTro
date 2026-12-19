@@ -13,13 +13,10 @@
  * There is no "subscription payments" table yet, so this is contracted recurring revenue, not cash received.
  */
 import type {
-  ContractRequestStatus,
-  ContractRequestType,
   PlatformRevenue,
   Subscription,
   SubscriptionPlan,
 } from "@smarthost/types";
-import type { StatusMeta } from "./status";
 
 const YEARLY_MIN_DAYS = 300;
 const DAY_MS = 86_400_000;
@@ -91,22 +88,4 @@ export function estimateAiCostAmount(
   return Math.round((safe(tokensIn) * rates.inputPerMillionAmount + safe(tokensOut) * rates.outputPerMillionAmount) / 1_000_000);
 }
 
-export const CONTRACT_REQUEST_TYPE_LABEL: Record<ContractRequestType, string> = {
-  renewal: "Gia hạn hợp đồng",
-  move_out: "Báo chuyển đi",
-};
-
-export const CONTRACT_REQUEST_STATUS: Record<ContractRequestStatus, StatusMeta> = {
-  pending: { label: "Chờ chủ nhà phản hồi", tone: "warning" },
-  accepted: { label: "Chủ nhà đã đồng ý", tone: "success" },
-  declined: { label: "Chủ nhà chưa đồng ý", tone: "danger" },
-};
-
-/** Star labels for the 1–5 repair rating (screen readers + caption under the stars). */
-export const RATING_LABEL: Record<1 | 2 | 3 | 4 | 5, string> = {
-  1: "Rất tệ",
-  2: "Chưa tốt",
-  3: "Tạm được",
-  4: "Tốt",
-  5: "Rất tốt",
-};
+// Renter-request + rating labels live with the other status maps in ./status (re-exported from the package index).

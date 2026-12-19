@@ -1,16 +1,16 @@
 # DEVELOPMENT_STATUS — Homi
 
 > Nguồn theo dõi tiến độ chính thức (quy tắc: [AGENTS.md](../AGENTS.md)). Mọi AI cập nhật file này sau mỗi task.
-> Cập nhật: **2026-12-16** · bởi Claude Code (Lead) · Kết quả kiểm thử chi tiết: [QA_REPORT.md](QA_REPORT.md) · Lộ trình: [ROADMAP.md](ROADMAP.md)
+> Cập nhật: **2026-12-19** · bởi Claude Code (Lead) · Kết quả kiểm thử chi tiết: [QA_REPORT.md](QA_REPORT.md) · Lộ trình: [ROADMAP.md](ROADMAP.md)
 
 ## 1. Tóm tắt
 
 | Hạng mục | Trạng thái | Bằng chứng |
 |---|---|---|
 | Monorepo (npm workspaces) | ✅ Tested | 5 package typecheck strict · 44 unit test |
-| Website (Next.js 16.5) | ✅ UI Verified (demo) · 🟡 các luồng ghi mới chưa chạy trên Supabase thật | build demo OK · e2e 220 passed / 26 skipped · unit web 236 |
+| Website (Next.js 16.5) | ✅ UI Verified (demo) · 🟡 các luồng ghi mới chưa chạy trên Supabase thật | build demo OK · e2e 228 passed / 27 skipped / 1 chập chờn (chạy lại đạt) · unit web 237 |
 | Mobile (Expo SDK 58) | ✅ UI Verified (demo, bản build) · 🟡 chưa test thiết bị thật | tsc · bundle Android · QA web export |
-| Database (Supabase/Postgres) | ✅ 23/23 migration đã áp lên project Homi (9 migration mới áp 2026-12-16, có phê duyệt) · 🟡 pgTAP chưa chạy (không có Docker) | `migration list --remote` khớp · 34 bảng remote khớp `packages/types` · db:validate 80/80 |
+| Database (Supabase/Postgres) | 🟡 25 migration local, 23 đã áp lên project Homi; **2 migration 20261218 (billing_integrity, bank_account_routing) chưa áp — chờ phê duyệt** · 🟡 pgTAP chưa chạy (không có Docker) | 34 bảng remote khớp `packages/types` · db:validate 86/86 |
 | Backend (mutations, DB functions, webhook) | 🟡 Implemented + unit test | chạy thật cần Supabase |
 | Design System & Brand | ✅ UI v3 "quen như app Việt" (web + mobile, demo) — chờ chủ dự án duyệt | `brand:check` 0 vi phạm · test drift token · review ảnh chụp `.impeccable/review/` |
 | Bảo mật (red team) | ✅ 21 finding, toàn bộ HIGH/MED đã sửa + retest (local/demo) | [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md) |
@@ -50,6 +50,7 @@
 | OWNER-OPS-001 | Ghép tay giao dịch SePay (`match_webhook_event`/`dismiss_webhook_event` qua `private.apply_payment_core`), gia hạn hợp đồng (`renew_rental_contract`), khóa/mở nhân viên (`set_employee_locked`), lưu bước 3–4 onboarding (`set_utility_rate`, `save_services`, `save_bank_account`), xuất báo cáo CSV (BOM) + bản in PDF, phản hồi yêu cầu gia hạn/trả phòng của người thuê | Claude Code (+ agent phụ) | Implemented — migration đã áp (2026-12-16), chưa thử trên dữ liệu thật; chưa có xuất .xlsx | vitest owner-ops 12 + mutations, db:validate, pgTAP `10_owner_operations` (chưa chạy), e2e `qa/owner-ops.spec.ts` |
 | PORTAL-ADMIN-001 | Người thuê gửi yêu cầu gia hạn/trả phòng, đánh giá sửa chữa, trạng thái hóa đơn realtime; admin khóa/mở chủ nhà (`admin_set_owner_lock`, trang `/account-locked`), tạo/sửa gói, doanh thu Homi (MRR) từ gói dịch vụ, trang `/admin/monitoring` (webhook lỗi, giao dịch chưa ghép, lượt AI, `cron_runs`) | Claude Code (+ agent phụ) | Implemented — migration đã áp (2026-12-16), chưa thử trên dữ liệu thật; lượt AI đang đọc 0 vì `/api/ai/chat` chưa ghi `ai_messages` | pgTAP `03_portal_admin` (chưa chạy), e2e `qa/portal-admin.spec.ts` |
 | RENAME-001 | Đổi "SmartHost" → "Homi" trong code, chuỗi UI, tài liệu, `.env.example`; giữ nguyên định danh kỹ thuật (`@smarthost/*`, `SmartHostDataSource`, bundle id/scheme mobile, khóa lưu trữ, migration đã áp) | Claude Code | Done | typecheck, lint, grep |
+| AUDIT-001 | Kiểm toán sâu trước bảo vệ ([DEEP_AUDIT.md](DEEP_AUDIT.md)): 2 HIGH nghiệp vụ (hóa đơn tháng cuối của hợp đồng đã thanh lý, ngày gia hạn), 9 MED (thiếu bảng giá, đảo/dư giao dịch SePay, hạn thanh toán, thay đồng hồ…), chặn khai trùng số tài khoản giữa chủ nhà, admin không đọc thô payload SePay; Visual QA 76 ảnh; bộ tài liệu bảo vệ [THESIS_DEMO_KIT.md](THESIS_DEMO_KIT.md) | Claude Code (+ agent phụ) | Done (local/demo) — 2 migration 20261218 chưa áp; B-M7 quyết toán cọc OPEN | unit 387, db:validate 86/86, e2e 228/27 skip, `qa/deep-audit.spec.ts`, axe tối |
 | UX-002 | Redesign web + mobile ("trang tạp chí thiết kế"): Be Vietnam Pro + JetBrains Mono, plate/hairline, radius 0–2, trang "Cuối tháng" theo 4 việc chính, dấu xác nhận (Seal) chỉ cho dữ kiện hệ thống xác minh | Claude Code | Done (demo) — chủ dự án vẫn thấy "quá AI" → thay bằng UX-004 | tsc, eslint, brand:check, e2e qa 6/6, review ảnh chụp |
 
 ## 3. Task tiếp theo
@@ -117,3 +118,4 @@ Playwright `frontend/web/tests/e2e` · `npx expo export -p android` (frontend/mo
 | 2026-12-09 | Claude Code | UX-005: đổi tên Homi (logo "H", teal), lớp chuyển động web + app, playground `/design/motion`, công tắc "Giảm hiệu ứng chuyển động". typecheck 0 lỗi, 180 unit test, db:validate 40/40, brand:check, lint web, build:web, bundle iOS/Android, e2e 135/135 (+1 skip) gồm 8 test chuyển động + 5 ảnh chụp đối chiếu; video 8 hiệu ứng ở `frontend/web/.impeccable/review/motion/` |
 | 2026-12-12 | Claude Code | Đợt 1 (UI-005) + đợt 2 (STEP2-001) + axe (A11Y-001). typecheck 0 lỗi, lint 0, brand:check, unit 236/236 (web 155, api 33, schemas 7, shared 41), e2e bản build demo 175 passed / 7 skipped / 0 failed (gồm 34 lượt axe); cập nhật ảnh chụp đối chiếu logo (logo đổi từ commit thiết kế) |
 | 2026-12-16 | Claude Code | UI-006 Lofi Chill v3, UI-007, WIRE-001, OWNER-OPS-001, PORTAL-ADMIN-001, RENAME-001 (+9 migration, đã áp lên project Homi sau khi chủ dự án đồng ý; Vercel build 409968c thành công). typecheck 0 lỗi, lint web 0, brand:check, unit 361/361 (web 236, api 57, schemas 8, shared 60), db:validate 80/80, e2e bản build demo 220 passed / 26 skipped / 0 failed (gồm axe); pgTAP chưa chạy |
+| 2026-12-19 | Claude Code | AUDIT-001 (+2 migration local chưa áp). typecheck 0 lỗi, lint web 0, brand:check, unit 387/387 (web 237, api 64, schemas 8, shared 78), db:validate 86/86, e2e bản build demo 228 passed / 27 skipped / 1 lỗi chập chờn (tenant mobile, chạy lại 3 lần đạt 12/12), 76 ảnh Visual QA; pgTAP, k6 chưa chạy |

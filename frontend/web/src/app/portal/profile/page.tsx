@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/states";
 import { HeroCard } from "@/components/ui/hero-card";
 import { Fact, PortalTitle } from "@/components/portal/portal-ui";
 import { tenantContext } from "@/lib/page";
+import { initials } from "@/lib/utils";
 
 export const metadata = { title: "Tài khoản" };
 
@@ -14,13 +15,12 @@ export default async function PortalProfilePage() {
   const home = await ds.getTenantHome(user.id);
   if (!home) return <EmptyState icon={UserRound} title="Chưa có hồ sơ người thuê" description="Chủ nhà sẽ tạo hồ sơ khi thêm bạn vào hợp đồng." />;
   const t = home.tenant;
-  const initials = t.full_name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join("").toLocaleUpperCase("vi-VN");
   return (
     <>
       <PortalTitle title="Tài khoản" icon={UserRound} tone="navy" />
       <HeroCard className="flex items-center gap-4 p-6">
         <span className="grid size-18 shrink-0 place-items-center rounded-3xl bg-surface font-display text-2xl font-extrabold text-secondary-hover shadow-card" aria-hidden>
-          {initials}
+          {initials(t.full_name)}
         </span>
         <div className="min-w-0">
           <p className="truncate font-display text-[24px] font-extrabold text-hero-foreground">{t.full_name}</p>

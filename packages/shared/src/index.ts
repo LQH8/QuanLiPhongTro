@@ -13,3 +13,4 @@ export * from "./reminder";
 export * from "./platform-revenue";
 export * from "./payment-match";
 export * from "./banks";
+export * from "./contract-display";

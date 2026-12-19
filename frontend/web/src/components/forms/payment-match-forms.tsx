@@ -45,15 +45,15 @@ export function PaymentMatchQueue({ events, invoices }: { events: PaymentMatchQu
     <>
       <ul className="divide-y divide-border px-2 py-1" aria-label="Giao dịch cần ghép tay">
         {events.map((e) => (
-          <li key={e.id} className="flex flex-wrap items-center gap-3 px-3 py-3">
+          <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning-strong" aria-hidden>
               <Landmark className="size-5" />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] sm:basis-0">
               <span className="block truncate font-semibold" title={e.content}>
                 {e.content || "(không có nội dung)"}
               </span>
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground-subtle">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                 <span>{formatDateTime(e.transactionAt)}</span>
                 <span aria-hidden>·</span>
                 <span>TK •••• {e.accountLast4}</span>
@@ -63,8 +63,13 @@ export function PaymentMatchQueue({ events, invoices }: { events: PaymentMatchQu
                 </span>
               </span>
             </span>
-            <span className="flex shrink-0 items-center gap-2">
-              <span className="text-[17px] font-bold tabular-nums text-foreground">+{formatVND(e.amount)}</span>
+            <span className="flex w-full items-center gap-2 pl-14 sm:w-auto sm:shrink-0 sm:pl-0">
+              <span className="flex flex-col items-start sm:items-end">
+                <span className="text-[17px] font-bold tabular-nums text-foreground">+{formatVND(e.amount)}</span>
+                {e.bankAmount !== e.amount ? (
+                  <span className="text-xs text-muted-foreground">phần dư của {formatVND(e.bankAmount)}</span>
+                ) : null}
+              </span>
               <StatusBadge status={e.matchStatus} map={WEBHOOK_MATCH_STATUS} />
             </span>
             <span className="flex w-full shrink-0 justify-end gap-1 sm:w-auto">

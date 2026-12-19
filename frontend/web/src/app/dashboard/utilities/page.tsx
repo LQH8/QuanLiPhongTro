@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CircleCheck, Droplets, Gauge, LayoutList, Layers, Table2, TriangleAlert, Zap } from "lucide-react";
 import type { UtilityReadingListItem } from "@smarthost/types";
-import { addMonthsToPeriod, can, detectUsageAnomaly, formatPeriod, periodOf, UTILITY_LABEL } from "@smarthost/shared";
+import { addMonthsToPeriod, can, detectUsageAnomaly, formatNumber, formatPeriod, periodOf, UTILITY_LABEL } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
@@ -303,15 +303,15 @@ function SavedReading({ reading: r, previousUsage, occupied }: { reading: Utilit
           {meta.label}
         </span>
         <span className="text-muted-foreground-subtle">
-          Cũ <span className="font-semibold tabular-nums text-foreground">{r.previous_value.toLocaleString("vi-VN")}</span>
+          Cũ <span className="font-semibold tabular-nums text-foreground">{formatNumber(r.previous_value)}</span>
         </span>
       </div>
       <div className={cn("mt-1.5 flex min-h-12 items-center rounded-xl px-3", r.utility_type === "water" ? "bg-info-soft/60" : "bg-coral-soft/60")}>
-        <span className="text-[20px] font-semibold tabular-nums">{r.current_value.toLocaleString("vi-VN")}</span>
+        <span className="text-[20px] font-semibold tabular-nums">{formatNumber(r.current_value)}</span>
       </div>
       <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground-subtle">
         <span>
-          Dùng <strong className="tabular-nums text-foreground">{r.consumption.toLocaleString("vi-VN")}</strong> {meta.unit}
+          Dùng <strong className="tabular-nums text-foreground">{formatNumber(r.consumption)}</strong> {meta.unit}
           {r.source === "ocr" ? ` · OCR${r.ocr_confidence ? ` ${Math.round(r.ocr_confidence * 100)}%` : ""}` : ""}
         </span>
         {r.confirmed_at ? (

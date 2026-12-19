@@ -16,6 +16,7 @@ import { useState } from "react";
 import { duration } from "@smarthost/config";
 import { formatPeriodShort, formatVND } from "@smarthost/shared";
 import { prefersReducedMotion } from "@/lib/motion";
+import { formatPercent } from "@/lib/utils";
 
 /** Bars grow from the baseline / the area draws in (700 ms, ease-out) — off under reduced motion. */
 function useChartAnimation() {
@@ -59,7 +60,7 @@ export function RevenueChart({ data, height = 280 }: { data: Array<{ period: str
             formatter={(v) => <span style={{ color: "var(--muted-foreground)" }}>{v === "invoicedAmount" ? "Phát sinh" : "Đã thu"}</span>}
             wrapperStyle={{ fontSize: 12, fontFamily: "inherit" }}
           />
-          <Bar dataKey="invoicedAmount" fill="var(--chart-2)" radius={[6, 6, 0, 0]} maxBarSize={28} {...anim} />
+          <Bar dataKey="invoicedAmount" fill="var(--chart-2)" stroke="var(--chart-1)" strokeWidth={1.5} radius={[6, 6, 0, 0]} maxBarSize={28} {...anim} />
           <Bar dataKey="collectedAmount" fill="var(--chart-1)" radius={[6, 6, 0, 0]} maxBarSize={28} {...anim} />
         </BarChart>
       </ResponsiveContainer>
@@ -78,13 +79,13 @@ export function OccupancyChart({ data, height = 280 }: { data: Array<{ period: s
         <AreaChart data={data} margin={{ top: 12, right: 20, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="period" tickFormatter={formatPeriodShort} tick={axis} axisLine={false} tickLine={false} />
-          <YAxis domain={[0, 1]} tickFormatter={(v: number) => `${Math.round(v * 100)}%`} tick={axis} axisLine={false} tickLine={false} width={44} />
-          <Tooltip {...tooltipStyle} labelFormatter={(l) => formatPeriodShort(String(l))} formatter={(v) => [`${(Number(v) * 100).toFixed(1)}%`, "Lấp đầy"]} />
+          <YAxis domain={[0, 1]} tickFormatter={(v: number) => formatPercent(v)} tick={axis} axisLine={false} tickLine={false} width={44} />
+          <Tooltip {...tooltipStyle} labelFormatter={(l) => formatPeriodShort(String(l))} formatter={(v) => [formatPercent(Number(v), 1), "Lấp đầy"]} />
           <Area type="monotone" dataKey="occupancyRate" stroke="var(--chart-1)" strokeWidth={2} fill="var(--chart-1)" fillOpacity={0.12} baseValue={0} dot={{ r: 3, fill: "var(--surface)", stroke: "var(--chart-1)", strokeWidth: 1.5 }} activeDot={{ r: 5 }} {...anim} />
         </AreaChart>
       </ResponsiveContainer>
       <figcaption className="sr-only">
-        {data.map((d) => `${formatPeriodShort(d.period)}: ${(d.occupancyRate * 100).toFixed(1)}%`).join("; ")}
+        {data.map((d) => `${formatPeriodShort(d.period)}: ${formatPercent(d.occupancyRate, 1)}`).join("; ")}
       </figcaption>
     </figure>
   );

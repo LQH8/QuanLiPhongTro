@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Invoice "ticket": white paper with a perforation line and zig-zag teeth at the bottom.
+ * Invoice "ticket": paper card with a dashed perforation line and zig-zag teeth at the bottom.
  * Use <ReceiptDivider /> between the header and the line items.
  */
 export function Receipt({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -13,12 +13,12 @@ export function Receipt({ className, children }: { className?: string; children:
   );
 }
 
+/** Perforation line only: the old side "notches" were flat canvas-coloured discs that could not match the layered
+ *  canvas (light pools) behind the card, so they read as grey blobs. */
 export function ReceiptDivider({ className }: { className?: string }) {
   return (
     <div className={cn("relative my-1 h-6", className)} aria-hidden>
-      <span className="absolute -left-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-canvas" />
-      <span className="absolute -right-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-canvas" />
-      <span className="absolute inset-x-5 top-1/2 border-t-2 border-dashed border-border" />
+      <span className="absolute inset-x-5 top-1/2 border-t-2 border-dashed border-border-strong" />
     </div>
   );
 }

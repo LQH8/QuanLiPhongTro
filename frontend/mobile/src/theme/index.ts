@@ -1,4 +1,4 @@
-import { palette, radius, semanticColors, spacing, typography } from "@smarthost/config";
+import { brand, palette, radius, semanticColors, spacing, typography } from "@smarthost/config";
 import type { StatusTone } from "@smarthost/shared";
 import { Platform, StyleSheet, useColorScheme } from "react-native";
 import { fonts } from "./fonts";
@@ -93,7 +93,7 @@ const worldRoles: Record<ColorScheme, WorldRoles> = {
  */
 export const fixedColors = {
   qrBackground: palette.white,
-  qrForeground: palette.ink[800],
+  qrForeground: brand.qrInk, // pure black on white, same as the web VietQR
   mediaBackdrop: palette.gray[900],
   onMedia: palette.white,
 } as const;

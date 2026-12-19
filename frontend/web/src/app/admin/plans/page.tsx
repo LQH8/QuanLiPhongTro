@@ -1,5 +1,5 @@
 import { Check, Package, Sparkles } from "lucide-react";
-import { formatVND } from "@smarthost/shared";
+import { formatNumber, formatVND } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { Badge, StatusIcon } from "@/components/ui/badge";
 import { Stagger } from "@/components/motion/stagger";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Gói dịch vụ" };
 
-const lim = (v: number | null, unit: string) => (v === null ? `Không giới hạn ${unit}` : `${v.toLocaleString("vi-VN")} ${unit}`);
+const lim = (v: number | null, unit: string) => (v === null ? `Không giới hạn ${unit}` : `${formatNumber(v)} ${unit}`);
 
 export default async function AdminPlansPage() {
   const { ds } = await adminContext();

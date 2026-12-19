@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { FileSignature, LayoutGrid, List, MailCheck, Smartphone, UserCheck, UserMinus, Users, Wallet } from "lucide-react";
-import { can, formatVND, type StatusMeta } from "@smarthost/shared";
+import { can, formatVND, TENANT_RESIDENCY } from "@smarthost/shared";
 import type { TenantListItem } from "@smarthost/types";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/ui/page-header";
@@ -19,14 +20,9 @@ import { FilterChips } from "@/components/owner/filter-chips";
 import { IdCardPreview } from "@/components/owner/id-card-preview";
 import { RoomChip } from "@/components/owner/room-chip";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Người thuê" };
-
-type Residency = "renting" | "none";
-const RESIDENCY: Record<Residency, StatusMeta> = {
-  renting: { label: "Đang thuê", tone: "success" },
-  none: { label: "Không có hợp đồng", tone: "neutral" },
-};
 
 /** App/portal account state: linked (user_id) · invited (pending, unexpired invitation) · none. Word + colour + icon. */
 function AccountBadge({ tenant }: { tenant: TenantListItem }) {
@@ -69,13 +65,21 @@ function editValues(t: TenantListItem): TenantEditValues {
   };
 }
 
-/** Owner/manager actions on one renter: edit + invite (hidden once the account is linked). */
-function TenantActions({ tenant }: { tenant: TenantListItem }) {
+/** Owner/manager actions on one renter: edit + invite (hidden once the account is linked). Cards pass `outline` so both match the contact buttons. */
+function TenantActions({ tenant, variant }: { tenant: TenantListItem; variant?: "outline" }) {
+  const cls = variant ? "h-10 gap-1.5" : undefined;
   return (
-    <span className="flex flex-wrap items-center gap-1">
-      <EditTenantDialog tenant={editValues(tenant)} />
+    <span className={cn("flex flex-wrap items-center", variant ? "gap-2" : "gap-1")}>
+      <EditTenantDialog tenant={editValues(tenant)} triggerVariant={variant ?? "ghost"} triggerClassName={cls} />
       {tenant.user_id ? null : (
-        <InviteTenantDialog tenantId={tenant.id} tenantName={tenant.full_name} email={tenant.pendingInvitationEmail ?? tenant.email} reinvite={!!tenant.pendingInvitationEmail} />
+        <InviteTenantDialog
+          tenantId={tenant.id}
+          tenantName={tenant.full_name}
+          email={tenant.pendingInvitationEmail ?? tenant.email}
+          reinvite={!!tenant.pendingInvitationEmail}
+          triggerVariant={variant ?? "soft"}
+          triggerClassName={cls}
+        />
       )}
     </span>
   );
@@ -195,7 +199,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                 },
                 { key: "room", header: "Phòng", cell: (t) => (t.roomCode ? <span className="font-semibold">{t.roomCode}</span> : "—") },
                 { key: "id", header: "Giấy tờ", hideOnMobile: true, cell: (t) => <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} /> },
-                { key: "status", header: "Trạng thái", cell: (t) => <StatusBadge status={t.activeContractId ? "renting" : "none"} map={RESIDENCY} /> },
+                { key: "status", header: "Trạng thái", cell: (t) => <StatusBadge status={t.activeContractId ? "renting" : "none"} map={TENANT_RESIDENCY} /> },
                 { key: "account", header: "Tài khoản app", hideOnMobile: true, cell: (t) => <AccountBadge tenant={t} /> },
                 {
                   key: "debt",
@@ -223,25 +227,29 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                       {t.roomCode ? <RoomChip code={t.roomCode} tone="teal" className="h-10 min-w-12 text-sm" /> : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={t.activeContractId ? "renting" : "none"} map={RESIDENCY} />
+                      <StatusBadge status={t.activeContractId ? "renting" : "none"} map={TENANT_RESIDENCY} />
                       {t.outstandingAmount ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-danger-strong">
                           Còn nợ {formatVND(t.outstandingAmount)}
                         </span>
                       ) : null}
                     </div>
-                    <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} />
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    {/* facts as chips (CCCD, consent, app account) — no actions mixed in */}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} />
                       <AccountBadge tenant={t} />
                     </div>
-                    {canManage ? <TenantActions tenant={t} /> : null}
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                      <ContactButtons phone={t.phone} name={t.full_name} />
-                      {t.activeContractId ? (
-                        <Link href="/dashboard/contracts?status=active" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-secondary hover:bg-secondary-soft">
-                          <FileSignature className="size-4" aria-hidden /> Hợp đồng
-                        </Link>
-                      ) : null}
+                    {/* actions: one button style (outline, same height); contact first, then record management */}
+                    <div className="mt-auto space-y-2 border-t border-border pt-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ContactButtons phone={t.phone} name={t.full_name} />
+                        {t.activeContractId ? (
+                          <Link href="/dashboard/contracts?status=active" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-10 gap-1.5")}>
+                            <FileSignature className="size-4 text-info-strong" aria-hidden /> Hợp đồng
+                          </Link>
+                        ) : null}
+                      </div>
+                      {canManage ? <TenantActions tenant={t} variant="outline" /> : null}
                     </div>
                   </article>
                 </li>

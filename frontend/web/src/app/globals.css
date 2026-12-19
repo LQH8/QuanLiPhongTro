@@ -112,6 +112,11 @@
   html {
     -webkit-text-size-adjust: 100%;
     background: var(--canvas);
+    color-scheme: light;
+  }
+  /* native controls (checkbox, date picker icon, select popup, scrollbars) follow the theme */
+  html.dark {
+    color-scheme: dark;
   }
   /* html carries the flat canvas colour (overscroll, first paint); body stays transparent so the fixed
      .app-canvas layer (z-index -1) is never painted over by a body background. */
@@ -522,8 +527,9 @@
     animation-duration: 2.4s;
     animation-timing-function: steps(30);
   }
+  /* Workspaces: fainter motes — at 0.38 a mote resting beside a heading read as a stray "·" on a projector. */
   html:not(:has([data-canvas="vivid"])) .canvas-weather-layer {
-    opacity: 0.38;
+    opacity: 0.2;
   }
   html:not(:has([data-canvas="vivid"])) .canvas-weather-far {
     display: none; /* workspaces: one particle layer only */

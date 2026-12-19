@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Camera, Droplets, ImagePlus, RotateCcw, ScanLine, Sparkles, TriangleAlert, Zap } from "lucide-react";
-import { formatPeriod, UTILITY_LABEL } from "@smarthost/shared";
+import { formatNumber, formatPeriod, UTILITY_LABEL } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
@@ -182,7 +182,7 @@ function ScanFlow({ rooms, period, demo, onDone }: { rooms: ScanRoom[]; period: 
             <span className="flex items-baseline justify-between text-sm font-semibold">
               Chỉ số mới ({unit})
               <span className="font-normal text-muted-foreground-subtle">
-                Cũ <strong className="tabular-nums text-foreground">{previous.toLocaleString("vi-VN")}</strong>
+                Cũ <strong className="tabular-nums text-foreground">{formatNumber(previous)}</strong>
               </span>
             </span>
             <Input
@@ -201,7 +201,7 @@ function ScanFlow({ rooms, period, demo, onDone }: { rooms: ScanRoom[]; period: 
               <span className="font-semibold text-danger-strong">Chỉ số mới nhỏ hơn chỉ số cũ — kiểm tra lại ảnh.</span>
             ) : (
               <span className={abnormal ? "font-semibold text-warning-strong" : "text-muted-foreground-subtle"}>
-                Dùng <strong className="tabular-nums text-foreground">{usage.toLocaleString("vi-VN")}</strong> {unit}
+                Dùng <strong className="tabular-nums text-foreground">{formatNumber(usage)}</strong> {unit}
                 {abnormal && lastUsage ? ` · gấp ${(usage / lastUsage).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} lần tháng trước` : ""}
               </span>
             )}

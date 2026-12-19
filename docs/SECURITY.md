@@ -54,8 +54,10 @@
 | portal.view | | | | | ✓ |
 | admin.view / admin.manage | ✓ / ✓ | | | | |
 
-Phạm vi bổ sung: MANAGER/STAFF chỉ thấy khu trọ trong `employee_assignments` (không có gán = không thấy gì);
-nhân viên `status <> 'active'` mất quyền ngay.
+Phạm vi bổ sung: **MANAGER** thay mặt chủ nhà vận hành **mọi khu trọ** của chủ đó (trừ nhân viên, gói dịch vụ, cài đặt —
+bảng trên); **STAFF** chỉ thấy khu trọ trong `employee_assignments` (không có gán = không thấy gì). Đây là hành vi thực thi
+trong `private.has_owner_access` / `can_access_property` (xem DATABASE_DESIGN.md §RLS helpers; quyết định ghi ở DEEP_AUDIT.md S-M1).
+Nhân viên `status <> 'active'` và nhân viên của chủ nhà bị khóa mất quyền ngay.
 
 ## 5. Row Level Security
 - Bật RLS trên **mọi** bảng `public`; **không bao giờ tắt RLS để sửa lỗi**.

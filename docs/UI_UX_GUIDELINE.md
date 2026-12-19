@@ -45,7 +45,7 @@ Không định nghĩa lại nhãn ở từng màn hình, không bao giờ chỉ 
 | danger | ruby soft / strong | dấu ! trong vòng |
 
 **Trạng thái phòng (một bộ duy nhất `ROOM_STATUS` → `components/owner/room-kind.ts`):** Trống = xám, ô nét đứt · Đang thuê = emerald ·
-Đã cọc = amber · Bảo trì = **ruby** + icon cờ lê, viền đậm (tách hẳn màu "Đã cọc") · Còn nợ (chỉ trên sơ đồ) = coral + icon tiền.
+Đã cọc = **sky** (tách hẳn coral "Còn nợ" khi chiếu máy chiếu — v3.2) · Bảo trì = **ruby** + icon cờ lê, viền đậm · Còn nợ (chỉ trên sơ đồ) = coral + icon tiền · Trống = xám, viền nét đứt (tối: viền đậm hơn).
 
 **Hóa đơn quá hạn:** trạng thái hiển thị lấy từ `displayInvoiceStatus()` (`packages/shared/src/invoice-display.ts`) — hóa đơn chưa trả đủ
 đã qua hạn (ngày Việt Nam) hiện **"Quá hạn"** ngay, kể cả khi job đêm `mark_overdue_invoices()` chưa chạy. Không đọc thẳng `invoice.status` để vẽ badge.
@@ -63,7 +63,7 @@ wrapper ngoài hay `main`; `body` trong suốt, `html` mang màu nền phẳng. 
 | Thời tiết | hạt bụi nắng bay trong vệt nắng | mưa lất phất |
 | Kính (sidebar, topbar, tab bar mobile) | `--glass #FFFDF9` 74 %, blur 12 px, viền mảnh | `#142226` 76 % |
 | Thẻ (`surface-card`) | `#FFFDF9` 92 %, viền teal 8 %, bóng nhuộm | `#18272B` 90 % |
-| VietQR | **luôn** `bg-qr-paper` trắng 100 % | trắng 100 % |
+| VietQR | **luôn** `bg-qr-paper` trắng 100 %, điểm QR đen thuần `brand.qrInk` `#000000`, không vẽ gì đè trong ô QR | như sáng |
 
 - **Nền rực** (landing, auth, onboarding, lời mời, `/r/[token]`): trang render `<VividCanvas />` (marker `data-canvas="vivid"`, CSS bắt bằng
   `html:has(...)`) → vùng sáng 100 %, họa tiết phủ kín, 3 khối nét trôi chậm, dãy nhà phố có ô cửa sổ sáng đèn ấm. Khu làm việc (chủ nhà,
@@ -115,3 +115,12 @@ không truyền đạt thông tin chỉ bằng màu hay chỉ bằng chuyển đ
 - Lỗi nói rõ chuyện gì và cách sửa: "Chỉ số mới phải lớn hơn hoặc bằng chỉ số cũ".
 - Thuật ngữ: khu nhà trọ, tòa nhà, phòng, người thuê, hợp đồng, hóa đơn, công nợ, tiền cọc.
 - Định dạng: tiền `1.500.000 ₫`, ngày `dd/MM/yyyy`, kỳ `Tháng 12/2026`.
+
+## Đọc rõ khi chiếu máy chiếu (v3.2, 2026-12-18)
+
+- Chữ phụ mang thông tin ≥ 13px; dùng `text-muted-foreground-subtle` (đậm hơn: sáng `#445753` ≈ 7,7:1, tối `#A9BDBA`) cho chữ
+  phụ cần đọc; `text-muted-foreground` chỉ cho chú thích thật sự phụ.
+- Không viết HOA toàn bộ nhãn mục (ví dụ "Các khoản", không "CÁC KHOẢN").
+- Biểu đồ tối: mọi chuỗi ≥ 3:1 so với nền thẻ (`--chart-2` tối = `#0D9488`).
+- Nút hành động của tiêu đề trang (`PageHeader`) luôn cùng hàng với tiêu đề trên mọi trang.
+- Số tỷ lệ thu luôn ghi rõ phạm vi: "tháng 12/2026" hay "tất cả hóa đơn".

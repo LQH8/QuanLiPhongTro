@@ -9,6 +9,8 @@ import {
   House, LayoutDashboard, LogOut, MapPinned, MessageSquare, Moon, ReceiptText, ScrollText, Settings, ShieldCheck,
   Sun, UserCog, UserRound, Users, Wallet, Wrench, X,
 } from "lucide-react";
+import { toast } from "sonner";
+import { formatRelative } from "@smarthost/shared";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,6 +18,7 @@ import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { PillIndicator, usePill } from "@/components/motion/pill";
 import { signOutAction } from "@/lib/server/auth-actions";
+import { markNotificationReadAction } from "@/lib/server/portal-actions";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { NavItem } from "./nav";
 import { Logo } from "./logo";
@@ -112,17 +115,31 @@ function ThemeToggle() {
   );
 }
 
-function timeAgo(iso: string) {
-  const mins = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (mins < 60) return `${mins} phút trước`;
-  const h = Math.round(mins / 60);
-  if (h < 24) return `${h} giờ trước`;
-  return `${Math.round(h / 24)} ngày trước`;
-}
-
 function NotificationBell({ items, href }: { items: ShellNotification[]; href?: string }) {
   const [readIds, setReadIds] = React.useState<Set<string>>(new Set());
   const unread = items.filter((n) => !n.read && !readIds.has(n.id)).length;
+
+  /** Optimistic: hide the dots at once, persist per notification (RLS scopes to the recipient), roll back on real errors. */
+  const markAllRead = () => {
+    const ids = items.filter((n) => !n.read && !readIds.has(n.id)).map((n) => n.id);
+    if (!ids.length) return;
+    setReadIds((prev) => new Set([...prev, ...ids]));
+    void Promise.all(ids.map((notificationId) => markNotificationReadAction({ notificationId }))).then((results) => {
+      // Demo mode refuses writes (DEMO_READ_ONLY): keep the local "read" state, no error toast.
+      const failed = ids.filter((_, i) => {
+        const r = results[i];
+        return r && !r.ok && r.error.code !== "DEMO_READ_ONLY";
+      });
+      if (!failed.length) return;
+      setReadIds((prev) => {
+        const next = new Set(prev);
+        for (const id of failed) next.delete(id);
+        return next;
+      });
+      toast.error("Không thể đánh dấu đã đọc. Vui lòng thử lại.");
+    });
+  };
+
   return (
     <P.Root>
       <P.Trigger
@@ -141,7 +158,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
           <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
             <p className="font-display text-[17px] font-bold text-primary">Thông báo</p>
             {unread ? (
-              <button type="button" onClick={() => setReadIds(new Set(items.map((i) => i.id)))} className="rounded-lg px-2 py-1 text-sm font-semibold text-secondary hover:bg-secondary-soft">
+              <button type="button" onClick={markAllRead} className="rounded-lg px-2 py-1 text-sm font-semibold text-secondary hover:bg-secondary-soft">
                 Đánh dấu đã đọc
               </button>
             ) : null}
@@ -158,7 +175,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
                     <div className="min-w-0">
                       <p className="text-[15px] font-semibold text-foreground">{n.title}</p>
                       <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{n.body}</p>
-                      <p className="mt-1 text-[13px] text-muted-foreground">{timeAgo(n.createdAt)}</p>
+                      <p className="mt-1 text-[13px] text-muted-foreground">{formatRelative(n.createdAt)}</p>
                     </div>
                   </li>
                 );
@@ -222,10 +239,12 @@ function SideNav({ areaLabel, nav, demo }: { areaLabel: string; nav: NavItem[]; 
       <div className="flex h-16 shrink-0 items-center px-5">
         <Logo />
       </div>
-      <nav ref={listRef} aria-label={areaLabel} className="relative flex-1 overflow-y-auto px-3 pb-4">
+      <nav ref={listRef} aria-label={areaLabel} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
         <PillIndicator box={box} className="rounded-xl bg-nav-active ring-1 ring-inset ring-nav-pill/15 before:absolute before:left-0 before:top-1/2 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-nav-pill before:content-['']" />
         {groups.map((g, gi) => (
-          <div key={g.name ?? gi} className={gi ? "mt-5" : "mt-1"}>
+          // 15 owner items + 3 group labels must fit a 1440×900 screen with the demo banner (40px rows, 16px group gaps);
+          // the list still scrolls if a shorter window cuts it
+          <div key={g.name ?? gi} className={gi ? "mt-4" : "mt-1"}>
             {g.name ? <p className="mb-1 px-3 text-[13px] font-semibold text-nav-muted">{g.name}</p> : null}
             <ul className="space-y-0.5">
               {g.items.map((item) => {
@@ -237,7 +256,7 @@ function SideNav({ areaLabel, nav, demo }: { areaLabel: string; nav: NavItem[]; 
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "group relative z-10 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors",
+                        "group relative z-10 flex min-h-10 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors",
                         active ? "font-semibold text-nav" : "font-medium text-nav-foreground hover:bg-nav-hover hover:text-nav",
                       )}
                     >

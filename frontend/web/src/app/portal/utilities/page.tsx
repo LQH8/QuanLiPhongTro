@@ -1,5 +1,5 @@
 import { Droplets, Gauge, ScanLine, Zap } from "lucide-react";
-import { formatPeriod, formatPeriodShort, UTILITY_LABEL } from "@smarthost/shared";
+import { calcConsumption, formatNumber, formatPeriod, formatPeriodShort, UTILITY_LABEL } from "@smarthost/shared";
 import type { UtilityType } from "@smarthost/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Stagger } from "@/components/motion/stagger";
@@ -22,7 +22,7 @@ export default async function PortalUtilitiesPage({ searchParams }: { searchPara
   const { user, ds } = await tenantContext();
   const all = await ds.listTenantUtilityReadings(user.id);
   const readings = all.filter((r) => r.utility_type === type);
-  const usage = readings.map((r) => ({ ...r, used: r.meter_reset ? r.current_value : r.current_value - r.previous_value }));
+  const usage = readings.map((r) => ({ ...r, used: calcConsumption(r) }));
   const recent = [...usage].sort((a, b) => a.period.localeCompare(b.period)).slice(-6);
   const max = Math.max(1, ...recent.map((r) => r.used));
   const latest = recent.at(-1);
@@ -71,7 +71,7 @@ export default async function PortalUtilitiesPage({ searchParams }: { searchPara
                   const last = i === recent.length - 1;
                   return (
                     <li key={r.id} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                      <span className={cn("text-[13px] font-bold tabular-nums", last ? "text-foreground" : "text-muted-foreground-subtle")}>{r.used.toLocaleString("vi-VN")}</span>
+                      <span className={cn("text-[13px] font-bold tabular-nums", last ? "text-foreground" : "text-muted-foreground-subtle")}>{formatNumber(r.used)}</span>
                       <span
                         aria-hidden
                         className={cn("w-full max-w-14 origin-bottom animate-fade-up rounded-t-xl", last ? look.bar : look.barMuted)}
@@ -101,12 +101,12 @@ export default async function PortalUtilitiesPage({ searchParams }: { searchPara
                       ) : null}
                     </span>
                     <span className="block text-[15px] tabular-nums text-muted-foreground-subtle">
-                      {r.previous_value.toLocaleString("vi-VN")} → {r.current_value.toLocaleString("vi-VN")}
+                      {formatNumber(r.previous_value)} → {formatNumber(r.current_value)}
                       {r.meter_reset ? " · đồng hồ mới" : ""}
                     </span>
                   </span>
                   <span className={cn("shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 tabular-nums", look.soft)}>
-                    <span className="text-[20px] font-extrabold">{r.used.toLocaleString("vi-VN")}</span> <span className="text-[14px]">{unit}</span>
+                    <span className="text-[20px] font-extrabold">{formatNumber(r.used)}</span> <span className="text-[14px]">{unit}</span>
                   </span>
                 </li>
               ))}

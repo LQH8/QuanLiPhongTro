@@ -19,6 +19,7 @@ import path from "node:path";
 import { SHIM, createDb, migrationFiles, migrationsDir, readSql, seedFile, sessions } from "./lib/pglite-supabase.mjs";
 import { runPortalAdminChecks } from "./lib/portal-admin-checks.mjs";
 import { runOwnerOpsChecks } from "./lib/owner-ops-checks.mjs";
+import { runBillingIntegrityChecks } from "./lib/billing-integrity-checks.mjs";
 
 
 const db = createDb();
@@ -492,6 +493,9 @@ await runPortalAdminChecks({ db, log, one, check, assertEq, expectError, asUser,
 
 // owner operations: manual SePay matching, contract renewal, employee lock, first-run setup writes
 await runOwnerOpsChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+
+// billing integrity fixes (final month after termination, reversal → queue, overpaid excess, 0 đ invoices, bank routing)
+await runBillingIntegrityChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

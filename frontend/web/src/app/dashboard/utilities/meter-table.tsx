@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { CircleCheck, CircleDashed, PenLine, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleDashed, Lock, PenLine, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { detectUsageAnomaly, UTILITY_LABEL, type UsageAnomaly } from "@smarthost/shared";
+import { detectUsageAnomaly, formatNumber, UTILITY_LABEL, type UsageAnomaly } from "@smarthost/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MeterIcon } from "@/components/forms/billing-forms";
@@ -83,7 +83,7 @@ export function parseReading(raw: string): number | null {
   return Number(s);
 }
 
-const fmt = (n: number) => n.toLocaleString("vi-VN");
+const fmt = formatNumber;
 
 interface CellCheck {
   value: number | null;
@@ -314,7 +314,7 @@ function StateIcon({ tone, icon: Icon, label }: { tone: keyof typeof STATE_ICON_
 function Note({ anomaly, error, children }: { anomaly?: UsageAnomaly | null; error?: string | null; children?: React.ReactNode }) {
   if (error) {
     return (
-      <span className="mt-1 flex items-start gap-1 text-[12px] font-medium text-danger-strong">
+      <span className="mt-1 flex items-start gap-1 text-[13px] font-medium text-danger-strong">
         <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
         {error}
       </span>
@@ -322,9 +322,9 @@ function Note({ anomaly, error, children }: { anomaly?: UsageAnomaly | null; err
   }
   return (
     <>
-      <span className="mt-1 block text-[12px] text-muted-foreground-subtle">{children}</span>
+      <span className="mt-1 block text-[13px] text-muted-foreground-subtle">{children}</span>
       {anomaly ? (
-        <span className="mt-0.5 flex items-start gap-1 text-[12px] font-semibold text-warning-strong">
+        <span className="mt-0.5 flex items-start gap-1 text-[13px] font-semibold text-warning-strong">
           <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
           {anomaly.message}
         </span>
@@ -373,7 +373,8 @@ function DraftCell({
           }
         }}
         className={cn(
-          "h-10 w-full rounded-lg border border-border-strong bg-surface px-2.5 text-[17px] font-semibold tabular-nums text-foreground outline-none transition-colors",
+          // editable = a bordered field; in dark mode a recessed well (bg-background) with a lighter edge, so it never melts into the row
+          "h-10 w-full rounded-lg border border-border-strong bg-surface px-2.5 text-[17px] font-semibold tabular-nums text-foreground outline-none transition-colors dark:border-muted-foreground/60 dark:bg-background",
           "placeholder:font-normal placeholder:text-muted-foreground/50 focus-visible:border-secondary focus-visible:ring-2 focus-visible:ring-ring/40",
           c.error && "border-danger bg-danger-soft",
           !c.error && c.anomaly && "border-warning bg-warning-soft",
@@ -408,7 +409,16 @@ function SavedCell({ cell, t, occupied }: { cell: MeterCell; t: UType; occupied:
   });
   return (
     <div className="min-w-24 sm:min-w-28">
-      <span className={cn("flex h-10 items-center rounded-lg px-2.5 text-[17px] font-semibold tabular-nums", anomaly ? "bg-warning-soft" : "bg-surface-muted")}>{fmt(s.value)}</span>
+      {/* saved = plain text + lock (confirmed) / check (recorded): it must not look like an input you could type into */}
+      <span className={cn("flex h-10 items-center gap-1.5 text-[17px] font-semibold tabular-nums", anomaly && "text-warning-strong")}>
+        {fmt(s.value)}
+        {s.confirmed ? (
+          <Lock className="size-3.5 shrink-0 text-success-strong" aria-hidden />
+        ) : (
+          <CircleCheck className="size-3.5 shrink-0 text-info-strong" aria-hidden />
+        )}
+        <span className="sr-only">{s.confirmed ? " (đã xác nhận, đã khóa)" : " (đã ghi)"}</span>
+      </span>
       <Note anomaly={anomaly}>
         <span className="hidden sm:inline">
           Cũ <span className="tabular-nums">{fmt(s.previousValue)}</span> ·{" "}

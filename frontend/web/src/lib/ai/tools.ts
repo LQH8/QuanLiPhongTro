@@ -4,7 +4,7 @@ import type { FunctionDeclaration } from "@google/genai";
 import type { SmartHostDataSource } from "@smarthost/types";
 import { INVOICE_STATUSES, ROOM_STATUSES } from "@smarthost/types";
 import {
-  CONTRACT_STATUS, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS, ROOM_STATUS, displayInvoiceStatus, periodOf, todayVN,
+  CONTRACT_STATUS, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS, ROOM_STATUS, calcConsumption, displayInvoiceStatus, periodOf, todayVN,
 } from "@smarthost/shared";
 
 /**
@@ -221,7 +221,7 @@ export const TENANT_TOOLS = [
       if (!h) return { found: false };
       const reading = (t: "electricity" | "water") => {
         const r = h.latestReadings[t];
-        return r ? { period: r.period.slice(0, 7), previous: r.previous_value, current: r.current_value, used: r.current_value - r.previous_value } : null;
+        return r ? { period: r.period.slice(0, 7), previous: r.previous_value, current: r.current_value, used: calcConsumption(r) } : null;
       };
       return {
         found: true,

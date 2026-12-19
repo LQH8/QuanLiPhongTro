@@ -48,7 +48,7 @@ describe("ROOM_STATUS labels", () => {
     expect(Object.values(ROOM_STATUS).map((s) => s.label)).toEqual(["Trống", "Đang thuê", "Đã cọc", "Bảo trì"]);
     expect(ROOM_STATUS.vacant.tone).toBe("neutral");
     expect(ROOM_STATUS.occupied.tone).toBe("success");
-    expect(ROOM_STATUS.reserved.tone).toBe("warning");
+    expect(ROOM_STATUS.reserved.tone).toBe("info"); // sky, distinct from the coral "Còn nợ" (V-rooms)
     expect(ROOM_STATUS.maintenance.tone).toBe("danger");
   });
 });

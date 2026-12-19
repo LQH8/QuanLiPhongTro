@@ -8,9 +8,9 @@ export const metadata = { title: "Quên mật khẩu" };
 
 export default function ForgotPasswordPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AuthHeading title="Quên mật khẩu" sub="Nhập email đã đăng ký, Homi gửi liên kết để bạn đặt mật khẩu mới." />
-      <AuthConfigNotice />
+      <AuthConfigNotice action="reset" />
       <ForgotPasswordForm />
       <p className="text-center">
         <Link href="/login" className="inline-flex min-h-11 items-center gap-1 text-[15px] font-bold text-secondary hover:underline">

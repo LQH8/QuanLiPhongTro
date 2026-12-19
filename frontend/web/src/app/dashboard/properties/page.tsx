@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Building2, ChevronRight, DoorOpen, Layers, MapPin } from "lucide-react";
+import { PROPERTY_STATUS } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
@@ -13,11 +14,6 @@ import { ownerContext } from "@/lib/page";
 import { cn, formatPercent } from "@/lib/utils";
 
 export const metadata = { title: "Khu nhà trọ" };
-
-const PROPERTY_STATUS = {
-  active: { label: "Đang hoạt động", tone: "success" },
-  archived: { label: "Đã lưu trữ", tone: "neutral" },
-} as const;
 
 /** Occupancy colour: words always come with it (the % is printed next to the bar). */
 function rateTone(rate: number) {

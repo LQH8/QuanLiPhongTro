@@ -4,9 +4,6 @@ import { maintenanceRequestInputSchema, maintenanceUpdateSchema, type Maintenanc
 import type { z } from "zod";
 import { MAINTENANCE_CATEGORIES, MAINTENANCE_PRIORITIES } from "@smarthost/types";
 import { MAINTENANCE_CATEGORY_LABEL, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS } from "@smarthost/shared";
-import { Check, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StatusIcon } from "@/components/ui/badge";
 import { IconTile } from "@/components/ui/icon-tile";
 import { FormField } from "@/components/ui/form-field";
@@ -15,9 +12,8 @@ import { cn } from "@/lib/utils";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { updateMaintenanceAction } from "@/lib/server/owner-actions";
 import { createMaintenanceRequestAction } from "@/lib/server/portal-actions";
-import { reviewVerificationAction } from "@/lib/server/admin-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberOrNull, toastResult, useActionForm } from "./use-action-form";
+import { numberOrNull, useActionForm } from "./use-action-form";
 
 type UpdateInput = z.input<typeof maintenanceUpdateSchema>;
 
@@ -158,36 +154,5 @@ function MaintenanceRequestForm({ rooms, onDone }: { rooms: Array<{ id: string; 
         <FormActions pending={pending} submitLabel="Gửi yêu cầu" onCancel={onDone} />
       </div>
     </form>
-  );
-}
-
-export function ReviewVerificationButtons({ verificationId }: { verificationId: string }) {
-  return (
-    <div className="flex flex-wrap justify-end gap-2">
-      <ConfirmDialog
-        tone="primary"
-        trigger={
-          <Button size="sm">
-            <Check /> Duyệt
-          </Button>
-        }
-        title="Duyệt hồ sơ xác minh?"
-        description="Chủ nhà sẽ được gắn dấu “Đã xác minh” và nhận thông báo."
-        confirmLabel="Duyệt hồ sơ"
-        onConfirm={async () => toastResult(await reviewVerificationAction({ verificationId, decision: "approved" }), "Đã duyệt hồ sơ")}
-      />
-      <ConfirmDialog
-        trigger={
-          <Button size="sm" variant="outline">
-            <X /> Từ chối
-          </Button>
-        }
-        title="Từ chối hồ sơ xác minh"
-        description="Lý do sẽ được gửi cho chủ nhà để bổ sung giấy tờ."
-        reasonLabel="Lý do từ chối"
-        confirmLabel="Từ chối"
-        onConfirm={async (reason) => toastResult(await reviewVerificationAction({ verificationId, decision: "rejected", rejectionReason: reason }), "Đã từ chối hồ sơ")}
-      />
-    </div>
   );
 }

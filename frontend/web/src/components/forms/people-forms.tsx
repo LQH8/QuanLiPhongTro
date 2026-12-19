@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import { FileX2, Pencil, Send, ShieldCheck } from "lucide-react";
 import { CopyValue } from "@/components/ui/copy-value";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatVND, todayVN, addDays } from "@smarthost/shared";
 import { FormField } from "@/components/ui/form-field";
@@ -53,7 +53,8 @@ export interface TenantEditValues {
   idNumberLast4: string | null;
 }
 
-export function EditTenantDialog({ tenant }: { tenant: TenantEditValues }) {
+/** `triggerVariant` / `triggerClassName`: lets a card render this trigger like its sibling action buttons. */
+export function EditTenantDialog({ tenant, triggerVariant = "ghost", triggerClassName }: { tenant: TenantEditValues; triggerVariant?: ButtonProps["variant"]; triggerClassName?: string }) {
   return (
     <FormDialog
       triggerLabel="Sửa"
@@ -61,8 +62,9 @@ export function EditTenantDialog({ tenant }: { tenant: TenantEditValues }) {
       title={`Sửa thông tin ${tenant.fullName}`}
       description="Để trống ô CCCD nếu không đổi — số đã lưu được giữ nguyên."
       size="lg"
-      variant="ghost"
+      variant={triggerVariant}
       triggerSize="sm"
+      triggerClassName={triggerClassName}
       icon={<Pencil />}
     >
       {(close) => <TenantForm onDone={close} edit={tenant} />}
@@ -173,15 +175,30 @@ function TenantForm({ onDone, edit }: { onDone: () => void; edit?: TenantEditVal
  * "Mời dùng app": stores a pending invitation for this email (14 days). Nothing is emailed automatically — the owner
  * shares the link; the renter signs up / signs in with THIS email and accepts it under "Lời mời".
  */
-export function InviteTenantDialog({ tenantId, tenantName, email, reinvite = false }: { tenantId: string; tenantName: string; email: string | null; reinvite?: boolean }) {
+export function InviteTenantDialog({
+  tenantId,
+  tenantName,
+  email,
+  reinvite = false,
+  triggerVariant = "soft",
+  triggerClassName,
+}: {
+  tenantId: string;
+  tenantName: string;
+  email: string | null;
+  reinvite?: boolean;
+  triggerVariant?: ButtonProps["variant"];
+  triggerClassName?: string;
+}) {
   return (
     <FormDialog
       triggerLabel={reinvite ? "Mời lại" : "Mời dùng app"}
       triggerAriaLabel={`${reinvite ? "Mời lại" : "Mời dùng app"}: ${tenantName}`}
       title={`Mời ${tenantName} dùng Homi`}
       description="Người thuê xem hóa đơn, trả tiền bằng QR và báo sửa chữa trên app hoặc web."
-      variant="soft"
+      variant={triggerVariant}
       triggerSize="sm"
+      triggerClassName={triggerClassName}
       icon={<Send />}
     >
       {(close) => <InviteTenantForm tenantId={tenantId} email={email} onDone={close} />}
@@ -317,7 +334,7 @@ function ContractForm({ rooms, tenants, onDone }: { rooms: RoomOption[]; tenants
 
 export function InviteEmployeeDialog({ properties }: { properties: Array<{ id: string; name: string }> }) {
   return (
-    <FormDialog triggerLabel="Mời nhân viên" title="Mời nhân viên" description="Nhân viên chỉ thấy dữ liệu của các khu trọ được phân công.">
+    <FormDialog triggerLabel="Mời nhân viên" title="Mời nhân viên" description="Nhân viên chỉ thấy các khu trọ được phân công. Quản lý vận hành mọi khu trọ của bạn (không quản lý nhân viên, gói dịch vụ, cài đặt).">
       {(close) => <EmployeeForm properties={properties} onDone={close} />}
     </FormDialog>
   );

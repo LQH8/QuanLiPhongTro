@@ -5,10 +5,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/ui/table";
 import { VerifiedBadge } from "@/components/ui/seal";
 import { LockAccountButton } from "@/components/admin/review-actions";
-
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join("").toLocaleUpperCase("vi-VN");
-}
+import { initials } from "@/lib/utils";
 
 export function OwnersTable({ owners, withActions = false }: { owners: OwnerAccountListItem[]; withActions?: boolean }) {
   const columns: Column<OwnerAccountListItem>[] = [

@@ -1,5 +1,5 @@
 import type { InvoiceDetail, InvoiceItemType } from "@smarthost/types";
-import { displayInvoiceStatus, formatDate, formatDateTime, formatPeriod, formatVND, INVOICE_STATUS, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatDateTime, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
 import { BadgePercent, Banknote, Droplets, History, Home, Landmark, Layers, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { HeroCard } from "@/components/ui/hero-card";
 import { Receipt, ReceiptDivider } from "@/components/ui/receipt";
@@ -66,7 +66,8 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
             <Meta label="Ngày lập" value={invoice.issue_date ? formatDate(invoice.issue_date) : "Chưa phát hành"} />
             <Meta
               label="Hạn đóng"
-              value={invoice.due_date ? `${formatDate(invoice.due_date)}${shown.status === "overdue" && shown.overdueDays ? ` · quá hạn ${shown.overdueDays} ngày` : ""}` : "Chưa có"}
+              value={invoice.due_date ? formatDate(invoice.due_date) : "Chưa có"}
+              sub={invoice.due_date && shown.status === "overdue" && shown.overdueDays ? `Quá hạn ${shown.overdueDays} ngày` : undefined}
               tone={shown.status === "overdue" ? "danger" : undefined}
             />
           </dl>
@@ -75,7 +76,7 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
         <ReceiptDivider />
 
         <div className="px-5 pb-2 sm:px-7">
-          <h2 className="text-[13px] font-bold uppercase tracking-wider text-muted-foreground-subtle">Các khoản</h2>
+          <h2 className="text-[15px] font-bold text-foreground">Các khoản</h2>
           <ul className="mt-2 divide-y divide-dashed divide-border" aria-label="Chi tiết các khoản">
             {invoice.items.map((it) => {
               const look = ITEM_LOOK[it.item_type] ?? ITEM_LOOK.other;
@@ -88,7 +89,7 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{it.description}</span>
                     <span className="block text-[13px] tabular-nums text-muted-foreground-subtle">
-                      {it.quantity.toLocaleString("vi-VN")} × {formatVND(it.unit_price_amount)}
+                      {formatNumber(it.quantity)} × {formatVND(it.unit_price_amount)}
                     </span>
                   </span>
                   <span className="shrink-0 font-bold tabular-nums">{formatVND(it.amount)}</span>
@@ -119,7 +120,7 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
         <ReceiptDivider className="mt-3" />
 
         <div className="px-5 pb-3 sm:px-7">
-          <h2 className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted-foreground-subtle">
+          <h2 className="flex items-center gap-2 text-[15px] font-bold text-foreground">
             <History className="size-4" aria-hidden /> Lịch sử thanh toán
           </h2>
           {invoice.payments.length === 0 ? (
@@ -182,15 +183,11 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
                 <AnimatedNumber value={invoice.outstandingAmount} />
               </p>
               {qr ? (
-                // QR stays on white (scanners need contrast). Reveal, then a scan line sweeps once: "ready to scan".
-                <div className="relative mx-auto mt-4 w-full max-w-64 overflow-hidden rounded-3xl bg-qr-paper p-3 shadow-pop transition-[opacity,scale] duration-(--dur-slow) ease-(--ease-enter) starting:scale-98 starting:opacity-0">
+                // QR stays on pure white with nothing drawn over it (no scan-line sweep: it crossed the modules and the
+                // quiet zone). The box only fades/scales in once.
+                <div className="mx-auto mt-4 w-full max-w-64 rounded-3xl bg-qr-paper p-3 shadow-pop transition-[opacity,scale] duration-(--dur-slow) ease-(--ease-enter) starting:scale-98 starting:opacity-0">
                   {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
                   <img src={qr} alt={`Mã VietQR chuyển ${formatVND(invoice.outstandingAmount)} với nội dung ${invoice.payment_code}`} className="w-full" />
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-3 animate-scan border-t-[3px] border-brand opacity-0 [animation-delay:var(--dur-slow)] print:hidden"
-                    style={{ "--scan-distance": "100%" } as React.CSSProperties}
-                  />
                 </div>
               ) : null}
               <dl className="mt-5 space-y-1 rounded-2xl bg-hero-foreground/10 p-3 text-[15px] ring-1 ring-inset ring-hero-foreground/15">
@@ -213,11 +210,12 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
   );
 }
 
-function Meta({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: "danger" }) {
+function Meta({ label, value, sub, strong, tone }: { label: string; value: string; /** second line, e.g. "Quá hạn 8 ngày" */ sub?: string; strong?: boolean; tone?: "danger" }) {
   return (
     <div className="min-w-0">
       <dt className="text-[13px] text-muted-foreground-subtle">{label}</dt>
       <dd className={cn("mt-0.5 truncate", strong ? "font-bold" : "font-medium", tone === "danger" && "font-semibold text-danger-strong")}>{value}</dd>
+      {sub ? <dd className={cn("text-[13px] font-semibold", tone === "danger" ? "text-danger-strong" : "text-muted-foreground-subtle")}>{sub}</dd> : null}
     </div>
   );
 }

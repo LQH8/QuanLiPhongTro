@@ -109,10 +109,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           </div>
           <div className="relative mt-5">
             <div className="mb-2 flex justify-between text-[13px] font-semibold text-hero-muted">
-              <span>Tỷ lệ thu được</span>
+              <span>Tỷ lệ thu {series.length < range ? `${series.length} tháng có số liệu` : rangeLabel}</span>
               <span className="tabular-nums text-hero-foreground">{formatPercent(rate, 1)}</span>
             </div>
-            <ProgressFill percent={rate * 100} label="Tỷ lệ thu" className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
+            <ProgressFill percent={rate * 100} label={`Tỷ lệ thu ${series.length < range ? `${series.length} tháng có số liệu` : rangeLabel}`} className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
             <p className="mt-2 text-[13px] text-hero-muted">
               Còn {formatVND(gap)} chưa thu được trên tổng phát sinh.
             </p>

@@ -98,7 +98,7 @@ export function RoomTile({
             )}
           >
             <span className="text-[15px] font-bold leading-tight">{code}</span>
-            <span className="truncate text-[12px] font-medium leading-tight">{line}</span>
+            <span className="truncate text-[13px] font-medium leading-tight">{line}</span>
             {/* full status for screen readers, AFTER the visible text so the accessible name starts with what is shown */}
             <span className="sr-only"> — {ariaLabel}</span>
             {meta.icon ? (

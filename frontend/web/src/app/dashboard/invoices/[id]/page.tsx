@@ -14,7 +14,7 @@ export default async function OwnerInvoicePage({ params }: { params: Promise<{ i
   return (
     <>
       <BackLink href="/dashboard/invoices">Hóa đơn</BackLink>
-      <InvoiceDetailView invoice={invoice} actions={canManage ? <InvoiceActions invoiceId={invoice.id} status={invoice.status} outstanding={invoice.outstandingAmount} /> : null} />
+      <InvoiceDetailView invoice={invoice} actions={canManage ? <InvoiceActions invoiceId={invoice.id} status={invoice.status} outstanding={invoice.outstandingAmount} dueDays={invoice.paymentDueDays ?? undefined} /> : null} />
     </>
   );
 }

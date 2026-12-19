@@ -128,4 +128,42 @@ describe("buildInvoiceDraftItems", () => {
     expect(items.find((i) => i.service_id === "trash")).toMatchObject({ quantity: 2, amount: 60000 });
     for (const i of items) expect(Number.isInteger(i.amount)).toBe(true);
   });
+
+  const args = (over: Partial<Parameters<typeof buildInvoiceDraftItems>[0]> = {}) => ({
+    contract: { rent_amount: 3_000_000, start_date: "2026-01-01", end_date: "2027-12-31" },
+    period: "2026-11-01",
+    occupants: 1,
+    readings,
+    rates,
+    propertyId: "prop",
+    roomServices: [],
+    services,
+    ...over,
+  });
+
+  it("refuses a recorded reading that has no price for the period instead of dropping it", () => {
+    expect(() => buildInvoiceDraftItems(args({ rates: [] }))).toThrow(/chưa có bảng giá điện/);
+  });
+
+  it("bills the prorated final month of a contract that ends mid-month (terminated on move-out)", () => {
+    const items = buildInvoiceDraftItems(args({ contract: { rent_amount: 3_000_000, start_date: "2026-01-01", end_date: "2026-11-15" } }));
+    expect(items.find((i) => i.item_type === "rent")?.amount).toBe(1_500_000);
+  });
+
+  it("stores an average unit price for tiered electricity so quantity × price ≈ amount", () => {
+    const tiered: UtilityRate = {
+      ...base, id: "rate-tier", property_id: "prop", utility_type: "electricity", pricing_model: "tiered", unit_price_amount: null,
+      tiers: [{ from: 0, to: 50, unit_price_amount: 2000 }, { from: 50, to: null, unit_price_amount: 3000 }],
+      effective_from: "2026-01-01", effective_to: null,
+    };
+    const line = buildInvoiceDraftItems(args({ rates: [tiered] })).find((i) => i.item_type === "electricity");
+    // 120 kWh: 50 × 2000 + 70 × 3000 = 310.000
+    expect(line).toMatchObject({ quantity: 120, amount: 310_000, unit_price_amount: 2583 });
+    expect(line?.description).toMatch(/giá bậc thang/);
+  });
+
+  it("bills a replaced meter from 0", () => {
+    const reset = [{ ...readings[0]!, previous_value: 1000, current_value: 40, meter_reset: true }];
+    expect(buildInvoiceDraftItems(args({ readings: reset })).find((i) => i.item_type === "electricity")?.amount).toBe(40 * 3800);
+  });
 });

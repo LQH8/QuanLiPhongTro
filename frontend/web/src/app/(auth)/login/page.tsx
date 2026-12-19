@@ -11,7 +11,7 @@ export const metadata = { title: "Đăng nhập" };
 export default function LoginPage() {
   const demo = isDemoMode();
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 lg:space-y-4">
       <AuthHeading title="Chào mừng trở lại" sub="Đăng nhập để quản lý khu trọ hoặc xem hóa đơn của bạn." />
       {demo ? (
         <>

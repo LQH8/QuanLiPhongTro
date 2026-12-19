@@ -43,10 +43,9 @@ export function MarketingHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-0.5 sm:gap-2">
           <Link href="/login" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-11 px-2 min-[400px]:px-3")}>Đăng nhập</Link>
+          {/* one label on every screen (same as the hero CTA); ≤ 400px: tighter padding so it still fits 360px (QA BUG-002) */}
           <Link href="/register" className={cn(buttonVariants({ size: "sm" }), "h-11 px-2.5 min-[400px]:px-4")}>
-            {/* ≤ 400px: shorter label so the header fits 360px screens (QA BUG-002) */}
-            <span className="hidden min-[400px]:inline">Dùng miễn phí</span>
-            <span className="min-[400px]:hidden">Đăng ký</span>
+            Dùng miễn phí
           </Link>
         </div>
       </div>

@@ -56,3 +56,15 @@ export function serviceCodeOf(name: string): string {
     .replace(/_+$/g, "");
   return slug || "dich_vu";
 }
+
+const bankKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/bank$/, "");
+
+/**
+ * Does a SePay `gateway` ("Vietcombank", "MBBank", "TPBank", …) name this registered bank?
+ * Compared on letters/digits only, without a trailing "bank", against both the short code and the display name.
+ */
+export function bankMatchesGateway(gateway: string | null | undefined, bank: { bank_code: string; bank_name: string }): boolean {
+  if (!gateway) return false;
+  const g = bankKey(gateway);
+  return g.length > 0 && (g === bankKey(bank.bank_code) || g === bankKey(bank.bank_name));
+}

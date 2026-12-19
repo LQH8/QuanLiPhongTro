@@ -104,7 +104,7 @@ export function SignInForm() {
       <FormField id="si-password" label="Mật khẩu" required error={errorOf("password")}>
         <PasswordInput autoComplete="current-password" {...form.register("password")} />
       </FormField>
-      <div className="-my-2 flex justify-end">
+      <div className="-mt-2 flex justify-end">
         <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-secondary hover:underline">Quên mật khẩu?</Link>
       </div>
       <Button type="submit" size="xl" className="w-full" loading={pending}>Đăng nhập</Button>
@@ -147,7 +147,7 @@ export function SignUpForm() {
   }
   const r = form.register;
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form onSubmit={onSubmit} noValidate className="space-y-4 lg:space-y-3.5">
       {invited ? (
         <p role="note" className="rounded-xl bg-info-soft px-3 py-2.5 text-[14px] text-info-strong">
           Bạn đang tạo tài khoản để nhận lời mời. Dùng <span className="font-semibold">đúng email chủ nhà đã mời</span> và xác nhận email đó trước khi nhận lời mời.

@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   Bell, CalendarClock, ChevronRight, Droplets, FileSignature, Gauge, QrCode, ReceiptText, Sparkles, Wallet, Wrench, Zap,
 } from "lucide-react";
-import { displayInvoiceStatus, formatDate, formatDateTime, formatPeriod, formatRelative, formatVND, invoiceDaysToDue, MAINTENANCE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { calcConsumption, displayInvoiceStatus, formatDate, formatDateTime, formatNumber, formatPeriod, formatRelative, formatVND, invoiceDaysToDue, MAINTENANCE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusBadge, StatusIcon } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ import { InvitationList } from "@/components/shared/invitation-list";
 import { isAiConfigured } from "@/lib/env";
 import type { InvoiceStatus } from "@smarthost/types";
 import { isBankMatched, sealTime } from "@/lib/payments";
-import { cn } from "@/lib/utils";
+import { cn, greeting } from "@/lib/utils";
 
 export const metadata = { title: "Cổng người thuê" };
 
@@ -31,11 +31,6 @@ function mostUrgentInvoice<T extends { status: InvoiceStatus; due_date: string |
   const open = list.filter((i) => i.outstandingAmount > 0 && i.status !== "void" && i.status !== "draft");
   const rank = (i: T) => (displayInvoiceStatus(i).status === "overdue" ? 0 : 1);
   return open.sort((a, b) => rank(a) - rank(b) || (a.due_date ?? a.period).localeCompare(b.due_date ?? b.period))[0];
-}
-
-function greeting() {
-  const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()));
-  return h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối";
 }
 
 export default async function PortalHome() {
@@ -67,7 +62,9 @@ export default async function PortalHome() {
   // The bill card shows the most urgent unpaid invoice: an overdue one first (oldest due date), else the next one due.
   // So a renter who still owes last month sees "Quá hạn" here, not this month's "Chờ thanh toán".
   const inv = mostUrgentInvoice(invoices) ?? home.currentInvoice;
-  const due = home.outstandingAmount;
+  // the big number is what THIS card's QR collects (the shown invoice); the total across invoices is a second line
+  const due = inv ? Math.max(Number(inv.total_amount) - Number(inv.paid_amount), 0) : 0;
+  const totalOwed = home.outstandingAmount;
   // Verified badge only for a fully paid current invoice whose money was bank-matched by the system.
   const matched =
     inv && inv.status === "paid"
@@ -125,6 +122,14 @@ export default async function PortalHome() {
               <p className="font-display text-[42px] font-extrabold leading-none tracking-tight tabular-nums text-hero-foreground sm:text-[52px]">
                 <AnimatedNumber value={due} />
               </p>
+              {totalOwed > due ? (
+                <p className="mt-2 text-[15px] font-semibold text-hero-muted">
+                  Tổng còn nợ {formatVND(totalOwed)} ·{" "}
+                  <Link href="/portal/invoices" className="underline underline-offset-2 hover:text-hero-foreground">
+                    xem các hóa đơn
+                  </Link>
+                </p>
+              ) : null}
               {inv.due_date ? (
                 <p className="mt-3">
                   <HeroChip tone={late ? "danger" : "default"}>
@@ -242,7 +247,7 @@ export default async function PortalHome() {
             {(["electricity", "water"] as const).map((t) => {
               const r = home.latestReadings[t];
               const elec = t === "electricity";
-              const used = r ? (r.meter_reset ? r.current_value : r.current_value - r.previous_value) : 0;
+              const used = r ? calcConsumption(r) : 0;
               return (
                 <div key={t} className={cn("rounded-2xl p-4 ring-1 ring-inset", elec ? "bg-coral-soft ring-coral/20" : "bg-info-soft ring-info/20")}>
                   <dt className={cn("flex items-center gap-2 text-[15px] font-semibold", elec ? "text-coral-strong" : "text-info-strong")}>
@@ -252,7 +257,7 @@ export default async function PortalHome() {
                   <dd className="mt-2 whitespace-nowrap tabular-nums text-foreground">
                     {r ? (
                       <>
-                        <span className="font-display text-[28px] font-extrabold">{used.toLocaleString("vi-VN")}</span> <span className="text-[15px]">{UTILITY_LABEL[t].unit}</span>
+                        <span className="font-display text-[28px] font-extrabold">{formatNumber(used)}</span> <span className="text-[15px]">{UTILITY_LABEL[t].unit}</span>
                         <span className="block text-[13px] text-muted-foreground-subtle">{formatPeriod(r.period)}</span>
                       </>
                     ) : (

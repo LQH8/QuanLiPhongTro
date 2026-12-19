@@ -68,7 +68,7 @@ import type {
   UtilityReadingListItem,
   UtilityType,
 } from "@smarthost/types";
-import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
+import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, displayInvoiceStatus, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
 import { byId, countOf, groupBy, many, manyAll, manyAllIn, maybeOne, num, searchKey, vnDayStart } from "./query";
 import { portalAdminReads } from "./portal-admin-reads";
 
@@ -223,7 +223,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
   }
 
   async function buildInvoiceDetail(inv: InvoiceListItem): Promise<InvoiceDetail> {
-    const [items, payments, room, tenant, bank] = await Promise.all([
+    const [items, payments, room, tenant, bank, contract] = await Promise.all([
       many<InvoiceItem>(db.from("invoice_items").select("*").eq("invoice_id", inv.id).order("sort_order"), "dòng hóa đơn"),
       many<Payment>(db.from("payments").select("*").eq("invoice_id", inv.id).order("paid_at"), "thanh toán"),
       maybeOne<Room>(db.from("rooms").select("*").eq("id", inv.room_id).maybeSingle(), "phòng"),
@@ -231,6 +231,10 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       maybeOne<BankAccount>(
         db.from("bank_accounts").select("*").eq("owner_id", inv.owner_id).eq("is_default", true).maybeSingle(),
         "tài khoản nhận tiền",
+      ),
+      maybeOne<Pick<RentalContract, "payment_due_days">>(
+        db.from("rental_contracts").select("payment_due_days").eq("id", inv.contract_id).maybeSingle(),
+        "hợp đồng",
       ),
     ]);
     const building = room
@@ -248,6 +252,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       tenantPhone: tenant?.phone ?? "",
       buildingName: building?.name ?? "",
       bankAccount: bank,
+      paymentDueDays: contract ? num(contract.payment_due_days) : null,
     };
   }
 
@@ -305,8 +310,8 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     const start = addMonthsToPeriod(current, -(months - 1));
     const [invoices, payments] = await Promise.all([
       manyAll<Pick<Invoice, "period" | "total_amount" | "status">>(
-        () => db.from("invoices").select("period, total_amount, status").eq("owner_id", ownerId).gte("period", start).neq("status", "void").order("id"),
-        "doanh thu",
+        () => db.from("invoices").select("period, total_amount, status").eq("owner_id", ownerId).gte("period", start).not("status", "in", "(void,draft)").order("id"),
+        "doanh thu", // "phát sinh" = invoices sent to renters: drafts are not owed yet
       ),
       manyAll<Pick<Payment, "amount" | "paid_at">>(
         () => db.from("payments").select("amount, paid_at").eq("owner_id", ownerId).eq("status", "confirmed").gte("paid_at", vnDayStart(start)).order("id"),
@@ -428,7 +433,8 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
           loadOpenInvoices(ownerId),
           countOf(
             db.from("rental_contracts").select("id", { count: "exact", head: true })
-              .eq("owner_id", ownerId).eq("status", "active").lte("end_date", addDays(today, 30)),
+              // ends within 30 days — not already past (those show as "Hết hạn", same rule as the contracts page)
+              .eq("owner_id", ownerId).eq("status", "active").gte("end_date", today).lte("end_date", addDays(today, 30)),
             "hợp đồng sắp hết hạn",
           ),
           countOf(
@@ -500,7 +506,8 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         monthRevenue: { value: cur, change: prev ? (cur - prev) / prev : null },
         outstandingAmount: openInvoices.reduce((s, i) => s + outstandingOf(i), 0),
         unpaidInvoices: openInvoices.length,
-        overdueInvoices: openInvoices.filter((i) => i.status === "overdue").length,
+        // same rule as the badge on every invoice (due date passed, even before the nightly job ran)
+        overdueInvoices: openInvoices.filter((i) => displayInvoiceStatus(i).status === "overdue").length,
         expiringContracts: expiring,
         openMaintenance,
         revenueSeries: revenue,
@@ -1030,18 +1037,21 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
           .limit(MATCH_QUEUE_LIMIT),
         "giao dịch ngân hàng",
       );
-      // "already applied" = a confirmed payment references the event (same rule as match_webhook_event)
-      const applied = await manyAllIn<Pick<Payment, "webhook_event_id">>(
+      // unapplied = bank amount − confirmed payments of the transfer (same rule as match_webhook_event, 20261218000100)
+      const applied = await manyAllIn<Pick<Payment, "webhook_event_id" | "amount">>(
         events.map((e) => e.id),
-        (chunk) => db.from("payments").select("webhook_event_id").eq("owner_id", ownerId).eq("status", "confirmed").in("webhook_event_id", chunk).order("id"),
+        (chunk) => db.from("payments").select("webhook_event_id, amount").eq("owner_id", ownerId).eq("status", "confirmed").in("webhook_event_id", chunk).order("id"),
         "khoản thu",
       );
-      const done = new Set(applied.map((p) => p.webhook_event_id));
+      const appliedBy = new Map<string, number>();
+      for (const p of applied) if (p.webhook_event_id) appliedBy.set(p.webhook_event_id, (appliedBy.get(p.webhook_event_id) ?? 0) + num(p.amount));
       return events
-        .filter((e) => !done.has(e.id))
-        .map((e) => ({
+        .map((e) => ({ e, unapplied: Math.max(num(e.amount) - (appliedBy.get(e.id) ?? 0), 0) }))
+        .filter(({ unapplied }) => unapplied > 0)
+        .map(({ e, unapplied }) => ({
           id: e.id,
-          amount: num(e.amount),
+          amount: unapplied,
+          bankAmount: num(e.amount),
           content: e.content,
           referenceCode: e.reference_code,
           transactionAt: e.transaction_at,

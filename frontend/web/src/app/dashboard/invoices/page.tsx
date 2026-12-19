@@ -41,6 +41,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const page = paginate(invoices, sp(params, "page"));
   const totals = all.reduce((acc, i) => ({ paid: acc.paid + i.paid_amount, due: acc.due + i.outstandingAmount }), { paid: 0, due: 0 });
   const collectedPct = totals.paid + totals.due > 0 ? Math.round((totals.paid / (totals.paid + totals.due)) * 100) : 100;
+  // Say which invoices the totals cover — the overview's "Tiến độ thu" is this month only, so the numbers differ.
+  const scope = period ? formatPeriod(period).toLowerCase() : "tất cả hóa đơn";
   const genBtn = can(user.roles, "invoice.manage") ? <GenerateInvoicesDialog period={current} properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
 
   const href = (over: { status?: string; tab?: string }) => {
@@ -56,7 +58,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
       <HeroCard className="mb-5">
         <div className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr] lg:items-end">
           <div>
-            <p className="text-[15px] font-semibold text-hero-muted">Đã thu{period ? ` · ${formatPeriod(period).toLowerCase()}` : ""}</p>
+            <p className="text-[15px] font-semibold text-hero-muted">Đã thu · {scope}</p>
             <p className="mt-1 font-display text-[32px] font-extrabold leading-none tabular-nums">
               <AnimatedNumber value={totals.paid} />
             </p>
@@ -69,10 +71,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
           </div>
           <div className="sm:col-span-2 lg:col-span-1">
             <div className="mb-2 flex justify-between text-[13px] font-semibold text-hero-muted">
-              <span>Tỷ lệ đã thu</span>
+              <span>Tỷ lệ thu ({scope})</span>
               <span className="tabular-nums text-hero-foreground">{collectedPct}%</span>
             </div>
-            <ProgressFill percent={collectedPct} label="Tỷ lệ đã thu" className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
+            <ProgressFill percent={collectedPct} label={`Tỷ lệ thu (${scope})`} className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
           </div>
         </div>
       </HeroCard>
@@ -118,11 +120,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                       <span className="flex items-center gap-3 sm:contents">
                         <RoomChip code={i.roomCode} tone={tone} className="h-10 sm:h-11" />
                         <span className="min-w-0 flex-1">
-                          <span className="flex min-w-0 items-center gap-2">
-                            {/* Overdue: a slow breathing dot (opacity only, 0.5 Hz); the badge still says "Quá hạn". */}
-                            {d.status === "overdue" ? <span aria-hidden className="size-2 shrink-0 animate-breathe rounded-full bg-danger print:animate-none" /> : null}
-                            <span className="font-semibold leading-snug [overflow-wrap:anywhere] sm:truncate">{i.tenantName}</span>
-                          </span>
+                          {/* no status dot before the name: the red room chip + "Quá hạn" badge already say it, and the dot pushed names out of line */}
+                          <span className="block font-semibold leading-snug [overflow-wrap:anywhere] sm:truncate">{i.tenantName}</span>
                           <span className="hidden truncate text-[13px] text-muted-foreground-subtle sm:block">
                             {formatPeriod(i.period)} · {i.invoice_no}
                             {i.due_date ? ` · Hạn ${formatDate(i.due_date)}` : ""}

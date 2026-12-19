@@ -19,18 +19,18 @@ export function DemoLogin() {
         Vào nhanh bản demo
         <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-[12px] font-bold text-warning-strong">Dữ liệu mẫu</span>
       </h2>
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
+      <div className="mt-3 grid auto-rows-fr grid-cols-2 gap-2.5">
         {DEMO_ROLES.map((role) => {
           const look = LOOK[role];
           const Icon = look.icon;
           return (
-            <form key={role} action={enterDemoAction}>
+            <form key={role} action={enterDemoAction} className="h-full">
               <input type="hidden" name="role" value={role} />
               <DemoRoleSubmit className={look.card}>
                 <span className={`grid size-10 place-items-center rounded-xl ${look.tile}`} aria-hidden>
                   <Icon className="size-5" />
                 </span>
-                <span className="mt-2.5 block text-[15px] font-bold leading-tight text-foreground">{DEMO_ROLE_INFO[role].label}</span>
+                <span className="mt-2 block text-[15px] font-bold leading-tight text-foreground">{DEMO_ROLE_INFO[role].label}</span>
                 <span className="mt-0.5 block text-[13px] leading-tight text-muted-foreground">{look.short}</span>
               </DemoRoleSubmit>
             </form>

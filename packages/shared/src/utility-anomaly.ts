@@ -4,12 +4,14 @@
  *
  * Rules, in order:
  *  1. new < old (and not a meter replacement)      → "below_previous" (typo or meter reset)
+ *     Usage is what will be BILLED (calcConsumption): after a meter replacement that is the new meter's value.
  *  2. zero usage on an occupied room                → "zero"
  *  3. usage ≥ SPIKE_RATIO × last period's usage     → "spike"  (and at least MIN_DELTA more)
  *  4. usage ≤ DROP_RATIO × last period's usage      → "drop"   (and at least MIN_DELTA less)
  * Ratios need last period's usage > 0; MIN_DELTA keeps tiny meters (2 → 5 m³) from crying wolf.
  */
 import type { UtilityType } from "@smarthost/types";
+import { calcConsumption } from "./billing";
 
 export const USAGE_SPIKE_RATIO = 2;
 export const USAGE_DROP_RATIO = 0.3;
@@ -41,10 +43,11 @@ const ratioText = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigi
 
 export function detectUsageAnomaly(i: UsageAnomalyInput): UsageAnomaly | null {
   if (!Number.isFinite(i.currentValue) || !Number.isFinite(i.previousValue)) return null;
-  if (i.currentValue < i.previousValue) {
-    return i.meterReset ? null : { kind: "below_previous", message: "Thấp hơn chỉ số cũ — kiểm tra lại số" };
+  if (!i.meterReset && i.currentValue < i.previousValue) {
+    return { kind: "below_previous", message: "Thấp hơn chỉ số cũ — kiểm tra lại số" };
   }
-  const usage = i.currentValue - i.previousValue;
+  // judge exactly the usage that will be billed (calcConsumption): a replaced meter starts at 0
+  const usage = calcConsumption({ previous_value: i.previousValue, current_value: i.currentValue, meter_reset: !!i.meterReset });
   if (usage === 0) return i.occupied ? { kind: "zero", message: "Không dùng — phòng đang có người ở" } : null;
 
   const prev = i.previousUsage;

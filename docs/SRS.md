@@ -32,7 +32,7 @@ dịch vụ, hóa đơn, thanh toán, sửa chữa, nhân viên; người thuê 
 |---|---|---|
 | `SUPER_ADMIN` | Quản trị nền tảng: tài khoản, xác minh chủ nhà, gói dịch vụ, nhật ký | `/admin/*` |
 | `OWNER` | Chủ nhà trọ, toàn quyền trên dữ liệu `owner_id` của mình | `/dashboard/*` |
-| `MANAGER` | Quản lý khu nhà, được OWNER mời; phạm vi theo `employee_assignments` | `/dashboard/*` (giới hạn) |
+| `MANAGER` | Quản lý, được OWNER mời; vận hành mọi khu trọ của chủ nhà, trừ nhân viên / gói dịch vụ / cài đặt | `/dashboard/*` (giới hạn) |
 | `STAFF` | Nhân viên: ghi chỉ số, xử lý sửa chữa, xem phòng/người thuê được gán | `/dashboard/*` (giới hạn) |
 | `TENANT` | Người thuê: chỉ thấy dữ liệu của chính mình | `/portal/*`, Mobile App |
 

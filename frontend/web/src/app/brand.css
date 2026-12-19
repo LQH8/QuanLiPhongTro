@@ -90,7 +90,7 @@
 
   /* data viz — teal anchor + companion hues, one meaning each */
   --chart-1: #0d9488; /* collected */
-  --chart-2: #99f6e4; /* invoiced (teal.200) */
+  --chart-2: #5eead4; /* invoiced (teal.300) — outlined with --chart-1 in bar charts so it survives a projector */
   --chart-3: #f59e0b;
   --chart-4: #0284c7;
   --chart-5: #f97316;
@@ -203,7 +203,7 @@
   --hero-pattern: #5eead4;
 
   --chart-1: #2dd4bf;
-  --chart-2: #1b4d48;
+  --chart-2: #0d9488; /* invoiced: teal.600, 4:1 on the dark card (#1b4d48 was 1.6:1 — invisible on a projector) */
   --chart-3: #fbbf24;
   --chart-4: #38bdf8;
   --chart-5: #fb923c;

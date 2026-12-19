@@ -16,6 +16,7 @@ export const brand = {
   window: "#FBBF24", // the lit window in the H mark (warm)
   background: "#F4F8F7",
   surface: "#FFFFFF",
+  qrInk: "#000000", // QR modules: pure black on pure white = maximum scanner contrast (VietQR, room QR)
   textPrimary: "#10201E",
   textSecondary: "#5B6F6B",
   border: "#DCE7E4",

@@ -37,7 +37,6 @@ Mobile: `button.tsx` có `primary`, `secondary`, `outline`, `ghost`, `danger`, `
 | **Ô icon** | `ui/icon-tile.tsx` | `icon-tile.tsx` | nền `*-soft` + icon `*-strong`; màu theo nghĩa (điện coral, nước sky…) | icon `aria-hidden` |
 | **Input / Select / Textarea** | `ui/input.tsx` + `ui/form-field.tsx` | `text-field.tsx` | luôn có label + hint + lỗi tiếng Việt từ Zod | `htmlFor`, `aria-invalid`, lỗi `role="alert"` |
 | **Segmented** | `ui/segmented.tsx` (viên trượt) | — | chuyển góc nhìn: Sơ đồ/Lưới/Bảng, Điện/Nước; icon từ server truyền dạng element | `role="group"` + `aria-label` |
-| **Tabs** | `ui/tabs.tsx` | — | chuyển nhóm nội dung | Radix: phím mũi tên |
 | **Data table** | `ui/table.tsx` (`DataTable`) | `list-item.tsx` | desktop: bảng; < 768 px: thẻ 2 dòng (định danh + trạng thái / bối cảnh + số tiền) | `caption` ẩn, `th scope` |
 | **Pagination** | `ui/pagination.tsx` | "Tải thêm"/cuộn | "Trang x/y · n bản ghi" | nút có nhãn |
 | **Dialog / Confirm** | `ui/dialog.tsx`, `ui/confirm-dialog.tsx`, `forms/form-dialog.tsx` | màn hình riêng | Esc đóng, luôn có "Hủy"; ConfirmDialog có ô lý do khi cần | focus trap, trả focus |
@@ -46,7 +45,7 @@ Mobile: `button.tsx` có `primary`, `secondary`, `outline`, `ghost`, `danger`, `
 | **Copy value** | `ui/copy-value.tsx` | trong `pay/[id]` | số tài khoản, nội dung chuyển khoản | thông báo "Đã chép" |
 | **Biên lai hóa đơn** | `ui/receipt.tsx`, `shared/invoice-detail.tsx` | `receipt.tsx` | mép răng cưa, đường đục lỗ trước phần tổng; QR trên nền trắng (`bg-qr-paper`) | bảng khoản có tiêu đề |
 | **Huy hiệu xác minh** | `ui/seal.tsx` (`VerifiedBadge`) | `seal.tsx` | **chỉ** cho sự thật hệ thống xác nhận (SePay khớp mã, admin đã duyệt); không cho tiền mặt | nhãn đầy đủ |
-| **KPI / số liệu** | `ui/stat-card.tsx` | `kpi-tile.tsx` | ít, có ý nghĩa nghiệp vụ; không hàng 4 thẻ giống nhau | — |
+| **KPI / số liệu** | `ui/hero-card.tsx`, `ui/icon-tile.tsx` (+ `motion/animated-number.tsx`) | `kpi-tile.tsx` | ít, có ý nghĩa nghiệp vụ; không hàng 4 thẻ giống nhau | — |
 | **Empty / Error / Forbidden** | `ui/states.tsx` (+ `ui/illustrations.tsx`) | `states.tsx` | nói điều gì thiếu + hành động tiếp theo; lỗi có "Thử lại" | — |
 | **Skeleton** | `ui/skeleton.tsx` (`Skeleton`, `PageSkeleton`) | `query-view.tsx` | giữ bố cục thật, shimmer (tắt khi giảm chuyển động) | `aria-busy` |
 | **Điều hướng** | `layout/app-shell.tsx`, `layout/nav.ts` | tab dưới `src/app/(tabs)` | theo vai trò bằng `can()` — **chỉ là UX**, server vẫn kiểm tra | `aria-current` |

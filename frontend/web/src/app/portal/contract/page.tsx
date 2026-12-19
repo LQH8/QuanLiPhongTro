@@ -1,5 +1,5 @@
 import { CalendarClock, CalendarDays, FileSignature, HandCoins, Home, ReceiptText, ScrollText } from "lucide-react";
-import { CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, CONTRACT_STATUS, formatDate, formatRelative, formatVND } from "@smarthost/shared";
+import { addDays, CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, CONTRACT_STATUS, formatDate, formatRelative, formatVND, todayVN } from "@smarthost/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { VerifiedBadge } from "@/components/ui/seal";
@@ -22,7 +22,7 @@ export default async function PortalContractPage() {
   const pendingOf = (type: "renewal" | "move_out") => mine.some((r) => r.type === type && r.status === "pending");
   // Defaults: renewal → one year after the current end; move-out → the current end date (or 30 days ahead if sooner).
   const renewalDefault = addDays(c.end_date, 365);
-  const moveOutDefault = c.daysUntilEnd > 30 ? addDays(todayIso(), 30) : c.end_date;
+  const moveOutDefault = c.daysUntilEnd > 30 ? addDays(todayVN(), 30) : c.end_date;
   return (
     <>
       <PortalTitle
@@ -126,14 +126,4 @@ export default async function PortalContractPage() {
       </div>
     </>
   );
-}
-
-function todayIso(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
-}
-
-function addDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
 }

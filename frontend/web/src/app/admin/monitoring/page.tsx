@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Activity, Bot, CircleAlert, Clock3, Landmark, Sparkles, Timer } from "lucide-react";
-import { AI_COST_ASSUMPTION, formatDateTime, formatNumber, formatVND, WEBHOOK_MATCH_STATUS, type StatusMeta } from "@smarthost/shared";
-import type { CronRunStatus, WebhookMatchStatus } from "@smarthost/types";
+import { AI_COST_ASSUMPTION, CRON_STATUS, formatDateTime, formatNumber, formatVND, WEBHOOK_MATCH_STATUS, type StatusMeta } from "@smarthost/shared";
+import type { WebhookMatchStatus } from "@smarthost/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { Badge, StatusBadge, StatusIcon } from "@/components/ui/badge";
@@ -15,12 +15,6 @@ import type { SystemMonitoring } from "@smarthost/types";
 export const metadata = { title: "Giám sát hệ thống" };
 
 const RANGES = [1, 7, 30] as const;
-
-const CRON_STATUS: Record<CronRunStatus, StatusMeta> = {
-  running: { label: "Đang chạy", tone: "info" },
-  succeeded: { label: "Thành công", tone: "success" },
-  failed: { label: "Lỗi", tone: "danger" },
-};
 
 const CRON_LABEL: Record<string, string> = {
   "mark-overdue": "Đánh dấu hóa đơn quá hạn",

@@ -105,6 +105,32 @@ describe("processSepayWebhook", () => {
     expect(db.rows("payment_webhook_events")[0]).toMatchObject({ owner_id: null, error: "UNKNOWN_ACCOUNT" });
   });
 
+  it("narrows an account number registered at two banks by the transfer's gateway (S-M2)", async () => {
+    db.tables.bank_accounts = [
+      { owner_id: OWNER, account_number: "0011001234567", bank_code: "VCB", bank_name: "Vietcombank" },
+      { owner_id: "owner-b", account_number: "0011001234567", bank_code: "MB", bank_name: "MB Bank" },
+    ];
+    const r = await processSepayWebhook(db.client(), body());
+    expect(db.rows("payment_webhook_events")[0]).toMatchObject({ owner_id: OWNER });
+    expect(r.matchStatus).toBe("matched");
+  });
+
+  it("keeps a transfer manual when the gateway cannot tell two owners apart", async () => {
+    db.tables.bank_accounts = [
+      { owner_id: OWNER, account_number: "0011001234567", bank_code: "VCB", bank_name: "Vietcombank" },
+      { owner_id: "owner-b", account_number: "0011001234567", bank_code: "VCB", bank_name: "Vietcombank" },
+    ];
+    const r = await processSepayWebhook(db.client(), body());
+    expect(r.matchStatus).toBe("manual");
+    expect(db.rows("payment_webhook_events")[0]).toMatchObject({ owner_id: null, error: "AMBIGUOUS_ACCOUNT" });
+  });
+
+  it("prefers the real code over one faked by joined words (B-L2)", async () => {
+    // "CASH 12345678" squeezed together contains "SH12345678": the standalone code must win
+    const r = await processSepayWebhook(db.client(), body({ code: null, content: `CASH 12345678 ${CODE}` }));
+    expect(r.matchStatus).toBe("matched");
+  });
+
   it("leaves transfers without a payment code unmatched", async () => {
     const r = await processSepayWebhook(db.client(), body({ content: "tien phong thang 12" }));
     expect(r.matchStatus).toBe("unmatched");
