@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/ui/states";
 import { ContractDaysLeft, ContractTimeline } from "@/components/owner/contract-timeline";
 import { FactTile, PortalTitle, SectionTitle } from "@/components/portal/portal-ui";
 import { ContractRequestDialog } from "@/components/portal/contract-request-dialog";
-import { tenantContext } from "@/lib/page";
+import { FilterChips } from "@/components/owner/filter-chips";
+import { sp, tenantContext, type SearchParams } from "@/lib/page";
 import { tenantHandoversAction } from "@/lib/server/handover-actions";
 import { contractDocumentsAction } from "@/lib/server/contract-doc-actions";
 import { ContractSignForm } from "@/components/portal/contract-sign-form";
@@ -20,18 +21,22 @@ import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Hợp đồng" };
 
-export default async function PortalContractPage() {
+export default async function PortalContractPage({ searchParams }: { searchParams: SearchParams }) {
+  const wanted = sp(await searchParams, "c");
   const { user, ds } = await tenantContext();
-  const [c, requests] = await Promise.all([ds.getTenantContract(user.id), ds.listTenantContractRequests(user.id)]);
+  const [contracts, requests] = await Promise.all([ds.listTenantContracts(user.id), ds.listTenantContractRequests(user.id)]);
+  const c = contracts.find((x) => x.id === wanted) ?? contracts[0];
   if (!c) return <EmptyState icon={FileSignature} title="Chưa có hợp đồng" description="Khi chủ nhà tạo hợp đồng cho bạn, bạn sẽ xem được thời hạn và điều khoản ở đây." />;
-  const signed = c.status === "active" && c.signed_at;
-  const expiring = c.status === "active" && c.daysUntilEnd <= 30;
+  const living = c.status === "active" && !c.leftAt;
+  const signed = living && c.signed_at;
+  const lapsed = living && c.daysUntilEnd < 0;
+  const expiring = living && c.daysUntilEnd <= 30;
   const mine = requests.filter((r) => r.contract_id === c.id);
   const pendingOf = (type: "renewal" | "move_out") => mine.some((r) => r.type === type && r.status === "pending");
   // Defaults: renewal → one year after the current end; move-out → the current end date (or notice_days ahead if sooner).
-  const renewalDefault = addDays(c.end_date, 365);
+  const renewalDefault = addDays(lapsed ? todayVN() : c.end_date, 365);
   const notice = c.notice_days ?? 30;
-  const moveOutDefault = c.daysUntilEnd > notice ? addDays(todayVN(), notice) : c.end_date;
+  const moveOutDefault = c.daysUntilEnd > notice || lapsed ? addDays(todayVN(), notice) : c.end_date;
   return (
     <>
       <PortalTitle
@@ -40,7 +45,7 @@ export default async function PortalContractPage() {
         tone="sky"
         sub={`${c.contract_no} · Phòng ${c.roomCode}`}
         actions={
-          c.status === "active" ? (
+          living ? (
             <div className="flex flex-wrap gap-2">
               <ContractRequestDialog contractId={c.id} type="renewal" defaultDate={renewalDefault} disabled={pendingOf("renewal")} />
               <ContractRequestDialog contractId={c.id} type="move_out" defaultDate={moveOutDefault} disabled={pendingOf("move_out")} endDate={c.end_date} noticeDays={notice} />
@@ -48,7 +53,21 @@ export default async function PortalContractPage() {
           ) : null
         }
       />
+      {contracts.length > 1 ? (
+        <FilterChips
+          label="Chọn hợp đồng"
+          className="mb-4"
+          items={contracts.map((x) => ({
+            href: `/portal/contract?c=${x.id}`,
+            label: `Phòng ${x.roomCode} · ${x.status === "active" && !x.leftAt ? "đang ở" : `đến ${formatDate(x.leftAt ?? x.terminated_at ?? x.end_date)}`}`,
+            active: x.id === c.id,
+          }))}
+        />
+      ) : null}
       <div className="space-y-5">
+        {c.leftAt && c.status === "active" ? (
+          <p className="rounded-2xl bg-surface-muted px-4 py-3 text-[15px]">Bạn đã rời phòng này ngày {formatDate(c.leftAt)}. Hợp đồng vẫn hiệu lực với những người còn ở.</p>
+        ) : null}
         <Card accent={expiring ? "coral" : "info"}>
           <CardHeader>
             <CardTitle>
@@ -62,7 +81,7 @@ export default async function PortalContractPage() {
               ) : (
                 <StatusBadge status={c.status} map={CONTRACT_STATUS} />
               )}
-              <ContractDaysLeft contract={c} />
+              {living ? <ContractDaysLeft contract={c} /> : null}
             </div>
           </CardHeader>
           <CardContent className="space-y-6 pb-6">
@@ -73,10 +92,10 @@ export default async function PortalContractPage() {
                   {formatDate(c.start_date)} <span className="text-muted-foreground">→</span> {formatDate(c.end_date)}
                 </p>
               </div>
-              {c.status === "active" ? (
+              {living && !lapsed ? (
                 <p className="text-right">
                   <span className={expiring ? "block font-display text-[32px] font-extrabold leading-none text-coral-strong" : "block font-display text-[32px] font-extrabold leading-none text-info-strong"}>
-                    {Math.max(0, c.daysUntilEnd)}
+                    {c.daysUntilEnd}
                   </span>
                   <span className="text-[14px] text-muted-foreground-subtle">ngày còn lại</span>
                 </p>
@@ -85,7 +104,7 @@ export default async function PortalContractPage() {
             <ContractTimeline contract={c} />
             {expiring ? (
               <p className="rounded-2xl bg-coral-soft px-4 py-3 text-[15px] font-semibold text-coral-strong">
-                Hợp đồng sắp hết hạn. Bấm &ldquo;Yêu cầu gia hạn&rdquo; để báo chủ nhà nếu bạn muốn ở tiếp.
+                {lapsed ? "Hợp đồng đã hết hạn." : "Hợp đồng sắp hết hạn."} Bấm &ldquo;Yêu cầu gia hạn&rdquo; để báo chủ nhà nếu bạn muốn ở tiếp.
               </p>
             ) : null}
           </CardContent>
@@ -120,9 +139,9 @@ export default async function PortalContractPage() {
           </section>
         ) : null}
 
-        {c.status === "active" ? <AmendmentCard contractId={c.id} primary={c.primary_tenant_id} userId={user.id} /> : null}
+        {living ? <AmendmentCard contractId={c.id} primary={c.primary_tenant_id} userId={user.id} /> : null}
 
-        <ContractDocumentCard contractId={c.id} userId={user.id} />
+        <ContractDocumentCard contractId={c.id} userId={user.id} canSign={living} />
 
         <HandoverCard contractId={c.id} />
 
@@ -177,7 +196,7 @@ async function HandoverCard({ contractId }: { contractId: string }) {
 }
 
 /** Văn bản hợp đồng the landlord issued: read it, print it, and sign it with this account. */
-async function ContractDocumentCard({ contractId, userId }: { contractId: string; userId: string }) {
+async function ContractDocumentCard({ contractId, userId, canSign }: { contractId: string; userId: string; canSign: boolean }) {
   const r = await contractDocumentsAction({ contractId });
   const doc = r.ok ? r.data.find((d) => d.kind === "contract") : undefined;
   if (!doc) {
@@ -188,7 +207,9 @@ async function ContractDocumentCard({ contractId, userId }: { contractId: string
             <IconTile icon={FileSignature} tone="gray" size="sm" /> Văn bản hợp đồng
           </CardTitle>
         </CardHeader>
-        <CardContent className="text-base text-muted-foreground-subtle">Chủ nhà chưa lập văn bản hợp đồng trên Homi. Khi có, bạn sẽ đọc và ký ngay tại đây.</CardContent>
+        <CardContent className="text-base text-muted-foreground-subtle">
+          {canSign ? "Chủ nhà chưa lập văn bản hợp đồng trên Homi. Khi có, bạn sẽ đọc và ký ngay tại đây." : "Hợp đồng này không có văn bản trên Homi."}
+        </CardContent>
       </Card>
     );
   }
@@ -198,7 +219,7 @@ async function ContractDocumentCard({ contractId, userId }: { contractId: string
   const mySignature = doc.signatures.find((s) => s.party === "tenant" && s.tenantId && mine.includes(s.tenantId));
   const ownerSigned = doc.signatures.some((s) => s.party === "owner");
   return (
-    <Card accent={mySignature ? undefined : "coral"}>
+    <Card accent={mySignature || !canSign ? undefined : "coral"}>
       <CardHeader>
         <CardTitle>
           <IconTile icon={FileSignature} tone={mySignature ? "sky" : "coral"} size="sm" /> Văn bản hợp đồng
@@ -213,8 +234,12 @@ async function ContractDocumentCard({ contractId, userId }: { contractId: string
         <Link href={`/print/contract/${contractId}?doc=${doc.id}`} className={buttonVariants({ variant: "secondary" })}>
           <ScrollText aria-hidden /> Đọc toàn văn hợp đồng
         </Link>
-        {!mySignature ? <ContractSignForm documentId={doc.id} version={doc.version} /> : null}
-        <p className="text-[14px] text-muted-foreground-subtle">Nếu nội dung chưa đúng, đừng ký; hãy báo chủ nhà sửa rồi lập lại văn bản.</p>
+        {!mySignature && canSign ? (
+          <>
+            <ContractSignForm documentId={doc.id} version={doc.version} />
+            <p className="text-[14px] text-muted-foreground-subtle">Nếu nội dung chưa đúng, đừng ký; hãy báo chủ nhà sửa rồi lập lại văn bản.</p>
+          </>
+        ) : null}
       </CardContent>
     </Card>
   );

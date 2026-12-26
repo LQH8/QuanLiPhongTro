@@ -17,5 +17,7 @@ export * from "./contract-display";
 export * from "./room-batch";
 export * from "./deposit";
 export * from "./meter-photo";
+export * from "./maintenance-photo";
+export * from "./notification-target";
 export * from "./legal";
 export * from "./contract-document";

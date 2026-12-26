@@ -28,7 +28,16 @@ const ITEM_LOOK: Record<InvoiceItemType, { icon: typeof Zap; cls: string }> = {
  * Invoice as a paper receipt (left) + "Quét để thanh toán" hero with VietQR (right). Shared by the owner dashboard
  * and the tenant portal; `actions` (owner only) sits under the receipt header.
  */
-export async function InvoiceDetailView({ invoice, actions }: { invoice: InvoiceDetail; actions?: React.ReactNode }) {
+export async function InvoiceDetailView({
+  invoice,
+  actions,
+  moneyHidden = false,
+}: {
+  invoice: InvoiceDetail;
+  actions?: React.ReactNode;
+  /** STAFF: the database does not give them payments or the bank account, so an empty list must not read as "none" */
+  moneyHidden?: boolean;
+}) {
   // "Đã thu đủ · khớp ngân hàng" only when fully paid AND the last money in was bank-matched (system-verified).
   const shown = displayInvoiceStatus(invoice);
   const lastBank = invoice.status === "paid" ? [...invoice.payments].filter(isBankMatched).sort((a, b) => b.paid_at.localeCompare(a.paid_at))[0] : undefined;
@@ -123,7 +132,9 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
           <h2 className="flex items-center gap-2 text-[15px] font-bold text-foreground">
             <History className="size-4" aria-hidden /> Lịch sử thanh toán
           </h2>
-          {invoice.payments.length === 0 ? (
+          {moneyHidden ? (
+            <p className="py-3 text-[15px] text-muted-foreground-subtle">Chỉ chủ nhà và quản lý xem được từng lần thu tiền.</p>
+          ) : invoice.payments.length === 0 ? (
             <EmptyState compact icon={History} title="Chưa có khoản thu" />
           ) : (
             <ul className="mt-1 divide-y divide-border">
@@ -168,6 +179,12 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
               ) : null}
             </div>
           </HeroCard>
+        ) : moneyHidden ? (
+          <HeroCard>
+            <p className="relative text-[15px] font-semibold text-hero-muted">Còn phải thu</p>
+            <p className="relative mt-1 font-display text-[34px] font-extrabold leading-tight tabular-nums">{formatVND(invoice.outstandingAmount)}</p>
+            <p className="relative mt-2 text-[15px] text-hero-muted">Người thuê quét mã QR trong ứng dụng của họ. Chủ nhà hoặc quản lý ghi nhận tiền mặt.</p>
+          </HeroCard>
         ) : !invoice.bankAccount ? (
           <HeroCard>
             <p className="relative font-display text-[19px] font-bold">Chưa cài tài khoản nhận tiền</p>
@@ -199,7 +216,7 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
             </div>
           </HeroCard>
         )}
-        {due && invoice.bankAccount ? (
+        {due && invoice.bankAccount && !moneyHidden ? (
           <p className="flex items-start gap-2.5 rounded-2xl bg-info-soft px-4 py-3 text-sm text-info-strong">
             <ShieldCheck className="mt-0.5 size-5 shrink-0" aria-hidden />
             Giữ đúng nội dung chuyển khoản. Hệ thống tự xác nhận khi ngân hàng báo tiền về.

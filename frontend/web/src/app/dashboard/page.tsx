@@ -6,6 +6,7 @@ import {
   addMonthsToPeriod,
   BASELINE_MONTHS,
   can,
+  type Capability,
   displayContractStatus,
   displayInvoiceStatus,
   formatDate,
@@ -71,6 +72,8 @@ export default async function OwnerHomePage() {
     ? { bankName: account.bank_name, bankCode: account.bank_code, accountNumber: account.account_number, accountName: account.account_name }
     : null;
   const canCollect = can(user.roles, "payment.record");
+  // STAFF has no access to payments: a total built from them would read "Đã thu 0đ", so money blocks are left out
+  const seesMoney = can(user.roles, "payment.view");
 
   const firstName = user.fullName.trim().split(/\s+/).at(-1);
   const phoneByRoom = new Map(contracts.map((c) => [c.room_id, c.primaryTenantPhone]));
@@ -89,7 +92,7 @@ export default async function OwnerHomePage() {
   const newRepairs = repairs.filter((m) => m.status === "open").length;
   // still "active" in the database but past the end date: the renter may still live there and no invoice is generated
   const lapsed = contracts.filter((c) => displayContractStatus(c) === "expired").length;
-  const residence = residenceDue(tenants, contracts);
+  const residence = can(user.roles, "tenant.manage") ? residenceDue(tenants, contracts) : { unregistered: [], expiring: [] };
   const recent = payments.filter((p) => p.status === "confirmed").slice(0, 4);
   const collected = o.monthRevenue.value;
   const expected = collected + o.outstandingAmount;
@@ -99,25 +102,27 @@ export default async function OwnerHomePage() {
   const trend = o.revenueSeries.slice(-6);
 
   // "Việc hôm nay": each row is one job with its own colour + icon + words (never colour alone).
-  const tasks: Array<{ href: string; label: string; count: number; icon: typeof Gauge; tone: TileTone; done: string }> = [
+  const allTasks: Array<{ href: string; label: string; count: number; icon: typeof Gauge; tone: TileTone; done: string; cap?: Capability }> = [
     { href: "/dashboard/utilities", label: "phòng chưa ghi điện nước", count: toRead, icon: Gauge, tone: "coral", done: "Đã ghi đủ điện nước" },
     { href: "/dashboard/utilities?anomaly=1", label: "đồng hồ dùng bất thường", count: odd, icon: TriangleAlert, tone: "amber", done: "Chưa thấy đồng hồ bất thường" },
     { href: "/dashboard/invoices?status=overdue", label: "hóa đơn quá hạn", count: overdueCount, icon: ReceiptText, tone: "red", done: "Không có hóa đơn quá hạn" },
-    ...(lapsed ? [{ href: "/dashboard/contracts?status=expired", label: "hợp đồng đã hết hạn, cần gia hạn hoặc trả phòng", count: lapsed, icon: CalendarClock, tone: "red" as const, done: "" }] : []),
-    { href: "/dashboard/contracts?status=expiring", label: "hợp đồng sắp hết hạn", count: o.expiringContracts, icon: CalendarClock, tone: "amber", done: "Không hợp đồng nào sắp hết" },
-    { href: "/dashboard/tenants?status=residence", label: "người cần khai báo tạm trú", count: residence.unregistered.length + residence.expiring.length, icon: MapPinCheck, tone: "navy", done: "Đã khai báo tạm trú đủ" },
+    ...(lapsed ? [{ href: "/dashboard/contracts?status=expired", label: "hợp đồng đã hết hạn, cần gia hạn hoặc trả phòng", count: lapsed, icon: CalendarClock, tone: "red" as const, done: "", cap: "contract.manage" as const }] : []),
+    { href: "/dashboard/contracts?status=expiring", label: "hợp đồng sắp hết hạn", count: o.expiringContracts, icon: CalendarClock, tone: "amber", done: "Không hợp đồng nào sắp hết", cap: "contract.manage" },
+    { href: "/dashboard/tenants?status=residence", label: "người cần khai báo tạm trú", count: residence.unregistered.length + residence.expiring.length, icon: MapPinCheck, tone: "navy", done: "Đã khai báo tạm trú đủ", cap: "tenant.manage" },
     { href: "/dashboard/maintenance", label: "yêu cầu sửa chữa mới", count: newRepairs, icon: Wrench, tone: "sky", done: "Không có yêu cầu mới" },
     { href: "/dashboard/rooms?status=vacant", label: "phòng đang trống", count: o.vacantRooms, icon: DoorOpen, tone: "teal", done: "Kín phòng" },
   ];
+  const tasks = allTasks.filter((t) => !t.cap || can(user.roles, t.cap));
   const pending = tasks.filter((t) => t.count > 0).length;
 
-  const actions: Array<{ href: string; label: string; icon: typeof Gauge; tone: TileTone }> = [
-    { href: "/dashboard/utilities", label: "Ghi điện nước", icon: Gauge, tone: "coral" },
-    { href: "/dashboard/invoices", label: "Lập hóa đơn", icon: ReceiptText, tone: "teal" },
-    { href: "/dashboard/payments", label: "Thu tiền", icon: Wallet, tone: "green" },
-    { href: "/dashboard/contracts", label: "Thêm khách", icon: UserPlus, tone: "sky" },
-    { href: "/dashboard/maintenance", label: "Sửa chữa", icon: Wrench, tone: "amber" },
+  const allActions: Array<{ href: string; label: string; icon: typeof Gauge; tone: TileTone; cap: Capability }> = [
+    { href: "/dashboard/utilities", label: "Ghi điện nước", icon: Gauge, tone: "coral", cap: "utility.record" },
+    { href: "/dashboard/invoices", label: "Lập hóa đơn", icon: ReceiptText, tone: "teal", cap: "invoice.manage" },
+    { href: "/dashboard/payments", label: "Thu tiền", icon: Wallet, tone: "green", cap: "payment.record" },
+    { href: "/dashboard/contracts", label: "Thêm khách", icon: UserPlus, tone: "sky", cap: "contract.manage" },
+    { href: "/dashboard/maintenance", label: "Sửa chữa", icon: Wrench, tone: "amber", cap: "maintenance.view" },
   ];
+  const actions = allActions.filter((a) => can(user.roles, a.cap));
 
   return (
     <div className="space-y-5">
@@ -144,7 +149,11 @@ export default async function OwnerHomePage() {
         </nav>
       </header>
 
-      {o.totalRooms === 0 ? (
+      {o.totalRooms === 0 && !can(user.roles, "settings.manage") ? (
+        <Card className="p-5">
+          <EmptyState compact icon={DoorOpen} title="Chưa có phòng nào để làm việc" description="Nhờ chủ nhà phân công khu trọ cho bạn ở mục Nhân viên, hoặc thêm phòng trước." />
+        </Card>
+      ) : o.totalRooms === 0 ? (
         <Card className="surface-tint flex flex-col gap-4 p-5 sm:flex-row sm:items-center" accent="brand">
           <IconTile icon={DoorOpen} tone="teal" size="lg" />
           <div className="min-w-0 flex-1">
@@ -157,12 +166,13 @@ export default async function OwnerHomePage() {
             </Link>
           </Button>
         </Card>
-      ) : (
+      ) : can(user.roles, "ai.use") ? (
         <MorningBriefCard />
-      )}
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-5">
         {/* Money moment: this month's collections */}
+        {seesMoney ? (
         <HeroCard className="animate-fade-up lg:col-span-3" aria-labelledby="hero-title">
           <div className="relative flex flex-wrap items-center justify-between gap-3">
             <p id="hero-title" className="text-[15px] font-semibold text-hero-muted">
@@ -216,9 +226,10 @@ export default async function OwnerHomePage() {
             </Button>
           </div>
         </HeroCard>
+        ) : null}
 
         {/* Today's jobs */}
-        <Card className="animate-fade-up [animation-delay:60ms] lg:col-span-2">
+        <Card className={cn("animate-fade-up [animation-delay:60ms]", seesMoney ? "lg:col-span-2" : "lg:col-span-5")}>
           <CardHeader>
             <CardTitle>Việc hôm nay</CardTitle>
             <span className={cn("rounded-full px-2.5 py-1 text-[13px] font-bold", pending ? "bg-coral-soft text-coral-strong" : "bg-success-soft text-success-strong")}>
@@ -249,7 +260,7 @@ export default async function OwnerHomePage() {
 
       <div className="grid gap-5 lg:grid-cols-5">
         {/* Who has not paid */}
-        <Card className="lg:col-span-3" accent="danger">
+        <Card className={seesMoney ? "lg:col-span-3" : "lg:col-span-5"} accent="danger">
           <CardHeader>
             <CardTitle>
               Chưa đóng tiền
@@ -323,6 +334,7 @@ export default async function OwnerHomePage() {
         </Card>
 
         {/* Six-month trend */}
+        {seesMoney ? (
         <Card className="lg:col-span-2 lg:self-start">
           <CardHeader>
             <CardTitle>
@@ -333,6 +345,7 @@ export default async function OwnerHomePage() {
             {trend.length ? <RevenueTrend data={trend} /> : <EmptyState compact title="Chưa có số liệu" />}
           </div>
         </Card>
+        ) : null}
       </div>
 
       {/* Room map — phones get a per-status count card instead (the full map is ~2.000px tall at 390px) */}
@@ -358,11 +371,13 @@ export default async function OwnerHomePage() {
           ) : (
             <EmptyState
               title="Chưa có phòng"
-              description="Thêm khu trọ, tòa nhà và phòng để thấy sơ đồ ở đây."
+              description={can(user.roles, "room.manage") ? "Thêm khu trọ, tòa nhà và phòng để thấy sơ đồ ở đây." : undefined}
               action={
-                <Button asChild>
-                  <Link href="/dashboard/rooms">Thêm phòng</Link>
-                </Button>
+                can(user.roles, "room.manage") ? (
+                  <Button asChild>
+                    <Link href="/dashboard/rooms">Thêm phòng</Link>
+                  </Button>
+                ) : undefined
               }
             />
           )}
@@ -374,7 +389,7 @@ export default async function OwnerHomePage() {
         </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className={cn("grid gap-5", seesMoney && "lg:grid-cols-2")}>
         <Card>
           <CardHeader>
             <CardTitle>
@@ -399,6 +414,7 @@ export default async function OwnerHomePage() {
           )}
         </Card>
 
+        {seesMoney ? (
         <Card>
           <CardHeader>
             <CardTitle>
@@ -425,6 +441,7 @@ export default async function OwnerHomePage() {
             </Stagger>
           )}
         </Card>
+        ) : null}
       </div>
     </div>
   );

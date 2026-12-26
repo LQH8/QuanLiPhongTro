@@ -10,6 +10,7 @@ import { recordCronRun } from "@/lib/server/cron-runs";
  *     so they show up for meter readings and are billed for điện/nước (migration 20261225000200 §2; skipped if absent)
  *  2. purge_old_viewing_requests — visitors' names / phones older than 180 days are erased (migration 20261229000100)
  *  3. mark_overdue_invoices — issued / partially paid invoices past their due date become 'overdue'
+ *  4. remind_due_invoices — in-app reminder to everyone in the room, once per invoice (migration 20261231000200)
  */
 export async function GET(request: Request) {
   const env = serverEnv();
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
     }
     return { ok: true, rows: typeof data === "number" ? data : null, value: null };
   });
-  return recordCronRun<Response>(admin, "mark-overdue", async () => {
+  const response = await recordCronRun<Response>(admin, "mark-overdue", async () => {
     const { data, error } = await admin.rpc("mark_overdue_invoices");
     if (error) {
       console.error("[cron] mark_overdue_invoices failed", error.code);
@@ -47,4 +48,14 @@ export async function GET(request: Request) {
     const rows = typeof data === "number" ? data : null;
     return { ok: true, rows, value: NextResponse.json({ ok: true, updated: data ?? null }, { headers: { "Cache-Control": "no-store" } }) };
   });
+  // after step 3, so an invoice that became overdue today gets the "quá hạn" reminder
+  await recordCronRun<null>(admin, "remind-due-invoices", async () => {
+    const { data, error } = await admin.rpc("remind_due_invoices");
+    if (error) {
+      console.error("[cron] remind_due_invoices failed", error.code);
+      return { ok: false, error: error.code || "RPC_FAILED", value: null };
+    }
+    return { ok: true, rows: typeof data === "number" ? data : null, value: null };
+  });
+  return response;
 }

@@ -30,6 +30,8 @@ import { runContractLegalChecks } from "./lib/contract-legal-checks.mjs";
 import { runContractAmendmentChecks } from "./lib/contract-amendment-checks.mjs";
 import { runConsentResidenceChecks } from "./lib/consent-residence-checks.mjs";
 import { runVacancyListingChecks } from "./lib/vacancy-listing-checks.mjs";
+import { runStaffScopeChecks } from "./lib/staff-scope-checks.mjs";
+import { runRenterHistoryChecks } from "./lib/renter-history-checks.mjs";
 import { runReviewFixChecks } from "./lib/review-fix-checks.mjs";
 
 
@@ -456,7 +458,8 @@ await check("STAFF sees exactly the rows of rooms in assigned properties", async
     if (t === "rooms") return `id in ${rooms}`;
     if (t === "invoice_items") return `invoice_id in (select id from public.invoices where room_id in ${rooms})`;
     if (["rental_contracts", "utility_readings", "invoices", "maintenance_requests"].includes(t)) return `room_id in ${rooms}`;
-    if (t === "tenants" || t === "contract_tenants") return `owner_id = '${U.ownerA}'`; // all roles of the owner
+    if (t === "tenants") return "false"; // name + phone only, through tenant_contacts()
+    if (t === "contract_tenants") return `owner_id = '${U.ownerA}'`; // all roles of the owner
     return "false"; // payments + audit_logs: not visible to STAFF
   };
   const expected = await countsAs(null, assigned);
@@ -517,6 +520,8 @@ await runAuditFixChecks({ db, log, one, check, assertEq, expectError, asUser, as
   await runConsentResidenceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
   await runVacancyListingChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
   await runReviewFixChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runStaffScopeChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runRenterHistoryChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

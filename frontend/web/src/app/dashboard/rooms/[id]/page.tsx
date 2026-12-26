@@ -17,10 +17,13 @@ import { InfoList } from "@/components/owner/info-list";
 import { RoomStatusBadge } from "@/components/owner/room-status-badge";
 import { RoomAssetsPanel } from "@/components/owner/room-assets-panel";
 import { RoomLifecycleButton } from "@/components/owner/room-lifecycle";
+import { RoomServicesDialog } from "@/components/owner/room-services-dialog";
 import { SharedElement } from "@/components/motion/shared-element";
 import { ownerContext } from "@/lib/page";
 import { MeterIcon } from "@/components/forms/billing-forms";
 import { cn } from "@/lib/utils";
+
+const archivedRoom = (r: { archived_at?: string | null }) => !!r.archived_at;
 
 export default async function RoomDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -29,9 +32,10 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
   if (!room) notFound();
   const canManage = can(user.roles, "room.manage");
   const building = canManage ? (await ds.listBuildings(ownerId)).find((b) => b.id === room.building_id) : undefined;
+  const priceList = canManage && !archivedRoom(room) ? (await ds.listServices(ownerId)).filter((s) => s.is_active && s.pricing_type !== "metered") : [];
   const c = room.activeContract;
   const signed = c && c.status === "active" && c.signed_at;
-  const archived = !!room.archived_at;
+  const archived = archivedRoom(room);
 
   return (
     <>
@@ -154,7 +158,7 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
               icon={FileSignature}
               title="Phòng chưa có khách"
               action={
-                archived ? undefined : (
+                archived || !can(user.roles, "contract.manage") ? undefined : (
                   <Button asChild>
                     <Link href="/dashboard/contracts">Tạo hợp đồng</Link>
                   </Button>
@@ -190,10 +194,29 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
                 ))}
               </div>
             ) : null}
-            {room.services.length ? (
+            {room.services.length || (canManage && !archived) ? (
               <div>
-                <p className="mb-1 text-[15px] font-semibold">Dịch vụ</p>
-                <InfoList rows={room.services.map((s) => ({ label: s.service.name, value: `${formatVND(s.unitPriceAmount)}/${s.service.unit}` }))} />
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <p className="text-[15px] font-semibold">Dịch vụ</p>
+                  {canManage && !archived ? (
+                    <RoomServicesDialog
+                      roomId={room.id}
+                      roomCode={room.code}
+                      services={priceList.map((s) => ({ id: s.id, name: s.name, unit: s.unit, pricingType: s.pricing_type, unitPriceAmount: Number(s.unit_price_amount) }))}
+                      current={room.services.map((s) => ({ serviceId: s.service.id, unitPriceAmount: s.ownPriceAmount ?? null }))}
+                    />
+                  ) : null}
+                </div>
+                {room.services.length ? (
+                  <InfoList
+                    rows={room.services.map((s) => ({
+                      label: s.service.is_active ? s.service.name : `${s.service.name} (đang tắt)`,
+                      value: `${formatVND(s.unitPriceAmount)}/${s.service.unit}`,
+                    }))}
+                  />
+                ) : (
+                  <p className="text-[15px] text-muted-foreground-subtle">Phòng chưa gắn dịch vụ nào.</p>
+                )}
               </div>
             ) : null}
             {can(user.roles, "room.manage") && !archived ? <RoomStatusControl roomId={room.id} current={room.status} /> : null}

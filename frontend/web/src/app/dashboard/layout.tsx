@@ -18,10 +18,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 async function OwnerShell({ children }: { children: React.ReactNode }) {
   const user = await requireOwnerUser();
   const nav = OWNER_NAV.filter((i) => !i.capability || can(user.roles, i.capability));
-  const notifications = await shellNotifications(user.id);
+  const notifications = await shellNotifications(user.id, "dashboard");
   const role = user.roles.find((r) => r === "OWNER" || r === "MANAGER" || r === "STAFF") ?? "OWNER";
   return (
-    <AppShell areaLabel="Quản lý nhà trọ" nav={nav} user={{ fullName: user.fullName, email: user.email, roleLabel: ROLE_LABEL[role] }} demo={isDemoMode()} notifications={notifications}>
+    <AppShell areaLabel="Quản lý nhà trọ" nav={nav} user={{ fullName: user.fullName, email: user.email, roleLabel: ROLE_LABEL[role] }} demo={isDemoMode()} notifications={notifications} switchTo={user.roles.includes("TENANT") ? { href: "/portal", label: "Sang cổng người thuê" } : undefined}>
       {children}
     </AppShell>
   );

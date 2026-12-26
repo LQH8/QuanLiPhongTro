@@ -1,6 +1,7 @@
 import "server-only";
 import type { Capability } from "@smarthost/shared";
 import { getDataSource } from "@/lib/data";
+import { notificationHref, type ShellArea } from "@/lib/notification-link";
 import { requireAdminUser, requireOwnerUser, requireTenantUser } from "@/lib/auth/session";
 
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -30,11 +31,11 @@ export async function adminContext() {
 }
 
 /** Latest notifications for the shell's bell popover. Never blocks the shell: errors → empty list. */
-export async function shellNotifications(userId: string, limit = 8) {
+export async function shellNotifications(userId: string, area: ShellArea, limit = 8) {
   try {
     const ds = await getDataSource();
     const items = await ds.listNotifications(userId);
-    return items.slice(0, limit).map((n) => ({ id: n.id, title: n.title, body: n.body, createdAt: n.created_at, read: Boolean(n.read_at) }));
+    return items.slice(0, limit).map((n) => ({ id: n.id, title: n.title, body: n.body, createdAt: n.created_at, read: Boolean(n.read_at), href: notificationHref(area, n) }));
   } catch {
     return [];
   }

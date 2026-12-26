@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { IconTile } from "@/components/ui/icon-tile";
-import { InviteEmployeeDialog } from "@/components/forms/people-forms";
+import { CancelInviteButton, EditEmployeeDialog, InviteEmployeeDialog } from "@/components/forms/people-forms";
 import { EmployeeLockButton } from "@/components/forms/employee-lock-button";
 import { Stagger } from "@/components/motion/stagger";
 import { ownerContext } from "@/lib/page";
@@ -108,7 +108,9 @@ export default async function EmployeesPage() {
                       </div>
                       <div>
                         <p className="mb-1.5 text-[13px] font-medium text-muted-foreground-subtle">Phụ trách</p>
-                        {e.assignments.length ? (
+                        {e.role === "MANAGER" ? (
+                          <p className="text-[13px] text-muted-foreground-subtle">Mọi khu trọ</p>
+                        ) : e.assignments.length ? (
                           <ul className="flex flex-wrap gap-1.5">
                             {e.assignments.map((a) => (
                               <li key={a.propertyId + (a.buildingName ?? "")} className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[13px] font-medium">
@@ -119,7 +121,7 @@ export default async function EmployeesPage() {
                             ))}
                           </ul>
                         ) : (
-                          <p className="text-[13px] text-muted-foreground">Toàn bộ khu trọ</p>
+                          <p className="text-[13px] font-semibold text-warning-strong">Chưa giao khu nào nên chưa thấy phòng. Bấm Sửa để giao.</p>
                         )}
                       </div>
                       {e.status === "disabled" ? (
@@ -131,12 +133,22 @@ export default async function EmployeesPage() {
                           </span>
                         </p>
                       ) : null}
-                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                         <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground-subtle">
                           <CalendarCheck className="size-4" aria-hidden />
                           {e.joined_at ? `Tham gia ${formatDate(e.joined_at)}` : "Chưa nhận lời mời"}
                         </p>
-                        <EmployeeLockButton employeeId={e.id} name={e.full_name} locked={e.status === "disabled"} />
+                        <span className="flex flex-wrap justify-end gap-1">
+                          <EditEmployeeDialog
+                            properties={properties.map((p) => ({ id: p.id, name: p.name }))}
+                            employee={{ employeeId: e.id, fullName: e.full_name, phone: e.phone, role: e.role === "MANAGER" ? "MANAGER" : "STAFF", propertyIds: [...new Set(e.assignments.map((a) => a.propertyId))] }}
+                          />
+                          {e.user_id === null && e.joined_at === null ? (
+                            <CancelInviteButton employeeId={e.id} name={e.full_name} />
+                          ) : (
+                            <EmployeeLockButton employeeId={e.id} name={e.full_name} locked={e.status === "disabled"} />
+                          )}
+                        </span>
                       </div>
                     </Card>
                   </li>

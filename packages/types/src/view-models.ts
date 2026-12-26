@@ -119,7 +119,8 @@ export interface RoomListItem extends Room {
 }
 
 export interface RoomDetail extends RoomListItem {
-  services: Array<{ service: Service; unitPriceAmount: number; quantity: number }>;
+  /** ownPriceAmount: price set for this room; null = follows the price list */
+  services: Array<{ service: Service; unitPriceAmount: number; ownPriceAmount?: number | null; quantity: number }>;
   /** Thiết bị bàn giao, theo sort_order. */
   assets: RoomAsset[];
   /** false khi bảng room_assets chưa có trên cơ sở dữ liệu (migration chưa áp dụng) — UI hiện ghi chú thay vì lỗi. */
@@ -146,6 +147,11 @@ export interface ContractListItem extends RentalContract {
   primaryTenantPhone: string;
   occupantCount: number;
   daysUntilEnd: number;
+}
+
+/** A contract as its renter sees it. `leftAt` = the day this renter moved out (a roommate can leave before the contract ends). */
+export interface TenantContract extends ContractListItem {
+  leftAt: ISODate | null;
 }
 
 export interface UtilityReadingListItem extends UtilityReading {

@@ -47,6 +47,8 @@ export async function openMoreMenu(page: Page) {
 
 /** Click a section in the app navigation: primary links directly, the rest through "Thêm". */
 export async function clickNav(page: Page, label: string) {
+  // the "Thêm" sheet of the previous step may still be sliding out, with its links in it
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const direct = page.getByRole("navigation").getByRole("link", { name: label, exact: true }).filter({ visible: true });
   if (await direct.count()) {
     await direct.first().click();

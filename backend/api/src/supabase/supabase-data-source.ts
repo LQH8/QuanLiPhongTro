@@ -53,6 +53,7 @@ import type {
   RoomDetail,
   RoomFilters,
   RoomListItem,
+  TenantContract,
   RoomService,
   Service,
   SmartHostDataSource,
@@ -70,7 +71,7 @@ import type {
   UtilityType,
 } from "@smarthost/types";
 import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, displayInvoiceStatus, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
-import { byId, countOf, DataSourceError, groupBy, many, manyAll, manyAllIn, maybeOne, num, searchKey, vnDayStart } from "./query";
+import { byId, countOf, DataSourceError, groupBy, many, manyAll, manyAllIn, maybeOne, num, PAGE_SIZE, searchKey, vnDayStart } from "./query";
 import { isSchemaMissing } from "../errors";
 import { portalAdminReads } from "./portal-admin-reads";
 
@@ -89,6 +90,25 @@ function normInvoice(i: Invoice): Invoice {
     discount_amount: num(i.discount_amount),
     total_amount: num(i.total_amount),
     paid_amount: num(i.paid_amount),
+  };
+}
+/** A renter as STAFF sees them: name + phone; every personal field is unknown (null), never guessed. */
+function contactOnly(c: Pick<Tenant, "id" | "owner_id" | "user_id" | "full_name" | "phone" | "status" | "created_at" | "updated_at">): Tenant {
+  return {
+    ...c,
+    email: null,
+    date_of_birth: null,
+    gender: null,
+    id_number_hash: null,
+    id_number_last4: null,
+    id_consent_at: null,
+    permanent_address: null,
+    occupation: null,
+    emergency_contact_name: null,
+    emergency_contact_phone: null,
+    notes: null,
+    residence_registered_on: null,
+    residence_expires_on: null,
   };
 }
 /** One reading per (room, meter): the one with the latest period. */
@@ -136,11 +156,24 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     manyAll<Room>(() => db.from("rooms").select("*").eq("owner_id", ownerId).order("id"), "phòng").then((rs) => rs.filter(inUse));
   const loadRooms = (ownerId: string) =>
     manyAll<Room>(() => db.from("rooms").select("*").eq("owner_id", ownerId).order("code").order("id"), "phòng");
-  const loadTenantsLite = (ownerId: string) =>
-    manyAll<Pick<Tenant, "id" | "full_name" | "phone" | "user_id">>(
-      () => db.from("tenants").select("id, full_name, phone, user_id").eq("owner_id", ownerId).order("id"),
-      "người thuê",
-    );
+  type TenantContact = Pick<Tenant, "id" | "owner_id" | "user_id" | "full_name" | "phone" | "status" | "created_at" | "updated_at">;
+  /**
+   * Name + phone of the renters the caller works with. STAFF cannot read `tenants` rows (date of birth, address, CCCD),
+   * only this function (20261231000100); a database without it still answers from the table.
+   */
+  const loadTenantsLite = async (ownerId: string): Promise<TenantContact[]> => {
+    const probe = await db.rpc("tenant_contacts", { p_owner_id: ownerId }).order("id").range(0, PAGE_SIZE - 1);
+    if (isSchemaMissing(probe.error)) {
+      return manyAll<TenantContact>(
+        () => db.from("tenants").select("id, owner_id, user_id, full_name, phone, status, created_at, updated_at").eq("owner_id", ownerId).order("id"),
+        "người thuê",
+      );
+    }
+    if (probe.error) throw new DataSourceError("người thuê", probe.error);
+    const first = (probe.data ?? []) as TenantContact[];
+    if (first.length < PAGE_SIZE) return first;
+    return manyAll<TenantContact>(() => db.rpc("tenant_contacts", { p_owner_id: ownerId }).order("id"), "người thuê");
+  };
   const loadActiveContracts = (ownerId: string) =>
     manyAll<RentalContract>(() => db.from("rental_contracts").select("*").eq("owner_id", ownerId).eq("status", "active").order("id"), "hợp đồng");
   const loadContractTenants = (ownerId: string) =>
@@ -258,6 +291,10 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         "hợp đồng",
       ),
     ]);
+    // STAFF cannot read the renter's row; the phone comes from the contact list (best effort: no phone → no call button)
+    const staffPhone = tenant
+      ? null
+      : (((await db.rpc("tenant_contacts", { p_owner_id: inv.owner_id }).eq("id", inv.tenant_id).maybeSingle()).data as { phone?: string } | null)?.phone ?? null);
     const building = room
       ? await maybeOne<Building>(db.from("buildings").select("*").eq("id", room.building_id).maybeSingle(), "tòa nhà")
       : null;
@@ -270,7 +307,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         amount: num(i.amount),
       })),
       payments: payments.map((p) => ({ ...p, amount: num(p.amount) })),
-      tenantPhone: tenant?.phone ?? "",
+      tenantPhone: tenant?.phone ?? staffPhone ?? "",
       buildingName: building?.name ?? "",
       bankAccount: bank,
       paymentDueDays: contract ? num(contract.payment_due_days) : null,
@@ -356,23 +393,34 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
   async function myTenantRows(userId: string): Promise<Tenant[]> {
     return manyAll<Tenant>(() => db.from("tenants").select("*").eq("user_id", userId).order("id"), "hồ sơ người thuê");
   }
-  async function myContracts(userId: string): Promise<{ tenants: Tenant[]; contracts: RentalContract[] }> {
+  type MyContracts = { tenants: Tenant[]; contracts: RentalContract[]; leftAt: Map<string, string | null> };
+  /** Contracts I live under now come first, then the ended ones (or those I moved out of), newest first. */
+  async function myContracts(userId: string): Promise<MyContracts> {
     const tenants = await myTenantRows(userId);
-    if (tenants.length === 0) return { tenants, contracts: [] };
+    const leftAt: MyContracts["leftAt"] = new Map();
+    if (tenants.length === 0) return { tenants, contracts: [], leftAt };
     const links = await manyAllIn<ContractTenant>(
       tenants.map((t) => t.id),
       (chunk) => db.from("contract_tenants").select("*").in("tenant_id", chunk).order("contract_id").order("tenant_id"),
       "hợp đồng",
     );
-    if (links.length === 0) return { tenants, contracts: [] };
+    if (links.length === 0) return { tenants, contracts: [], leftAt };
+    for (const l of links) if (!leftAt.has(l.contract_id) || !l.left_at) leftAt.set(l.contract_id, l.left_at ?? null);
     const contracts = (
       await manyAllIn<RentalContract>(
         links.map((l) => l.contract_id),
         (chunk) => db.from("rental_contracts").select("*").in("id", chunk).order("id"),
         "hợp đồng",
       )
-    ).sort((a, b) => b.start_date.localeCompare(a.start_date));
-    return { tenants, contracts };
+    ).sort((a, b) => Number(livesIn(b, leftAt)) - Number(livesIn(a, leftAt)) || b.start_date.localeCompare(a.start_date) || a.id.localeCompare(b.id));
+    return { tenants, contracts, leftAt };
+  }
+  const livesIn = (c: RentalContract, leftAt: MyContracts["leftAt"]) => c.status === "active" && !leftAt.get(c.id);
+  type RoomNames = { room_id: string; room_code: string; property_name: string; building_name: string; floor_name: string | null };
+  /** Names of rooms on ended contracts: their live rows are closed to a former renter (20261231000200; without it → blank). */
+  async function myRoomNames(): Promise<Map<string, RoomNames>> {
+    const { data } = await db.rpc("my_contract_rooms");
+    return new Map(((data ?? []) as RoomNames[]).map((r) => [r.room_id, r]));
   }
   /** Room / contract / invoice items for a renter, built from rows the renter may read (no owner-wide lists). */
   async function tenantRoomItem(contract: RentalContract, tenantName: string): Promise<RoomListItem | null> {
@@ -400,23 +448,25 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       outstandingAmount: invoices.map(normInvoice).reduce((s, i) => s + outstandingOf(i), 0),
     };
   }
-  async function tenantContractItem(contract: RentalContract, tenants: Tenant[]): Promise<ContractListItem> {
+  async function tenantContractItem(contract: RentalContract, { tenants, leftAt }: MyContracts): Promise<TenantContract> {
     const room = await tenantRoomItem(contract, "");
+    const names = room ? undefined : (await myRoomNames()).get(contract.room_id);
     const primary = tenants.find((t) => t.id === contract.primary_tenant_id);
     return {
       ...contract,
       rent_amount: num(contract.rent_amount),
       deposit_amount: num(contract.deposit_amount),
-      roomCode: room?.code ?? "",
-      propertyName: room?.propertyName ?? "",
-      buildingName: room?.buildingName ?? "",
+      roomCode: room?.code ?? names?.room_code ?? "",
+      propertyName: room?.propertyName ?? names?.property_name ?? "",
+      buildingName: room?.buildingName ?? names?.building_name ?? "",
+      leftAt: leftAt.get(contract.id) ?? null,
       primaryTenantName: primary?.full_name ?? "",
       primaryTenantPhone: primary?.phone ?? "",
       occupantCount: room?.occupantCount ?? 0,
       daysUntilEnd: daysBetween(todayVN(), contract.end_date),
     };
   }
-  async function tenantInvoiceItems(invoices: Invoice[], contracts: RentalContract[], tenants: Tenant[]): Promise<InvoiceListItem[]> {
+  async function tenantInvoiceItems(invoices: Invoice[], tenants: Tenant[]): Promise<InvoiceListItem[]> {
     if (invoices.length === 0) return [];
     const roomIds = [...new Set(invoices.map((i) => i.room_id))];
     const rooms = await manyAllIn<Room>(roomIds, (chunk) => db.from("rooms").select("*").in("id", chunk).order("id"), "phòng");
@@ -428,14 +478,14 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     const rMap = byId(rooms);
     const pMap = byId(props);
     const tMap = byId(tenants);
-    void contracts;
+    const names = rooms.length < roomIds.length ? await myRoomNames() : new Map<string, RoomNames>();
     return invoices.map((raw) => {
       const inv = normInvoice(raw);
       const room = rMap.get(inv.room_id);
       return {
         ...inv,
-        roomCode: room?.code ?? "",
-        propertyName: room ? (pMap.get(room.property_id)?.name ?? "") : "",
+        roomCode: room?.code ?? names.get(inv.room_id)?.room_code ?? "",
+        propertyName: (room ? pMap.get(room.property_id)?.name : names.get(inv.room_id)?.property_name) ?? "",
         tenantName: tMap.get(inv.tenant_id)?.full_name ?? "",
         outstandingAmount: outstandingOf(inv),
       };
@@ -617,7 +667,14 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         services: roomServices.flatMap((rs) => {
           const service = sMap.get(rs.service_id);
           return service
-            ? [{ service, unitPriceAmount: num(rs.unit_price_amount ?? service.unit_price_amount), quantity: num(rs.quantity) }]
+            ? [
+                {
+                  service,
+                  unitPriceAmount: num(rs.unit_price_amount ?? service.unit_price_amount),
+                  ownPriceAmount: rs.unit_price_amount === null ? null : num(rs.unit_price_amount),
+                  quantity: num(rs.quantity),
+                },
+              ]
             : [];
         }),
         activeContract: contractItem ?? null,
@@ -639,8 +696,9 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         if (filters?.status) q = q.eq("status", filters.status);
         return q.order("full_name").order("id");
       };
-      const [tenants, links, contracts, rooms, properties, openInvoices, invitations] = await Promise.all([
+      const [fullRows, contacts, links, contracts, rooms, properties, openInvoices, invitations] = await Promise.all([
         manyAll<Tenant>(tenantsQuery, "người thuê"),
+        loadTenantsLite(ownerId),
         loadContractTenants(ownerId),
         loadActiveContracts(ownerId),
         loadRooms(ownerId),
@@ -659,6 +717,12 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
           "lời mời",
         ),
       ]);
+      // STAFF gets no (or only their own) full row: the rest of the list is name + phone, personal fields stay empty
+      const known = new Set(fullRows.map((t) => t.id));
+      const nameOnly = contacts.filter((t) => !known.has(t.id) && (!filters?.status || t.status === filters.status)).map(contactOnly);
+      const tenants = nameOnly.length
+        ? [...fullRows, ...nameOnly].sort((a, b) => a.full_name.localeCompare(b.full_name, "vi") || a.id.localeCompare(b.id))
+        : fullRows;
       const inviteByTenant = new Map(invitations.map((i) => [i.tenant_id, i.email]));
       const cMap = byId(contracts);
       const rMap = byId(rooms);
@@ -867,13 +931,14 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
 
     // ── tenant portal ───────────────────────────────────────────────────
     async getTenantHome(userId): Promise<TenantHome | null> {
-      const { tenants, contracts } = await myContracts(userId);
+      const mine = await myContracts(userId);
+      const { tenants, contracts, leftAt } = mine;
       const tenant = tenants.find((t) => t.status === "active") ?? tenants[0];
       if (!tenant) return null;
-      const active = contracts.find((c) => c.status === "active");
+      const active = contracts.find((c) => livesIn(c, leftAt));
       const [room, contractItem, invoices, maintenance, unread] = await Promise.all([
         active ? tenantRoomItem(active, tenant.full_name) : Promise.resolve(null),
-        active ? tenantContractItem(active, tenants) : Promise.resolve(null),
+        active ? tenantContractItem(active, mine) : Promise.resolve(null),
         ds.listTenantInvoices(userId),
         ds.listTenantMaintenance(userId),
         countOf(
@@ -907,9 +972,14 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     },
 
     async getTenantContract(userId) {
-      const { tenants, contracts } = await myContracts(userId);
-      const c = contracts.find((x) => x.status === "active") ?? contracts[0];
-      return c ? tenantContractItem(c, tenants) : null;
+      const mine = await myContracts(userId);
+      const c = mine.contracts[0];
+      return c ? tenantContractItem(c, mine) : null;
+    },
+
+    async listTenantContracts(userId) {
+      const mine = await myContracts(userId);
+      return Promise.all(mine.contracts.map((c) => tenantContractItem(c, mine)));
     },
 
     async listTenantInvoices(userId) {
@@ -922,7 +992,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
           "hóa đơn",
         )
       ).sort((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
-      return tenantInvoiceItems(invoices, contracts, tenants);
+      return tenantInvoiceItems(invoices, tenants);
     },
 
     async getTenantInvoice(userId, invoiceId) {
@@ -933,8 +1003,10 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         "hóa đơn",
       );
       if (!inv) return null;
-      const [item] = await tenantInvoiceItems([inv], contracts, tenants);
-      return item ? buildInvoiceDetail(item) : null;
+      const [item] = await tenantInvoiceItems([inv], tenants);
+      if (!item) return null;
+      const detail = await buildInvoiceDetail(item);
+      return detail.buildingName ? detail : { ...detail, buildingName: (await myRoomNames()).get(item.room_id)?.building_name ?? "" };
     },
 
     async listTenantPayments(userId) {
@@ -955,7 +1027,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     },
 
     async listTenantUtilityReadings(userId) {
-      const { contracts } = await myContracts(userId);
+      const { contracts, leftAt } = await myContracts(userId);
       if (contracts.length === 0) return [];
       const rows = await manyAllIn<UtilityReading>(
         contracts.map((c) => c.room_id),
@@ -964,7 +1036,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       );
       // RLS already limits this to the renter's own stay (20261230000100); same rule here for a database without it
       return rows
-        .filter((r) => contracts.some((c) => c.room_id === r.room_id && r.period >= monthOf(c.start_date)))
+        .filter((r) => contracts.some((c) => c.room_id === r.room_id && r.period >= monthOf(c.start_date) && (livesIn(c, leftAt) || r.period <= (leftAt.get(c.id) ?? c.end_date))))
         .map(normReading)
         .sort((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
     },
@@ -991,13 +1063,14 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       const rMap = byId(rooms);
       const pMap = byId(props);
       const tMap = byId(tenants);
+      const names = requests.some((r) => !rMap.has(r.room_id)) ? await myRoomNames() : new Map<string, RoomNames>();
       return requests.map<MaintenanceListItem>((m) => {
         const room = rMap.get(m.room_id);
         return {
           ...m,
           cost_amount: m.cost_amount === null ? null : num(m.cost_amount),
-          roomCode: room?.code ?? "",
-          propertyName: room ? (pMap.get(room.property_id)?.name ?? "") : "",
+          roomCode: room?.code ?? names.get(m.room_id)?.room_code ?? "",
+          propertyName: (room ? pMap.get(room.property_id)?.name : names.get(m.room_id)?.property_name) ?? "",
           tenantName: m.tenant_id ? (tMap.get(m.tenant_id)?.full_name ?? null) : null,
           assigneeName: null, // renters cannot read the employee list
         };

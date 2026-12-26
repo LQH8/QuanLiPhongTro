@@ -4,7 +4,7 @@ import { HeroChip } from "@/components/ui/hero-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { todayVN } from "@smarthost/shared";
 import { SetupWizard, type SetupData } from "@/components/public/setup-wizard";
-import type { SetupRate } from "@/components/public/setup-forms";
+import { currentOwnerRate } from "@/lib/current-rates";
 import { ownerContext } from "@/lib/page";
 import { VividCanvas } from "@/components/layout/app-canvas";
 
@@ -45,11 +45,6 @@ async function SetupBody() {
     ds.listUtilityRates(ownerId),
   ]);
   const today = todayVN();
-  // owner-wide rate in force today (property_id null); the newest effective_from first
-  const currentRate = (type: "electricity" | "water"): SetupRate | null => {
-    const r = rates.find((x) => x.property_id === null && x.utility_type === type && x.effective_from <= today && (x.effective_to === null || x.effective_to > today));
-    return r ? { pricingModel: r.pricing_model, unitPriceAmount: r.unit_price_amount, tiers: r.tiers } : null;
-  };
   const data: SetupData = {
     properties: properties.map((p) => ({ id: p.id, name: p.name, address: p.address, buildingCount: p.buildingCount, roomCount: p.roomCount })),
     buildings: buildings.map((b) => ({ id: b.id, name: b.name, propertyName: b.propertyName, floors: b.floors.map((f) => ({ id: f.id, name: f.name })) })),
@@ -58,7 +53,7 @@ async function SetupBody() {
     serviceCatalog: services
       .filter((s) => s.pricing_type === "fixed" || s.pricing_type === "per_person")
       .map((s) => ({ code: s.code, name: s.name, unit: s.unit, pricingType: s.pricing_type as "fixed" | "per_person", price: s.unit_price_amount, active: s.is_active })),
-    rates: { electricity: currentRate("electricity"), water: currentRate("water") },
+    rates: { electricity: currentOwnerRate(rates, "electricity", today), water: currentOwnerRate(rates, "water", today) },
     // only what the screen shows: bank name, last 4 digits, holder name (never the full account number to the client)
     bankAccounts: accounts.map((a) => ({ id: a.id, bankName: a.bank_name, last4: a.account_number.slice(-4), accountName: a.account_name, isDefault: a.is_default })),
   };

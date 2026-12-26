@@ -14,6 +14,7 @@ import {
   roomAssetUpdateSchema,
   roomBatchInputSchema,
   roomLifecycleSchema,
+  roomServicesSchema,
 } from "@smarthost/schemas";
 import { can } from "@smarthost/shared";
 import type { ActionResult, RoomAsset, ServicePricingType } from "@smarthost/types";
@@ -131,6 +132,15 @@ export async function deleteRoomAssetAction(input: unknown): Promise<ActionResul
   return guardedAction({ capability: "room.manage", schema: roomAssetDeleteSchema, input }, async ({ user, supabase }, raw) => {
     const r = await mutations.deleteRoomAsset(supabase, requireOwnerId(user), raw);
     if (r.ok) revalidatePath("/dashboard/rooms");
+    return r;
+  });
+}
+
+/** Dịch vụ của phòng: danh sách mới thay danh sách cũ, áp dụng cho hóa đơn lập sau đó. */
+export async function saveRoomServicesAction(input: unknown): Promise<ActionResult<{ count: number }>> {
+  return guardedAction({ capability: "room.manage", schema: roomServicesSchema, input }, async ({ user, supabase }, raw, parsed) => {
+    const r = await mutations.saveRoomServices(supabase, requireOwnerId(user), raw);
+    if (r.ok) revalidatePath(`/dashboard/rooms/${parsed.roomId}`);
     return r;
   });
 }

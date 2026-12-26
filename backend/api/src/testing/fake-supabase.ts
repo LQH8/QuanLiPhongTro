@@ -30,12 +30,12 @@ export class FakeDb {
     const self = this;
     return {
       from: (table: string) => new FakeQuery(self, table),
-      rpc: async (fn: string, args: Record<string, unknown> = {}) => {
+      // chainable like PostgREST: a function returning rows can be filtered, ordered and paged
+      rpc: (fn: string, args: Record<string, unknown> = {}) => {
         self.rpcCalls.push({ fn, args });
         const h = self.rpcHandlers[fn];
-        if (!h) return { data: null, error: { message: `rpc ${fn} not stubbed` } };
-        const r = h(args, self);
-        return { data: r.data ?? null, error: r.error ?? null };
+        const r = h ? h(args, self) : { error: fn === "tenant_contacts" ? { code: "PGRST202", message: "function not found" } : { message: `rpc ${fn} not stubbed` } };
+        return new FakeQuery(self, `rpc:${fn}`, { data: r.data ?? null, error: r.error ?? null });
       },
       auth: { getUser: async () => ({ data: { user: { id: "user-1" } }, error: null }) },
     } as unknown as SupabaseClient;
@@ -54,7 +54,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: unknown; count?: 
   private rangeLimit: number | null = null;
   private returning = false;
 
-  constructor(private db: FakeDb, private table: string) {}
+  constructor(private db: FakeDb, private table: string, private result: { data: unknown; error: unknown } | null = null) {}
 
   select(_cols?: string) {
     if (this.op !== "select") this.returning = true;
@@ -82,6 +82,10 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: unknown; count?: 
   }
   eq(col: string, v: unknown) {
     this.filters.push((r) => r[col] === v);
+    return this;
+  }
+  is(col: string, v: null | boolean) {
+    this.filters.push((r) => (r[col] ?? null) === v);
     return this;
   }
   in(col: string, vs: unknown[]) {
@@ -136,7 +140,9 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: unknown; count?: 
       this.db.failNext = null;
       return { data: null, error };
     }
-    const all = this.db.rows(this.table);
+    // a function result that is not a list of rows (or an error) is returned as is
+    if (this.result && (this.result.error || !Array.isArray(this.result.data))) return this.result;
+    const all = this.result ? (this.result.data as Row[]) : this.db.rows(this.table);
     const match = (r: Row) => this.filters.every((f) => f(r));
     if (this.op === "select") {
       this.db.selectCalls++;

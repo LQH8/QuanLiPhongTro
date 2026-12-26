@@ -1,10 +1,20 @@
 "use client";
 
 import { useTransition } from "react";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toastResult } from "@/components/forms/use-action-form";
 import { markNotificationReadAction } from "@/lib/server/portal-actions";
+
+/** Title that opens the invoice / contract / repair; opening it also marks the message as read. */
+export function NotificationLink({ id, href, read, children }: { id: string; href: string; read: boolean; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="after:absolute after:inset-0" onClick={() => void (read ? null : markNotificationReadAction({ notificationId: id }))}>
+      {children}
+    </Link>
+  );
+}
 
 export function MarkReadButton({ notificationId }: { notificationId: string }) {
   const [pending, start] = useTransition();
@@ -12,7 +22,7 @@ export function MarkReadButton({ notificationId }: { notificationId: string }) {
     <Button
       variant="soft"
       size="md"
-      className="ml-auto h-11 sm:h-11"
+      className="relative z-10 ml-auto h-11 sm:h-11"
       loading={pending}
       onClick={() => start(async () => void toastResult(await markNotificationReadAction({ notificationId }), "Đã đánh dấu đã đọc"))}
     >

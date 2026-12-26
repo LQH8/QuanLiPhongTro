@@ -80,7 +80,7 @@ async function StickerSheet({ searchParams }: { searchParams: Search }) {
 
   return (
     <article className="grid gap-6">
-      <header className="flex items-start justify-between gap-4 border-b-2 border-primary pb-4 print:hidden">
+      <header className="flex flex-col items-start justify-between gap-4 border-b-2 border-primary pb-4 sm:flex-row print:hidden">
         <div>
           <Logo />
           <h1 className="mt-3 font-display text-[26px] font-extrabold tracking-tight text-primary">Tem QR đồng hồ điện nước</h1>
@@ -89,11 +89,11 @@ async function StickerSheet({ searchParams }: { searchParams: Search }) {
             {rooms.length ? ` ${rooms.length} phòng · ${stickers.length} tem.` : ""}
           </p>
           <p className="mt-1 text-[13px] text-muted-foreground-subtle">
-            Tem mở địa chỉ <strong className="text-foreground">{origin}</strong>
+            Tem mở địa chỉ <strong className="break-all text-foreground">{origin}</strong>
             {configured ? "." : " (lấy theo địa chỉ bạn đang mở; đặt SITE_URL để tem luôn trỏ về trang chính thức)."}
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <Link href="/dashboard/utilities" className={buttonVariants({ variant: "secondary" })}>
             <ArrowLeft aria-hidden /> Quay lại
           </Link>

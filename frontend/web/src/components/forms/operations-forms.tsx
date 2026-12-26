@@ -1,8 +1,9 @@
 "use client";
 
+import * as React from "react";
 import { maintenanceRequestInputSchema, maintenanceUpdateSchema, type MaintenanceRequestInput } from "@smarthost/schemas";
 import type { z } from "zod";
-import { MAINTENANCE_CATEGORIES, MAINTENANCE_PRIORITIES } from "@smarthost/types";
+import { MAINTENANCE_CATEGORIES, MAINTENANCE_PRIORITIES, type ActionResult } from "@smarthost/types";
 import { MAINTENANCE_CATEGORY_LABEL, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS } from "@smarthost/shared";
 import { StatusIcon } from "@/components/ui/badge";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -14,6 +15,7 @@ import { updateMaintenanceAction } from "@/lib/server/owner-actions";
 import { createMaintenanceRequestAction } from "@/lib/server/portal-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { changedMaintenance } from "./maintenance-changes";
+import { RepairPhotoPicker, uploadRepairPhotos, type RepairPhoto } from "./repair-photo-picker";
 import { numberOrNull, useActionForm } from "./use-action-form";
 
 type UpdateInput = z.input<typeof maintenanceUpdateSchema>;
@@ -97,7 +99,14 @@ function MaintenanceUpdateForm({ requestId, current, employees, onDone }: Update
   );
 }
 
-export function CreateMaintenanceRequestDialog({ rooms }: { rooms: Array<{ id: string; label: string }> }) {
+/** `ownerId` names the storage folder of the photos (storage RLS checks it against the room). */
+export interface RepairRoom {
+  id: string;
+  label: string;
+  ownerId: string;
+}
+
+export function CreateMaintenanceRequestDialog({ rooms }: { rooms: RepairRoom[] }) {
   return (
     <FormDialog triggerLabel="Gửi yêu cầu sửa chữa" title="Yêu cầu sửa chữa" description="Mô tả rõ sự cố để kỹ thuật viên chuẩn bị đúng dụng cụ.">
       {(close) => <MaintenanceRequestForm rooms={rooms} onDone={close} />}
@@ -105,8 +114,18 @@ export function CreateMaintenanceRequestDialog({ rooms }: { rooms: Array<{ id: s
   );
 }
 
-function MaintenanceRequestForm({ rooms, onDone }: { rooms: Array<{ id: string; label: string }>; onDone: () => void }) {
-  const { form, onSubmit, pending, errorOf } = useActionForm<MaintenanceRequestInput, { id: string }>(maintenanceRequestInputSchema, createMaintenanceRequestAction, {
+function MaintenanceRequestForm({ rooms, onDone }: { rooms: RepairRoom[]; onDone: () => void }) {
+  const [photos, setPhotos] = React.useState<RepairPhoto[]>([]);
+  const uploaded = React.useRef(new Map<string, string>());
+  const send = async (input: MaintenanceRequestInput): Promise<ActionResult<{ id: string }>> => {
+    const ownerId = rooms.find((x) => x.id === input.roomId)?.ownerId;
+    // demo: nothing is uploaded, the action itself refuses the request
+    if (!photos.length || !ownerId || process.env.NEXT_PUBLIC_DATA_MODE === "demo") return createMaintenanceRequestAction(input);
+    const photoPaths = await uploadRepairPhotos(ownerId, input.roomId, photos, uploaded.current);
+    if (!photoPaths) return { ok: false, error: { code: "EXTERNAL_SERVICE_ERROR", message: "Không tải được ảnh lên. Thử lại, hoặc bỏ ảnh rồi gửi." } };
+    return createMaintenanceRequestAction({ ...input, photoPaths });
+  };
+  const { form, onSubmit, pending, errorOf } = useActionForm<MaintenanceRequestInput, { id: string }>(maintenanceRequestInputSchema, send, {
     successMessage: "Đã gửi yêu cầu sửa chữa",
     onSuccess: onDone,
     defaultValues: { roomId: rooms[0]?.id ?? "", category: "other", priority: "normal", photoPaths: [] },
@@ -173,6 +192,9 @@ function MaintenanceRequestForm({ rooms, onDone }: { rooms: Array<{ id: string; 
       <FormField id="mr-desc" label="Mô tả" required error={errorOf("description")} className="sm:col-span-2">
         <Textarea {...r("description")} rows={4} />
       </FormField>
+      <div className="sm:col-span-2">
+        <RepairPhotoPicker photos={photos} onChange={setPhotos} disabled={pending} />
+      </div>
       <div className="sm:col-span-2">
         <FormActions pending={pending} submitLabel="Gửi yêu cầu" onCancel={onDone} />
       </div>

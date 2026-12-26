@@ -9,7 +9,9 @@ import {
   buildingInputSchema,
   cashPaymentSchema,
   contractInputSchema,
+  employeeIdSchema,
   employeeInviteSchema,
+  employeeUpdateSchema,
   fireSafetySchema,
   generateInvoicesSchema,
   issueInvoiceSchema,
@@ -193,6 +195,18 @@ export async function updateMaintenanceAction(input: unknown): Promise<ActionRes
 export async function inviteEmployeeAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "employee.manage", schema: employeeInviteSchema, input }, ({ user, supabase }, raw) =>
     mutations.inviteEmployee(supabase, requireOwnerId(user), raw).then(done(["/dashboard/employees"])),
+  );
+}
+
+export async function updateEmployeeAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "employee.manage", schema: employeeUpdateSchema, input }, ({ user, supabase }, raw) =>
+    mutations.updateEmployee(supabase, requireOwnerId(user), raw).then(done(["/dashboard/employees"])),
+  );
+}
+
+export async function cancelEmployeeInviteAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "employee.manage", schema: employeeIdSchema, input }, ({ user, supabase }, raw) =>
+    mutations.cancelEmployeeInvite(supabase, requireOwnerId(user), raw).then(done(["/dashboard/employees"])),
   );
 }
 

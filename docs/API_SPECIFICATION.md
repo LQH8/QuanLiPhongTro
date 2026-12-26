@@ -52,9 +52,11 @@ DB function `raise exception 'CODE' using errcode='P0001'` → mã nghiệp vụ
 | Hóa đơn | `generateInvoices` | `generateInvoicesSchema` | `{ created, skipped }` | `invoice.manage` |
 | | `issueInvoice`, `voidInvoice` | `issueInvoiceSchema`, `voidInvoiceSchema` | `{ id }` | `invoice.manage` |
 | Thanh toán | `recordCashPayment` (→ `apply_payment()`) | `cashPaymentSchema` (có `idempotencyKey`) | `{ id }` | `payment.record` |
-| Sửa chữa | `createMaintenanceRequest` (TENANT hoặc nhân sự) | `maintenanceRequestInputSchema` | `{ id }` | `portal.view` / `maintenance.manage` |
+| Sửa chữa | `createMaintenanceRequest` (TENANT hoặc nhân sự; tối đa 3 ảnh `photoPaths`, client tải lên bucket `maintenance-photos` trước khi gửi) | `maintenanceRequestInputSchema` | `{ id }` | `portal.view` / `maintenance.manage` |
 | | `updateMaintenanceRequest` | `maintenanceUpdateSchema` | `{ id }` | `maintenance.manage` |
-| Nhân viên | `inviteEmployee` | `employeeInviteSchema` | `{ id }` | `employee.manage` |
+| Nhân viên | `inviteEmployee` | `employeeInviteSchema` (STAFF bắt buộc chọn khu trọ, MANAGER thì không) | `{ id }` | `employee.manage` |
+| | `updateEmployee` (→ `update_employee()`), `cancelEmployeeInvite` (→ `cancel_employee_invite()`, chỉ lời mời chưa ai nhận) | `employeeUpdateSchema`, `employeeIdSchema` | `{ id }` | `employee.manage` (DB: OWNER) |
+| Dịch vụ của phòng | `saveRoomServices` (→ `save_room_services()`; gửi cả danh sách, giá để trống = theo bảng giá) | `roomServicesSchema` | `{ count }` | `room.manage` (DB: OWNER/MANAGER) |
 | Thông báo | `markNotificationRead` | `uuid` | `{ id }` | người nhận |
 | Xác minh | `submitOwnerVerification` (trình duyệt tải giấy tờ thẳng vào bucket riêng tư `verification-documents/{ownerId}/verification/…`, server kiểm tra lại tiền tố đường dẫn) | `ownerVerificationSchema` | `{ id }` | OWNER |
 | | `reviewOwnerVerification` | `reviewVerificationSchema` | `{ id }` | `admin.manage` |
@@ -93,7 +95,7 @@ Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared /
 | Endpoint | Lịch (giờ VN) | Việc |
 |---|---|---|
 | `GET /api/cron/generate-invoices` | 00:30 hằng ngày | Sinh hóa đơn cho hợp đồng có `billing_day` = hôm nay (idempotent) |
-| `GET /api/cron/mark-overdue` | 01:00 hằng ngày | `mark_overdue_invoices()` |
+| `GET /api/cron/mark-overdue` | 01:00 hằng ngày | `activate_started_contracts` → `purge_old_viewing_requests` → `mark_overdue_invoices()` → `remind_due_invoices()`; mỗi bước ghi một dòng `cron_runs`, bước phụ lỗi không chặn bước chính |
 Header bắt buộc `Authorization: Bearer <CRON_SECRET>`; sai → 401. Trả `{ ok, processed }`.
 
 ### 4.3 `/r/[token]` (trang công khai)

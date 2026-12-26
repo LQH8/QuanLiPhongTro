@@ -11,6 +11,8 @@ import { CreateMaintenanceRequestDialog } from "@/components/forms/operations-fo
 import { PortalTitle, SectionTitle } from "@/components/portal/portal-ui";
 import { CATEGORY_LOOK, CategoryTile } from "@/components/portal/category-tile";
 import { MaintenanceRatingDialog, RatingStars } from "@/components/portal/maintenance-rating-dialog";
+import { RepairPhotos } from "@/components/shared/repair-photos";
+import { repairPhotoUrls } from "@/lib/server/repair-photos";
 import { sp, tenantContext, type SearchParams } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -23,9 +25,11 @@ export default async function PortalMaintenancePage({ searchParams }: { searchPa
   const raw = sp(await searchParams, "cat");
   const cat = (MAINTENANCE_CATEGORIES as readonly string[]).includes(raw ?? "") ? (raw as MaintenanceCategory) : undefined;
   const { user, ds } = await tenantContext();
-  const [requests, home] = await Promise.all([ds.listTenantMaintenance(user.id), ds.getTenantHome(user.id)]);
-  const createBtn = home?.room ? <CreateMaintenanceRequestDialog rooms={[{ id: home.room.id, label: `Phòng ${home.room.code}` }]} /> : null;
+  const [requests, home, contracts] = await Promise.all([ds.listTenantMaintenance(user.id), ds.getTenantHome(user.id), ds.listTenantContracts(user.id)]);
+  const living = contracts.filter((c) => c.status === "active" && !c.leftAt);
+  const createBtn = living.length ? <CreateMaintenanceRequestDialog rooms={living.map((c) => ({ id: c.room_id, label: `Phòng ${c.roomCode} · ${c.propertyName}`, ownerId: c.owner_id }))} /> : null;
   const shown = cat ? requests.filter((m) => m.category === cat) : requests;
+  const photoUrls = await repairPhotoUrls(shown);
   const open = requests.filter((m) => OPEN.has(m.status)).length;
   const count = (c: MaintenanceCategory) => requests.filter((m) => m.category === c).length;
 
@@ -80,13 +84,18 @@ export default async function PortalMaintenancePage({ searchParams }: { searchPa
             {shown.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:flex-nowrap sm:px-5">
                 <CategoryTile category={m.category} />
-                <span className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-[calc(100%-4.5rem)] sm:basis-0">
                   <span className="block text-[17px] font-semibold">{m.title}</span>
                   <span className="block text-[15px] text-muted-foreground-subtle">
                     {MAINTENANCE_CATEGORY_LABEL[m.category]} · {MAINTENANCE_PRIORITY[m.priority].label} · {formatRelative(m.created_at)}
                   </span>
                   {m.resolution_note ? <span className="mt-1 block whitespace-pre-line text-[15px]">Ghi chú: {m.resolution_note}</span> : null}
-                </span>
+                  {m.photo_paths.length ? (
+                    <div className="mt-2">
+                      <RepairPhotos paths={m.photo_paths} urls={photoUrls} title={m.title} />
+                    </div>
+                  ) : null}
+                </div>
                 <span className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={m.status} map={MAINTENANCE_STATUS} />
                   {m.rating ? (

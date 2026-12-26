@@ -81,7 +81,8 @@ function rateInput(d: RateDraft) {
   return { pricingModel: "tiered" as const, unitPriceAmount: null, tiers };
 }
 
-export function UtilityRatesForm({ electricity, water }: { electricity: SetupRate | null; water: SetupRate | null }) {
+/** `onSaved`: used by the dialogs in Cài đặt (close after saving); the setup page keeps the form open. */
+export function UtilityRatesForm({ electricity, water, onSaved }: { electricity: SetupRate | null; water: SetupRate | null; onSaved?: () => void }) {
   const router = useRouter();
   const [elec, setElec] = React.useState(() => draftOf(electricity, "electricity", electricityCapPerKwh()));
   const [ack, setAck] = React.useState(false);
@@ -106,7 +107,10 @@ export function UtilityRatesForm({ electricity, water }: { electricity: SetupRat
     setError(null);
     startTransition(async () => {
       const result = await saveUtilityRatesAction(input);
-      if (toastResult(result, "Đã lưu giá điện nước")) router.refresh();
+      if (toastResult(result, "Đã lưu giá điện nước")) {
+        router.refresh();
+        onSaved?.();
+      }
     });
   };
 
@@ -259,14 +263,15 @@ const PRESETS: Array<Omit<ServiceDraft, "enabled" | "stored">> = [
   { code: "parking", name: "Gửi xe máy", unit: "người", pricingType: "per_person", price: "100000" },
 ];
 
-export function ServicesForm({ services }: { services: SetupServiceRow[] }) {
+/** `applyByDefault` is off in Cài đặt: attaching to every room again would undo services removed from single rooms. */
+export function ServicesForm({ services, applyByDefault = true, onSaved }: { services: SetupServiceRow[]; applyByDefault?: boolean; onSaved?: () => void }) {
   const router = useRouter();
   const [rows, setRows] = React.useState<ServiceDraft[]>(() => {
     const stored: ServiceDraft[] = services.map((s) => ({ code: s.code, name: s.name, unit: s.unit, pricingType: s.pricingType, price: String(s.price), enabled: s.active, stored: true }));
     const missing = PRESETS.filter((p) => !stored.some((s) => s.code === p.code)).map((p) => ({ ...p, enabled: services.length === 0, stored: false }));
     return [...stored, ...missing];
   });
-  const [applyToAllRooms, setApplyToAllRooms] = React.useState(true);
+  const [applyToAllRooms, setApplyToAllRooms] = React.useState(applyByDefault);
   const [newName, setNewName] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
@@ -303,6 +308,7 @@ export function ServicesForm({ services }: { services: SetupServiceRow[] }) {
       if (toastResult(result, "Đã lưu dịch vụ")) {
         setRows((rs) => rs.map((r) => (r.enabled ? { ...r, stored: true } : r)));
         router.refresh();
+        onSaved?.();
       }
     });
   };
@@ -380,7 +386,7 @@ export function ServicesForm({ services }: { services: SetupServiceRow[] }) {
 }
 
 // ── step 4: receiving bank account ─────────────────────────────────────────
-export function BankAccountForm({ hasAccount }: { hasAccount: boolean }) {
+export function BankAccountForm({ hasAccount, onSaved }: { hasAccount: boolean; onSaved?: () => void }) {
   const router = useRouter();
   const [bin, setBin] = React.useState("");
   const [number, setNumber] = React.useState("");
@@ -420,6 +426,7 @@ export function BankAccountForm({ hasAccount }: { hasAccount: boolean }) {
       if (toastResult(result, "Đã lưu tài khoản nhận tiền")) {
         setNumber("");
         router.refresh();
+        onSaved?.();
       }
     });
   };

@@ -3,29 +3,36 @@
 import {
   contractInputSchema,
   employeeInviteSchema,
+  employeeUpdateSchema,
   tenantInputSchema,
   tenantInviteSchema,
   type ContractInput,
   type EmployeeInviteInput,
+  type EmployeeUpdateInput,
   type TenantInput,
   type TenantInviteInput,
 } from "@smarthost/schemas";
 import { useState } from "react";
-import { Pencil, Send, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useWatch } from "react-hook-form";
+import { MailX, Pencil, Send, ShieldCheck } from "lucide-react";
 import { CopyValue } from "@/components/ui/copy-value";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { formatVND, todayVN, addDays } from "@smarthost/shared";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
+  cancelEmployeeInviteAction,
   createContractAction,
   createTenantAction,
   inviteEmployeeAction,
   inviteTenantAccountAction,
+  updateEmployeeAction,
   updateTenantAction,
 } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberValue, unwrapDataErrors, useActionForm } from "./use-action-form";
+import { numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
 
 export function CreateTenantDialog() {
   return (
@@ -401,6 +408,7 @@ function EmployeeForm({ properties, onDone }: { properties: Array<{ id: string; 
     defaultValues: { role: "STAFF", propertyIds: [] },
   });
   const r = form.register;
+  const role = useWatch({ control: form.control, name: "role" });
   if (invited) {
     return (
       <div className="space-y-4" role="status" aria-live="polite">
@@ -439,19 +447,117 @@ function EmployeeForm({ properties, onDone }: { properties: Array<{ id: string; 
           <option value="MANAGER">Quản lý</option>
         </Select>
       </FormField>
-      <fieldset className="sm:col-span-2">
-        <legend className="mb-2 text-sm font-medium">Khu trọ được phân công <span className="text-danger-strong">*</span></legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {properties.map((p) => (
-            <label key={p.id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
-              <Checkbox value={p.id} {...r("propertyIds")} /> {p.name}
-            </label>
-          ))}
-        </div>
-        {errorOf("propertyIds") ? <p role="alert" className="mt-1 text-xs font-medium text-danger-strong">{errorOf("propertyIds")}</p> : null}
-      </fieldset>
+      <PropertyChoice role={role} properties={properties} register={r} error={errorOf("propertyIds")} />
       <div className="sm:col-span-2">
         <FormActions pending={pending} submitLabel="Tạo lời mời" onCancel={onDone} />
+      </div>
+    </form>
+  );
+}
+
+/** STAFF: at least one property. MANAGER: works on every property (database rule), so there is nothing to choose. */
+function PropertyChoice({
+  role,
+  properties,
+  register,
+  error,
+}: {
+  role: string;
+  properties: Array<{ id: string; name: string }>;
+  register: (name: "propertyIds") => object;
+  error?: string;
+}) {
+  if (role === "MANAGER") {
+    return <p className="rounded-xl bg-info-soft px-3 py-2.5 text-[14px] text-info-strong sm:col-span-2">Quản lý làm việc trên mọi khu trọ của bạn, không cần chọn khu.</p>;
+  }
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="mb-2 text-sm font-medium">
+        Khu trọ được phân công <span className="text-danger-strong">*</span>
+      </legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {properties.map((p) => (
+          <label key={p.id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
+            <Checkbox value={p.id} {...register("propertyIds")} /> {p.name}
+          </label>
+        ))}
+      </div>
+      {error ? <p role="alert" className="mt-1 text-xs font-medium text-danger-strong">{error}</p> : null}
+    </fieldset>
+  );
+}
+
+/** Withdraw an invitation nobody accepted; the same email can then be invited again. */
+export function CancelInviteButton({ employeeId, name }: { employeeId: string; name: string }) {
+  const router = useRouter();
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="ghost" tone="danger" size="sm" className="text-danger-strong" aria-label={`Hủy lời mời ${name}`}>
+          <MailX aria-hidden /> Hủy lời mời
+        </Button>
+      }
+      title={`Hủy lời mời ${name}?`}
+      description="Người này chưa nhận lời mời nên không mất dữ liệu nào. Sau khi hủy, bạn mời lại được bằng cùng email hoặc email khác."
+      confirmLabel="Hủy lời mời"
+      onConfirm={async () => {
+        const ok = toastResult(await cancelEmployeeInviteAction({ employeeId }), `Đã hủy lời mời ${name}`);
+        if (ok) router.refresh();
+        return ok;
+      }}
+    />
+  );
+}
+
+export interface EmployeeEditValues {
+  employeeId: string;
+  fullName: string;
+  phone: string | null;
+  role: "MANAGER" | "STAFF";
+  propertyIds: string[];
+}
+
+export function EditEmployeeDialog({ employee, properties }: { employee: EmployeeEditValues; properties: Array<{ id: string; name: string }> }) {
+  return (
+    <FormDialog
+      triggerLabel="Sửa"
+      triggerAriaLabel={`Sửa ${employee.fullName}`}
+      title={`Sửa ${employee.fullName}`}
+      description="Vai trò và khu trọ mới có hiệu lực ngay."
+      variant="ghost"
+      triggerSize="sm"
+      icon={<Pencil aria-hidden />}
+    >
+      {(close) => <EmployeeEditForm employee={employee} properties={properties} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function EmployeeEditForm({ employee, properties, onDone }: { employee: EmployeeEditValues; properties: Array<{ id: string; name: string }>; onDone: () => void }) {
+  const { form, onSubmit, pending, errorOf } = useActionForm<EmployeeUpdateInput, { id: string }>(employeeUpdateSchema, updateEmployeeAction, {
+    successMessage: "Đã lưu nhân viên",
+    onSuccess: onDone,
+    defaultValues: { ...employee, phone: employee.phone ?? undefined },
+  });
+  const r = form.register;
+  const role = useWatch({ control: form.control, name: "role" });
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <FormField id="ee-name" label="Họ và tên" required error={errorOf("fullName")}>
+        <Input {...r("fullName")} />
+      </FormField>
+      <FormField id="ee-phone" label="Số điện thoại" error={errorOf("phone")}>
+        <Input {...r("phone", { setValueAs: (v: string | undefined) => (v ? v : undefined) })} inputMode="tel" />
+      </FormField>
+      <FormField id="ee-role" label="Vai trò" required error={errorOf("role")} className="sm:col-span-2">
+        <Select {...r("role")}>
+          <option value="STAFF">Nhân viên</option>
+          <option value="MANAGER">Quản lý</option>
+        </Select>
+      </FormField>
+      <PropertyChoice role={role} properties={properties} register={r} error={errorOf("propertyIds")} />
+      <div className="sm:col-span-2">
+        <FormActions pending={pending} submitLabel="Lưu" onCancel={onDone} />
       </div>
     </form>
   );

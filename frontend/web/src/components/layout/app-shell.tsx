@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog as D, Popover as P } from "radix-ui";
 import {
-  Activity, BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, ChevronRight, DoorOpen, Ellipsis, Eye, FileSignature, Gauge,
+  Activity, ArrowLeftRight, BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, ChevronRight, DoorOpen, Ellipsis, Eye, FileSignature, Gauge,
   House, LayoutDashboard, LogOut, MapPinned, MessageSquare, Moon, ReceiptText, ScrollText, Settings, ShieldCheck,
   Sun, UserCog, UserRound, Users, Wallet, Wrench, X,
 } from "lucide-react";
@@ -35,6 +35,8 @@ export interface ShellNotification {
   body: string;
   createdAt: string;
   read: boolean;
+  /** page this notification opens */
+  href?: string | null;
 }
 
 interface ShellProps {
@@ -45,6 +47,8 @@ interface ShellProps {
   notifications?: ShellNotification[];
   /** "Xem tất cả" target for the bell (tenant portal) */
   notificationsHref?: string;
+  /** the other area of someone who is both staff and renter */
+  switchTo?: { href: string; label: string };
   children: React.ReactNode;
 }
 
@@ -120,8 +124,8 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
   const unread = items.filter((n) => !n.read && !readIds.has(n.id)).length;
 
   /** Optimistic: hide the dots at once, persist per notification (RLS scopes to the recipient), roll back on real errors. */
-  const markAllRead = () => {
-    const ids = items.filter((n) => !n.read && !readIds.has(n.id)).map((n) => n.id);
+  const markRead = (wanted: string[]) => {
+    const ids = items.filter((n) => wanted.includes(n.id) && !n.read && !readIds.has(n.id)).map((n) => n.id);
     if (!ids.length) return;
     setReadIds((prev) => new Set([...prev, ...ids]));
     void Promise.all(ids.map((notificationId) => markNotificationReadAction({ notificationId }))).then((results) => {
@@ -158,7 +162,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
           <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
             <p className="font-display text-[17px] font-bold text-primary">Thông báo</p>
             {unread ? (
-              <button type="button" onClick={markAllRead} className="rounded-lg px-2 py-1 text-sm font-semibold text-secondary hover:bg-secondary-soft">
+              <button type="button" onClick={() => markRead(items.map((n) => n.id))} className="rounded-lg px-2 py-1 text-sm font-semibold text-secondary hover:bg-secondary-soft">
                 Đánh dấu đã đọc
               </button>
             ) : null}
@@ -170,10 +174,18 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
               {items.map((n) => {
                 const isUnread = !n.read && !readIds.has(n.id);
                 return (
-                  <li key={n.id} className={cn("flex gap-3 px-5 py-3.5", isUnread && "bg-brand-soft/60")}>
+                  <li key={n.id} className={cn("relative flex gap-3 px-5 py-3.5", n.href && "hover:bg-surface-muted", isUnread && "bg-brand-soft/60")}>
                     <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", isUnread ? "bg-brand" : "bg-border-strong")} aria-hidden />
                     <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-foreground">{n.title}</p>
+                      {n.href ? (
+                        <P.Close asChild>
+                          <Link href={n.href} onClick={() => markRead([n.id])} className="text-[15px] font-semibold text-foreground after:absolute after:inset-0">
+                            {n.title}
+                          </Link>
+                        </P.Close>
+                      ) : (
+                        <p className="text-[15px] font-semibold text-foreground">{n.title}</p>
+                      )}
                       <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{n.body}</p>
                       <p className="mt-1 text-[13px] text-muted-foreground">{formatRelative(n.createdAt)}</p>
                     </div>
@@ -193,7 +205,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
   );
 }
 
-function AccountMenu({ user }: { user: ShellProps["user"] }) {
+function AccountMenu({ user, switchTo }: { user: ShellProps["user"]; switchTo?: ShellProps["switchTo"] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="motion-press flex min-h-11 items-center gap-2.5 rounded-2xl py-1 pl-1 pr-2 hover:bg-surface hover:shadow-card">
@@ -208,6 +220,13 @@ function AccountMenu({ user }: { user: ShellProps["user"] }) {
       <DropdownMenuContent>
         <DropdownMenuLabel>{user.email ?? user.fullName}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {switchTo ? (
+          <DropdownMenuItem asChild>
+            <Link href={switchTo.href}>
+              <ArrowLeftRight /> {switchTo.label}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <form action={signOutAction}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
@@ -364,7 +383,7 @@ function BottomTabs({ areaLabel, nav }: { areaLabel: string; nav: NavItem[] }) {
 
 // ───────────────────────── shell ─────────────────────────
 
-export function AppShell({ areaLabel, nav, user, demo, notifications = [], notificationsHref, children }: ShellProps) {
+export function AppShell({ areaLabel, nav, user, demo, notifications = [], notificationsHref, switchTo, children }: ShellProps) {
   const [preview, setPreview] = React.useState<Preview>("none");
   const pathname = usePathname();
   const current = nav.find((i) => isActive(pathname, i.href, nav[0]?.href ?? "/"));
@@ -386,7 +405,7 @@ export function AppShell({ areaLabel, nav, user, demo, notifications = [], notif
               <div className="ml-auto flex items-center gap-1">
                 <NotificationBell items={notifications} href={notificationsHref} />
                 <ThemeToggle />
-                <AccountMenu user={user} />
+                <AccountMenu user={user} switchTo={switchTo} />
               </div>
             </div>
           </header>

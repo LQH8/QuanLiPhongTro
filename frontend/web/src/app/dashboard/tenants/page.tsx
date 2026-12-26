@@ -93,7 +93,10 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
   const params = await searchParams;
   const q = sp(params, "q");
   const status = sp(params, "status") === "inactive" ? "inactive" : sp(params, "status") === "active" ? "active" : undefined;
-  const byResidence = sp(params, "status") === "residence";
+  const canManage = can(user.roles, "tenant.manage");
+  const canOpenContracts = can(user.roles, "contract.manage");
+  // STAFF reads name + phone only: no residence dates or ID data, so nothing may be concluded from them
+  const byResidence = canManage && sp(params, "status") === "residence";
   const chip = byResidence ? "residence" : status;
   const view = sp(params, "view") === "table" ? "table" : "cards";
   const [found, everyone, contracts] = await Promise.all([
@@ -101,11 +104,10 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
     ds.listTenants(ownerId),
     ds.listContracts(ownerId, { status: "active" }),
   ]);
-  const due = residenceDue(everyone, contracts);
+  const due = canManage ? residenceDue(everyone, contracts) : { unregistered: [], expiring: [] };
   const dueIds = new Set([...due.unregistered, ...due.expiring]);
   const tenants = byResidence ? found.filter((t) => dueIds.has(t.id)) : found;
   const page = paginate(tenants, sp(params, "page"));
-  const canManage = can(user.roles, "tenant.manage");
   const createBtn = canManage ? <CreateTenantDialog /> : null;
   const href = (next: { status?: string; view?: string }) => {
     const p = new URLSearchParams();
@@ -157,7 +159,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
             { href: href({ status: undefined }), label: "Tất cả", active: !chip },
             { href: href({ status: "active" }), label: "Đang thuê", active: status === "active" },
             { href: href({ status: "inactive" }), label: "Đã chuyển đi", active: status === "inactive" },
-            { href: href({ status: "residence" }), label: "Cần khai báo tạm trú", active: byResidence, count: dueIds.size },
+            ...(canManage ? [{ href: href({ status: "residence" }), label: "Cần khai báo tạm trú", active: byResidence, count: dueIds.size }] : []),
           ]}
         />
         <Segmented
@@ -211,7 +213,9 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                   ),
                 },
                 { key: "room", header: "Phòng", cell: (t) => (t.roomCode ? <span className="font-semibold">{t.roomCode}</span> : "—") },
-                { key: "id", header: "Giấy tờ", hideOnMobile: true, cell: (t) => <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} /> },
+                ...(canManage
+                  ? [{ key: "id", header: "Giấy tờ", hideOnMobile: true, cell: (t: TenantListItem) => <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} /> }]
+                  : []),
                 { key: "status", header: "Trạng thái", cell: (t) => <StatusBadge status={t.activeContractId ? "renting" : "none"} map={TENANT_RESIDENCY} /> },
                 { key: "account", header: "Tài khoản app", hideOnMobile: true, cell: (t) => <AccountBadge tenant={t} /> },
                 {
@@ -250,14 +254,14 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                     </div>
                     {/* facts as chips (CCCD, consent, app account) — no actions mixed in */}
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} />
+                      {canManage ? <IdCardPreview last4={t.id_number_last4} consentAt={t.id_consent_at} /> : null}
                       <AccountBadge tenant={t} />
                     </div>
                     {/* actions: one button style (outline, same height); contact first, then record management */}
                     <div className="mt-auto space-y-2 border-t border-border pt-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <ContactButtons phone={t.phone} name={t.full_name} />
-                        {t.activeContractId ? (
+                        {t.activeContractId && canOpenContracts ? (
                           <Link href="/dashboard/contracts?status=active" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-10 gap-1.5")}>
                             <FileSignature className="size-4 text-info-strong" aria-hidden /> Hợp đồng
                           </Link>

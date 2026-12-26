@@ -1,10 +1,10 @@
 import { Building2, ClipboardList, ShieldCheck, UserRound } from "lucide-react";
-import { DEMO_ROLES, DEMO_ROLE_INFO, type DemoRole } from "@/lib/auth/demo";
+import { DEMO_ROLES, DEMO_ROLE_INFO } from "@/lib/auth/demo";
 import { enterDemoAction } from "@/lib/server/auth-actions";
 import { DemoRoleSubmit } from "./demo-role-submit";
 
 /** One colour family per role, so the four doors read apart at a glance (colour + icon + text). */
-const LOOK: Record<DemoRole, { icon: typeof Building2; card: string; tile: string; short: string }> = {
+const LOOK: Record<(typeof DEMO_ROLES)[number], { icon: typeof Building2; card: string; tile: string; short: string }> = {
   OWNER: { icon: Building2, card: "hover:border-brand/50 aria-busy:border-brand", tile: "bg-brand text-brand-foreground", short: "Toàn quyền khu trọ" },
   MANAGER: { icon: ClipboardList, card: "hover:border-info/50 aria-busy:border-info", tile: "bg-info text-on-strong", short: "Vận hành hằng ngày" },
   TENANT: { icon: UserRound, card: "hover:border-success/50 aria-busy:border-success", tile: "bg-success-strong text-on-strong", short: "Hóa đơn, sửa chữa" },

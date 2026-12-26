@@ -91,3 +91,14 @@ describe("InvoiceLiveStatus", () => {
     expect(refresh).toHaveBeenCalled();
   });
 });
+
+describe("InvoiceLiveStatus — part of the money arrived", () => {
+  it("reloads the page so the QR asks only for what is left", () => {
+    refresh.mockClear();
+    const source = createMockInvoiceStatusSource();
+    render(<InvoiceLiveStatus invoiceId={INV} status="issued" paidAmount={0} mode="supabase" source={source} />);
+    expect(refresh).not.toHaveBeenCalled();
+    act(() => source.emit(INV, { status: "partially_paid", paidAmount: 1_000_000 }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});

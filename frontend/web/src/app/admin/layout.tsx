@@ -16,7 +16,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
 async function AdminShell({ children }: { children: React.ReactNode }) {
   const user = await requireAdminUser();
-  const notifications = await shellNotifications(user.id);
+  const notifications = await shellNotifications(user.id, "admin");
   return (
     <AppShell areaLabel="Quản trị nền tảng" nav={ADMIN_NAV} user={{ fullName: user.fullName, email: user.email, roleLabel: "Quản trị nền tảng" }} demo={isDemoMode()} notifications={notifications}>
       {children}

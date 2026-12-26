@@ -60,7 +60,7 @@
 | Bảng | Mục đích | Ràng buộc chính |
 |---|---|---|
 | `utility_rates` | Đơn giá điện/nước: `flat` hoặc `tiered` (bậc thang jsonb) | theo khu hoặc mặc định toàn chủ nhà; có hiệu lực từ ngày |
-| `utility_readings` | Chỉ số đồng hồ theo kỳ | `unique (room_id, utility_type, period)`; chỉ số mới ≥ cũ trừ khi `meter_reset`. Người thuê chỉ đọc các tháng mình ở (`private.my_room_periods()`, 20261230000100) |
+| `utility_readings` | Chỉ số đồng hồ theo kỳ | `unique (room_id, utility_type, period)`; chỉ số mới ≥ cũ trừ khi `meter_reset`. Người thuê chỉ đọc các tháng mình ở (`private.my_room_periods()`, 20261230000100; từ 20261231000200 gồm cả phòng đã rời, đến tháng rời) |
 | `meter_handovers` | Chỉ số chốt khi trả phòng (20261226000100): `contract_id`, `room_id`, `utility_type` (`electricity`/`water`), `reading_value` ≥ 0, `read_on` | `unique (contract_id, utility_type)`; FK kép tới hợp đồng/phòng `on delete restrict`; **chỉ ghi qua** `terminate_rental_contract(..., p_final_readings)`; RLS đọc `can_access_room`; audit. Khi sinh hóa đơn tháng có đổi khách giữa tháng, số chốt chia tiêu thụ: hợp đồng cũ đến số chốt, hợp đồng mới từ số chốt đến số cuối tháng |
 | `handover_reports` | Biên bản nhận / trả phòng (20261227000100): `kind` (`move_in`/`move_out`), `status` (`draft`/`completed`), ghi chú, `tenant_signed_name`, đường dẫn 2 chữ ký, `completed_at` | `unique (contract_id, kind)`; FK kép tới hợp đồng/phòng `on delete restrict`; chỉ ghi qua `save_handover_report` / `complete_handover_report`; ký xong thì khóa (`HANDOVER_LOCKED`); RLS đọc: phía chủ `can_access_room`, người thuê theo `my_contract_ids()`; audit |
 | `handover_items` | Thiết bị trong biên bản: `asset_id` (null nếu thiết bị đã xóa), tên, số lượng, tình trạng, `unit_compensation_amount` (chụp lại), `damaged_quantity` ≤ số lượng, `charge_amount` (chỉ biên bản trả phòng), ≤ 3 `photo_paths` | FK `(owner_id, report_id)` cascade; đọc theo biên bản; audit |
@@ -164,6 +164,12 @@ Lỗi nghiệp vụ: `errcode P0001` + message là mã ổn định; thiếu quy
 | `dismiss_webhook_event(event, reason)` | OWNER, MANAGER | đánh dấu `ignored` (giao dịch không phải tiền phòng), lý do ≥ 3 ký tự, không áp dụng khi đã có payment `confirmed`; audit `payment_webhook_events.dismiss` |
 | `renew_rental_contract(contract, new_end_date, rent?, deposit?, note)` | OWNER, MANAGER | **đã bỏ ở 20261228000200**, thay bằng phụ lục cần người thuê đồng ý (`propose_contract_amendment`). Trước đó: gia hạn tại chỗ; chỉ hợp đồng `active` (`CONTRACT_NOT_ACTIVE`), ngày mới > ngày hết hạn cũ (`RENEWAL_END_DATE_INVALID`), tối đa +10 năm; trùng lịch phòng → `ROOM_NOT_AVAILABLE`; audit `rental_contracts.renew` (trước/sau); thông báo người thuê `contract_renewed` |
 | `set_employee_locked(employee, locked, reason)` | OWNER | khóa: `status = disabled`, `disabled_at`, `disabled_reason` (bắt buộc ≥ 3 ký tự); mở: về `active` (đã nhận lời mời) hoặc `invited`; kích hoạt lại vẫn qua `enforce_plan_limit_reactivate`; audit `employees.lock` / `employees.unlock`; thông báo nhân viên |
+| `update_employee(employee, name, phone, role, properties[])` | OWNER | (20261231000100) đổi tên, SĐT, vai trò, khu trọ; STAFF cần ít nhất một khu (`INVALID_INPUT`), khu của chủ nhà khác → `FORBIDDEN`; đồng bộ `user_roles`; audit `employees.update`, báo nhân viên |
+| `cancel_employee_invite(employee)` | OWNER | (20261231000100) xóa lời mời chưa ai nhận để mời lại cùng email; đã nhận → `INVALID_STATE` (dùng khóa) |
+| `tenant_contacts(owner)` | OWNER, MANAGER, STAFF | (20261231000100) tên + SĐT người thuê; STAFF chỉ thấy khu được giao. STAFF không đọc được bảng `tenants` |
+| `my_contract_rooms()` | người thuê | (20261231000200) tên phòng, tòa, khu của mọi hợp đồng mình từng đứng, kể cả đã kết thúc |
+| `remind_due_invoices()` | service role (cron) | (20261231000200) nhắc hóa đơn đến hạn trong 2 ngày hoặc quá hạn ≤ 7 ngày; mỗi loại nhắc một lần cho mỗi người mỗi hóa đơn; trả về số thông báo |
+| `save_room_services(room, services jsonb)` | OWNER, MANAGER | (20261231000100) thay toàn bộ dịch vụ đang bật của một phòng (≤ 20, không trùng, không phải điện/nước); `unit_price_amount` null = theo bảng giá; audit `room_services.save` |
 | `set_utility_rate(owner, property?, type, model, price?, tiers?, effective_from)` | OWNER, MANAGER | bậc thang kiểm bằng `private.valid_utility_tiers` (liên tục từ 0, số nguyên, chỉ bậc cuối mở, 1–10 bậc — `INVALID_TIERS`); cùng ngày bắt đầu → cập nhật tại chỗ, khác → đóng giá cũ (`effective_to = effective_from` mới) rồi thêm dòng mới; giá cũ giữ cho kỳ trước; audit `utility_rates.set` |
 | `save_services(owner, services jsonb, apply_to_all_rooms)` | OWNER, MANAGER | upsert theo `(owner_id, code)`, chỉ `fixed`/`per_person`; tùy chọn gắn vào mọi phòng (`room_services`, không ghi đè giá riêng); audit `services.save` |
 | `create_rooms_bulk(owner, building, rooms jsonb, services jsonb)` | OWNER, MANAGER | **một transaction**: 1–200 phòng → `room_services` (dịch vụ chung, giá riêng tùy chọn) → `room_assets`; mã phòng 1–20 ký tự, so sánh `upper(btrim())` — trùng trong lô hoặc trùng phòng sẵn có của tòa → `ROOM_CODE_TAKEN`; vượt `max_rooms` của gói (tính cả lô trước khi chèn) → `PLAN_LIMIT_REACHED`; dịch vụ phải của chủ đó, đang bật, không `metered`, không trùng → `INVALID_INPUT`; tầng phải thuộc tòa (FK). Lỗi bất kỳ → không phòng nào được tạo. Trả `uuid[]` theo thứ tự đầu vào; audit `rooms.bulk_create` |
@@ -206,12 +212,12 @@ Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST 
 
 | Bucket | Nội dung | Đọc / ghi |
 |---|---|---|
-| `meter-photos` | Ảnh đồng hồ | nhân viên của chủ nhà |
-| `maintenance-photos` | Ảnh sự cố — đường dẫn `{owner_id}/{room_id}/{file}` | OWNER/MANAGER; STAFF theo phòng được gán; người thuê chỉ phòng **đang** thuê (SEC-006) |
+| `meter-photos` | Ảnh đồng hồ — `{owner_id}/meter/{room_id}/{period}/{uuid}.{ext}` | OWNER/MANAGER; STAFF theo phòng được gán (20261231000100) |
+| `maintenance-photos` | Ảnh sự cố — đường dẫn `{owner_id}/{room_id}/{file}` | OWNER/MANAGER; STAFF theo phòng được gán; người thuê: gửi vào phòng **đang** thuê (SEC-006), chỉ mở ảnh của yêu cầu mình gửi (20261231000200) |
 | `tenant-documents` | CCCD, hợp đồng scan | chỉ OWNER, MANAGER |
 | `verification-documents` | Giấy tờ xác minh chủ nhà | chính OWNER + SUPER_ADMIN |
 | `contract-files` | Ảnh/PDF bản hợp đồng giấy đã ký — `{owner_id}/{contract_id}/{uuid}.{jpg,png,pdf}`, 10 MB | đọc + ghi: OWNER/MANAGER của chủ nhà (hợp đồng phải thuộc chủ nhà); không sửa/xóa (bằng chứng) |
-| `handover-files` | Ảnh thiết bị + chữ ký biên bản — `{owner_id}/{report_id}/{uuid}.{ext}` | đọc: phía chủ nhà hoặc người thuê của đúng hợp đồng; ghi: OWNER/MANAGER, chỉ khi biên bản còn nháp; không sửa/xóa (bằng chứng) |
+| `handover-files` | Ảnh thiết bị + chữ ký biên bản — `{owner_id}/{report_id}/{uuid}.{ext}` | đọc: OWNER/MANAGER, STAFF theo phòng được gán (20261231000100), hoặc người thuê của đúng hợp đồng; ghi: OWNER/MANAGER, chỉ khi biên bản còn nháp; không sửa/xóa (bằng chứng) |
 
 Đường dẫn: `{owner_id}/{entity}/{uuid}.{ext}` — segment đầu quyết định quyền. Giới hạn 5 MB, MIME whitelist trên bucket; server vẫn phải kiểm tra magic bytes (xem `cybersecurity-audit`). Phát file qua signed URL ngắn hạn.
 
@@ -252,6 +258,8 @@ Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST 
 | `20261228000300_consent_residence_fire_safety` | bảng `consent_records` + trigger; `grant_my_id_consent`, `withdraw_my_id_consent`; cột tạm trú trên `tenants`; `properties.fire_safety_checklist` — **đã áp lên Homi (2026-12-26)** |
 | `20261229000100_public_vacancy_listing` | bảng `property_listings`, `viewing_requests`; `save_property_listing`, `get_public_listing`, `request_viewing` (hai hàm sau cấp cho `anon`), `purge_old_viewing_requests` (cron) — **đã áp lên Homi (2026-12-26)** |
 | `20261230000100_plan_assignment_reading_privacy` | `admin_set_owner_plan`; `admin_list_owners` thêm `plan_id`, `plan_ends_at`; policy `readings_select` + `private.my_room_periods()`; cột `maintenance_requests.resolution_note` — **đã áp lên Homi (2026-12-26)** |
+| `20261231000100_staff_scope_room_services` | `update_employee`, `cancel_employee_invite`, `tenant_contacts`, `save_room_services`; `accept_employee_invite` từ chối tài khoản chủ nhà (`INVITATION_OWNER_ACCOUNT`); policy `subscriptions_select` (MANAGER đọc gói), `tenants_select` (bỏ STAFF), `meter_photos_*`, `can_read_handover_object` theo phòng được giao; trigger `notify_repair_assignee` — **đã áp lên Homi (2026-12-26)** |
+| `20261231000200_renter_history_notices` | `my_contract_rooms()`, `remind_due_invoices()`; `private.my_room_periods()` gồm cả phòng đã rời; policy `maintenance_photos_select` (người thuê chỉ mở ảnh của yêu cầu mình gửi); trigger `notify_cotenants`, `notify_repair_progress` — **đã áp lên Homi (2026-12-26)** |
 
 Quy tắc:
 1. Không sửa migration đã áp dụng ở môi trường dùng chung — viết migration mới (`npm run supabase -- migration new <ten>`).

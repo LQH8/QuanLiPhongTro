@@ -10,8 +10,11 @@ import type { ActionResult } from "@smarthost/types";
 import {
   bankAccountInputSchema,
   dismissWebhookEventSchema,
+  employeeIdSchema,
   employeeLockSchema,
+  employeeUpdateSchema,
   matchWebhookEventSchema,
+  roomServicesSchema,
   setupRatesSchema,
   setupServicesSchema,
 } from "@smarthost/schemas";
@@ -77,6 +80,45 @@ export async function setEmployeeLocked(c: Client, ownerId: string, input: unkno
   });
   if (!r.ok) return r.error;
   return r.data ? ok({ status: r.data }) : fail("NOT_FOUND", "Không tìm thấy nhân viên.");
+}
+
+/** OWNER only (DB): name, phone, role and the properties a STAFF member looks after. */
+export async function updateEmployee(c: Client, ownerId: string, input: unknown): Promise<ActionResult<Id>> {
+  void ownerId;
+  const p = parse(employeeUpdateSchema, input);
+  if (!p.ok) return p.error;
+  const r = await rpc<string | null>(c, "update_employee", {
+    p_employee_id: p.data.employeeId,
+    p_full_name: p.data.fullName,
+    p_phone: p.data.phone ?? null,
+    p_role: p.data.role,
+    p_property_ids: p.data.propertyIds,
+  });
+  if (!r.ok) return r.error;
+  return r.data ? ok({ id: r.data }) : fail("NOT_FOUND", "Không tìm thấy nhân viên.");
+}
+
+/** Withdraw an invitation nobody accepted, so the same email can be invited again. */
+export async function cancelEmployeeInvite(c: Client, ownerId: string, input: unknown): Promise<ActionResult<Id>> {
+  void ownerId;
+  const p = parse(employeeIdSchema, input);
+  if (!p.ok) return p.error;
+  const r = await rpc<string | null>(c, "cancel_employee_invite", { p_employee_id: p.data.employeeId });
+  if (!r.ok) return r.error;
+  return r.data ? ok({ id: r.data }) : fail("NOT_FOUND", "Không tìm thấy lời mời.");
+}
+
+/** Replace the services attached to one room (OWNER/MANAGER, checked by the DB). */
+export async function saveRoomServices(c: Client, ownerId: string, input: unknown): Promise<ActionResult<{ count: number }>> {
+  void ownerId;
+  const p = parse(roomServicesSchema, input);
+  if (!p.ok) return p.error;
+  const r = await rpc<number>(c, "save_room_services", {
+    p_room_id: p.data.roomId,
+    p_services: p.data.services.map((s) => ({ service_id: s.serviceId, unit_price_amount: s.unitPriceAmount })),
+  });
+  if (!r.ok) return r.error;
+  return ok({ count: Number(r.data ?? 0) });
 }
 
 // ── first-run setup ────────────────────────────────────────────────────────

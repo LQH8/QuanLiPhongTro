@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InvoiceStatus } from "@smarthost/types";
+import { MAINTENANCE_PHOTO_BUCKET } from "@smarthost/shared";
 import { isDemoMode } from "@/lib/env";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/providers/auth-provider";
@@ -19,10 +20,10 @@ export function useTenantHome() {
   return useQuery({ queryKey: ["tenant", userId, "home"], queryFn: () => ds.getTenantHome(userId) });
 }
 
-export function useTenantContract() {
+export function useTenantContracts() {
   const ds = useDataSource();
   const userId = useUserId();
-  return useQuery({ queryKey: ["tenant", userId, "contract"], queryFn: () => ds.getTenantContract(userId) });
+  return useQuery({ queryKey: ["tenant", userId, "contracts"], queryFn: () => ds.listTenantContracts(userId) });
 }
 
 export function useTenantInvoices() {
@@ -83,6 +84,27 @@ export function useTenantMaintenance() {
   const ds = useDataSource();
   const userId = useUserId();
   return useQuery({ queryKey: ["tenant", userId, "maintenance"], queryFn: () => ds.listTenantMaintenance(userId) });
+}
+
+/** Signed links are valid for 10 minutes; refreshed before that while the screen stays open. */
+const PHOTO_URL_TTL_S = 600;
+
+/** Links for repair photos, signed with the renter's own session (storage RLS decides). Missing path = cannot be opened. */
+export function useRepairPhotoUrls(paths: string[]) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ["tenant", userId, "repair-photos", paths],
+    enabled: !isDemoMode && !!supabase && paths.length > 0,
+    staleTime: (PHOTO_URL_TTL_S - 120) * 1000,
+    refetchInterval: (PHOTO_URL_TTL_S - 60) * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase!.storage.from(MAINTENANCE_PHOTO_BUCKET).createSignedUrls(paths, PHOTO_URL_TTL_S);
+      if (error) throw error;
+      const urls: Record<string, string> = {};
+      for (const s of data) if (s.path && s.signedUrl && !s.error) urls[s.path] = s.signedUrl;
+      return urls;
+    },
+  });
 }
 
 export function useNotifications() {

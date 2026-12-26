@@ -40,6 +40,13 @@ export function InvoiceLiveStatus({
     },
   });
 
+  // part of the money arrived, or the due date passed: the server view (amount left, VietQR) must follow, or a second
+  // scan of the old code would pay too much
+  const changed = live.status !== "paid" && (live.paidAmount !== paidAmount || live.status !== status);
+  React.useEffect(() => {
+    if (changed) router.refresh();
+  }, [changed, live.paidAmount, live.status, router]);
+
   if (justPaid || (live.status === "paid" && status !== "paid")) {
     return (
       <p role="status" className="mb-4 flex items-center gap-2.5 rounded-2xl border border-success/30 bg-success-soft px-4 py-3 text-[15px] font-semibold text-success-strong">

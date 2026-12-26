@@ -21,3 +21,4 @@ export * from "./push-banner";
 export * from "./brand-splash";
 export * from "./category";
 export * from "./receipt";
+export { ChoiceChips } from "./choice-chips";

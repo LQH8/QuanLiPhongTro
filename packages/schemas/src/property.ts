@@ -76,6 +76,10 @@ const servicePicks = z
   .refine((list) => new Set(list.map((s) => s.serviceId)).size === list.length, "Dịch vụ bị chọn trùng");
 const assetList = z.array(roomAssetInputSchema).max(50, "Tối đa 50 thiết bị mỗi phòng").default([]);
 
+/** Dịch vụ của một phòng đã có: danh sách gửi lên thay thế danh sách đang gắn. */
+export const roomServicesSchema = z.object({ roomId: uuidSchema, services: servicePicks });
+export type RoomServicesInput = z.input<typeof roomServicesSchema>;
+
 /** Tạo 1 phòng: như roomInputSchema + dịch vụ + thiết bị (lưu nguyên tử khi có một trong hai). */
 export const roomCreateSchema = roomInputSchema.extend({ services: servicePicks, assets: assetList });
 export type RoomCreateInput = z.input<typeof roomCreateSchema>;

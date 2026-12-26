@@ -7,11 +7,12 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { maintenanceRequestInputSchema, UPLOAD_LIMITS, type MaintenanceRequestInput } from "@smarthost/schemas";
-import { MAINTENANCE_PRIORITY } from "@smarthost/shared";
+import { MAINTENANCE_PRIORITY, MAX_MAINTENANCE_PHOTOS as MAX_PHOTOS } from "@smarthost/shared";
 import { MAINTENANCE_PRIORITIES, type MaintenancePriority } from "@smarthost/types";
 import {
   AppText,
   Button,
+  ChoiceChips,
   EmptyState,
   haptics,
   IconTile,
@@ -26,33 +27,40 @@ import {
   tileColors,
   useShake,
 } from "@/components";
-import { useTenantHome } from "@/hooks/use-tenant";
+import { useTenantContracts } from "@/hooks/use-tenant";
 import { useCreateMaintenanceRequest, type LocalPhoto } from "@/hooks/use-tenant-mutations";
 import { useTheme } from "@/theme";
 
-const MAX_PHOTOS = 3;
-
 export default function MaintenanceRequestScreen() {
-  const home = useTenantHome();
+  const query = useTenantContracts();
   return (
     <Screen keyboard>
-      <QueryView query={home} rows={2}>
-        {(h) =>
-          h?.room ? <RequestForm roomId={h.room.id} roomCode={h.room.code} ownerId={h.room.owner_id} /> : <EmptyState title="Chưa có phòng đang thuê" />
-        }
+      <QueryView query={query} rows={2}>
+        {(contracts) => {
+          const rooms = contracts
+            .filter((c) => c.status === "active" && !c.leftAt)
+            .map((c) => ({ id: c.room_id, label: `Phòng ${c.roomCode}`, ownerId: c.owner_id }));
+          return rooms.length ? <RequestForm rooms={rooms} /> : <EmptyState title="Chưa có phòng đang thuê" />;
+        }}
       </QueryView>
     </Screen>
   );
 }
 
-function RequestForm({ roomId, roomCode, ownerId }: { roomId: string; roomCode: string; ownerId: string }) {
+interface RoomChoice {
+  id: string;
+  label: string;
+  ownerId: string;
+}
+
+function RequestForm({ rooms }: { rooms: RoomChoice[] }) {
   const { colors, radius } = useTheme();
   const create = useCreateMaintenanceRequest();
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const { control, handleSubmit, formState } = useForm<MaintenanceRequestInput>({
     resolver: zodResolver(maintenanceRequestInputSchema),
-    defaultValues: { roomId, title: "", description: "", category: "other", priority: "normal", photoPaths: [] },
+    defaultValues: { roomId: rooms[0]?.id ?? "", title: "", description: "", category: "other", priority: "normal", photoPaths: [] },
   });
   // error feedback: the message is always shown; the field shakes once and a warning haptic fires
   const titleShake = useShake();
@@ -88,6 +96,8 @@ function RequestForm({ roomId, roomCode, ownerId }: { roomId: string; roomCode: 
   const onSubmit = handleSubmit(
     async (values) => {
       setFormError(null);
+      const ownerId = rooms.find((r) => r.id === values.roomId)?.ownerId;
+      if (!ownerId) return;
       const res = await create.mutateAsync({ input: values, ownerId, photos });
       if (!res.ok) {
         haptics.warning();
@@ -107,9 +117,17 @@ function RequestForm({ roomId, roomCode, ownerId }: { roomId: string; roomCode: 
 
   return (
     <View style={styles.form}>
-      <AppText variant="body" tone="muted">
-        Phòng {roomCode}
-      </AppText>
+      {rooms.length > 1 ? (
+        <Controller
+          control={control}
+          name="roomId"
+          render={({ field }) => <ChoiceChips label="Phòng nào?" items={rooms} value={field.value} onChange={field.onChange} />}
+        />
+      ) : (
+        <AppText variant="body" tone="muted">
+          {rooms[0]?.label}
+        </AppText>
+      )}
 
       <Controller
         control={control}

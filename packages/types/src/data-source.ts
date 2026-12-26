@@ -43,7 +43,7 @@ import type {
   TenantListItem,
   UtilityReadingListItem,
   BankAccount,
-  ContractListItem as TenantContract,
+  TenantContract,
   UtilityReading,
 } from "./view-models";
 
@@ -94,6 +94,8 @@ export interface SmartHostDataSource {
   // ── Tenant (renter) portal / mobile. Scoped by the tenant's own user id.
   getTenantHome(userId: UUID): Promise<TenantHome | null>;
   getTenantContract(userId: UUID): Promise<TenantContract | null>;
+  /** Every contract of the renter: the ones they live under now first, then the ended ones, newest first. */
+  listTenantContracts(userId: UUID): Promise<TenantContract[]>;
   listTenantInvoices(userId: UUID): Promise<InvoiceListItem[]>;
   getTenantInvoice(userId: UUID, invoiceId: UUID): Promise<InvoiceDetail | null>;
   listTenantPayments(userId: UUID): Promise<PaymentListItem[]>;

@@ -21,7 +21,7 @@ export default async function PortalRoomPage() {
     <div className="space-y-5">
       <HeroCard className="flex flex-wrap items-center gap-5 p-6 sm:p-7">
         <span className="grid h-20 min-w-24 place-items-center rounded-3xl bg-surface px-3 font-display text-[30px] font-extrabold text-secondary-hover shadow-card">{room.code}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-56">
           <p className="text-[14px] text-hero-muted">Phòng của tôi</p>
           <h1 className="font-display text-[28px] font-extrabold leading-tight text-hero-foreground">{room.propertyName}</h1>
           {place ? <p className="text-[15px] text-hero-muted">{place}</p> : null}

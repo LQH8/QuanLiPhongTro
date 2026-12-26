@@ -24,7 +24,7 @@ export function MorningBriefCard() {
     <Card className="p-5" role="region" aria-label="Bản tin sáng">
       <div className="flex flex-wrap items-center gap-3">
         <IconTile icon={Sunrise} tone="amber" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <h2 className="font-display text-[19px] font-bold text-primary">Bản tin sáng{brief ? ` ${brief.date}` : ""}</h2>
           <p className="text-[13px] text-muted-foreground-subtle">
             {brief ? (brief.source === "ai" ? "AI viết từ số liệu của bạn, đã đối chiếu các con số" : "Tóm tắt tự động từ số liệu của bạn") : "Việc nào gấp nhất hôm nay, gói trong vài câu."}

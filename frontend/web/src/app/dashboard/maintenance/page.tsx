@@ -12,6 +12,8 @@ import { FilterChips } from "@/components/owner/filter-chips";
 import { MAINTENANCE_CATEGORY_LOOK } from "@/components/owner/maintenance-category";
 import { RoomChip } from "@/components/owner/room-chip";
 import { Stagger } from "@/components/motion/stagger";
+import { RepairPhotos } from "@/components/shared/repair-photos";
+import { repairPhotoUrls } from "@/lib/server/repair-photos";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -34,8 +36,9 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   ]);
   const inCategory = category ? all.filter((m) => m.category === category) : all;
   const requests = status ? inCategory.filter((m) => m.status === status) : inCategory;
+  const photoUrls = await repairPhotoUrls(requests);
   const activeEmployees = employees.filter((e) => e.status === "active").map((e) => ({ id: e.id, name: e.full_name }));
-  const createBtn = canManage && rooms.length ? <CreateMaintenanceRequestDialog rooms={rooms.map((r) => ({ id: r.id, label: `${r.code} · ${r.buildingName}` }))} /> : null;
+  const createBtn = canManage && rooms.length ? <CreateMaintenanceRequestDialog rooms={rooms.map((r) => ({ id: r.id, label: `${r.code} · ${r.buildingName}`, ownerId }))} /> : null;
   const href = (next: { status?: string; category?: string }) => {
     const p = new URLSearchParams();
     const s = "status" in next ? next.status : status;
@@ -127,6 +130,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                     <RoomChip code={m.roomCode} tone="gray" className="h-10 min-w-12 text-sm" />
                   </div>
                   {m.description ? <p className="line-clamp-2 text-[15px] text-muted-foreground-subtle">{m.description}</p> : null}
+                  <RepairPhotos paths={m.photo_paths} urls={photoUrls} title={m.title} />
                   {m.resolution_note ? (
                     <p className="whitespace-pre-line rounded-xl bg-surface-muted px-3 py-2 text-[14px]">
                       <span className="font-semibold">Ghi chú:</span> {m.resolution_note}

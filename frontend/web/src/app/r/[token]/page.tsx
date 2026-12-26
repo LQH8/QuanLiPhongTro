@@ -103,7 +103,7 @@ async function TokenBody({ params }: { params: Promise<{ token: string }> }) {
             <Link href={loginTo("/portal/invoices")} className={buttonVariants({ size: "xl" })}>
               <ReceiptText className="size-5!" aria-hidden /> Xem hóa đơn và trả tiền
             </Link>
-            <Link href="/register" className={buttonVariants({ variant: "secondary", size: "lg" })}>Tạo tài khoản người thuê</Link>
+            <Link href="/register?as=TENANT&next=/invitations" className={buttonVariants({ variant: "secondary", size: "lg" })}>Tạo tài khoản người thuê</Link>
           </div>
         </div>
 

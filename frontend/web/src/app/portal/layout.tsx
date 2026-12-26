@@ -16,9 +16,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
 async function TenantShell({ children }: { children: React.ReactNode }) {
   const user = await requireTenantUser();
-  const notifications = await shellNotifications(user.id);
+  const notifications = await shellNotifications(user.id, "portal");
   return (
-    <AppShell areaLabel="Cổng người thuê" nav={PORTAL_NAV} user={{ fullName: user.fullName, email: user.email, roleLabel: "Người thuê" }} demo={isDemoMode()} notifications={notifications} notificationsHref="/portal/notifications">
+    <AppShell areaLabel="Cổng người thuê" nav={PORTAL_NAV} user={{ fullName: user.fullName, email: user.email, roleLabel: "Người thuê" }} demo={isDemoMode()} notifications={notifications} notificationsHref="/portal/notifications" switchTo={user.ownerId ? { href: "/dashboard", label: "Sang trang quản lý nhà trọ" } : undefined}>
       {children}
     </AppShell>
   );

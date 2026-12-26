@@ -94,7 +94,7 @@ export async function runReviewFixChecks(t) {
     await asUser(owner);
     assertEq(await months(), "01,02,03,04,05,06,07,08,09,10", "owner still sees all");
     await asUser(oldRenter);
-    assertEq(await months(), null, "a renter who left reads nothing");
+    assertEq(await months(), "01,02,03,04,05,06", "a renter who left keeps their own months only (20261231000200)");
     await asUser(U.ownerB);
     assertEq(await months(), null, "another owner");
   });

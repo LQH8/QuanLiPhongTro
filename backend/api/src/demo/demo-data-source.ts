@@ -33,6 +33,7 @@ import type {
   Subscription,
   SubscriptionWithPlan,
   SystemMonitoring,
+  TenantContract,
   TenantHome,
   TenantListItem,
   UtilityReading,
@@ -317,7 +318,7 @@ export class DemoDataSource implements SmartHostDataSource {
         .filter((rs) => rs.room_id === roomId && rs.is_active)
         .map((rs) => {
           const service = this.d.services.find((s) => s.id === rs.service_id) as Service;
-          return { service, unitPriceAmount: rs.unit_price_amount ?? service.unit_price_amount, quantity: rs.quantity };
+          return { service, unitPriceAmount: rs.unit_price_amount ?? service.unit_price_amount, ownPriceAmount: rs.unit_price_amount, quantity: rs.quantity };
         }),
       activeContract: contract ? this.toContractItem(contract.id) : null,
       recentInvoices: this.d.invoices.filter((i) => i.room_id === roomId).sort((a, b) => b.period.localeCompare(a.period)).slice(0, 6).map((i) => this.toInvoiceItem(i)),
@@ -482,9 +483,18 @@ export class DemoDataSource implements SmartHostDataSource {
     };
   }
 
-  async getTenantContract(userId: string): Promise<ContractListItem | null> {
-    const c = this.tenantContracts(userId).find((x) => x.status === "active") ?? this.tenantContracts(userId)[0];
-    return c ? this.toContractItem(c.id) : null;
+  async getTenantContract(userId: string): Promise<TenantContract | null> {
+    return (await this.listTenantContracts(userId))[0] ?? null;
+  }
+
+  async listTenantContracts(userId: string): Promise<TenantContract[]> {
+    const tenantId = this.tenantFor(userId)?.id;
+    return this.tenantContracts(userId)
+      .map((c) => ({
+        ...this.toContractItem(c.id),
+        leftAt: this.d.contractTenants.find((ct) => ct.contract_id === c.id && ct.tenant_id === tenantId)?.left_at ?? null,
+      }))
+      .sort((a, b) => Number(b.status === "active" && !b.leftAt) - Number(a.status === "active" && !a.leftAt) || b.start_date.localeCompare(a.start_date));
   }
 
   async listTenantInvoices(userId: string): Promise<InvoiceListItem[]> {

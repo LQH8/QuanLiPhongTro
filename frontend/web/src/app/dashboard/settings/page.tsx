@@ -1,5 +1,5 @@
 import { BadgeCheck, Droplets, FileCheck2, Landmark, ListChecks, Mail, Palette, ShieldCheck, Sparkles, Trash2, UserRound, Users, Wifi, Zap } from "lucide-react";
-import { formatDate, formatVND, ROLE_LABEL, type StatusMeta } from "@smarthost/shared";
+import { formatDate, formatVND, ROLE_LABEL, todayVN, type StatusMeta } from "@smarthost/shared";
 import type { OwnerVerificationListItem } from "@smarthost/types";
 import { StatusBadge } from "@/components/ui/badge";
 import { OwnerVerificationForm } from "@/components/owner/verification-form";
@@ -9,6 +9,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
+import type { SetupRate } from "@/components/public/setup-forms";
+import { AddBankAccountDialog, EditRatesDialog, EditServicesDialog, MakeDefaultAccountButton } from "@/components/owner/settings-dialogs";
+import { currentOwnerRate } from "@/lib/current-rates";
 import { ownerContext } from "@/lib/page";
 import { MotionPreferenceControl } from "./motion-preference";
 import { OwnerProfileDialog, type OwnerProfileValues } from "@/components/owner/owner-profile-form";
@@ -38,6 +41,33 @@ function serviceLook(code: string, name: string): { icon: typeof Zap; tone: Tile
 /** Account number in groups of 4 for easy reading against the bank app. */
 function groupDigits(n: string) {
   return n.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ");
+}
+
+function RateSummary({ icon, tone, label, unit, rate }: { icon: typeof Zap; tone: TileTone; label: string; unit: string; rate: SetupRate | null }) {
+  return (
+    <div className="flex items-start gap-3">
+      <IconTile icon={icon} tone={rate ? tone : "gray"} size="sm" />
+      <div className="min-w-0 flex-1 text-[15px]">
+        <p className="font-semibold">{label}</p>
+        {!rate ? (
+          <p className="text-muted-foreground-subtle">Chưa có giá, hóa đơn sẽ thiếu tiền {label.toLowerCase()}.</p>
+        ) : rate.pricingModel === "flat" ? (
+          <p className="tabular-nums text-muted-foreground-subtle">
+            {formatVND(rate.unitPriceAmount ?? 0)}/{unit}
+          </p>
+        ) : (
+          <ul className="tabular-nums text-muted-foreground-subtle">
+            {(rate.tiers ?? []).map((t) => (
+              <li key={t.from} className="flex justify-between gap-3">
+                <span>{t.to === null ? `Trên ${t.from}` : `${t.from} đến ${t.to}`} {unit}</span>
+                <span>{formatVND(t.unit_price_amount)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
 }
 
 type VerificationState = "none" | "pending" | "approved" | "rejected";
@@ -107,9 +137,10 @@ function VerificationCard({ ownerId, latest }: { ownerId: string; latest: OwnerV
 export default async function SettingsPage() {
   const { user, ds, ownerId } = await ownerContext("settings.manage");
   const isOwner = user.roles.includes("OWNER");
-  const [accounts, services, verifications, profile] = await Promise.all([
+  const [accounts, services, rates, verifications, profile] = await Promise.all([
     ds.listBankAccounts(ownerId),
     ds.listServices(ownerId),
+    ds.listUtilityRates(ownerId),
     isOwner ? ds.listOwnerVerifications() : Promise.resolve([]),
     isOwner ? ownerProfile(user.id, user.fullName) : Promise.resolve(null),
   ]);
@@ -117,6 +148,14 @@ export default async function SettingsPage() {
   const latestVerification = verifications
     .filter((v) => v.owner_id === ownerId)
     .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))[0];
+  const today = todayVN();
+  const electricity = currentOwnerRate(rates, "electricity", today);
+  const water = currentOwnerRate(rates, "water", today);
+  // a rate set for one property wins over the general one there; this screen edits the general rate only
+  const hasPropertyRates = rates.some((r) => r.property_id !== null && (r.effective_to === null || r.effective_to > today));
+  const serviceRows = services.flatMap((s) =>
+    s.pricing_type === "metered" ? [] : [{ code: s.code, name: s.name, unit: s.unit, pricingType: s.pricing_type, price: s.unit_price_amount, active: s.is_active }],
+  );
   const role = user.roles.find((r) => r === "OWNER" || r === "MANAGER" || r === "STAFF") ?? "OWNER";
   return (
     <>
@@ -165,7 +204,7 @@ export default async function SettingsPage() {
             <CardTitle>
               <IconTile icon={Landmark} tone="sky" size="sm" /> Tài khoản nhận tiền
             </CardTitle>
-            <span className="text-[13px] text-muted-foreground-subtle">Dùng để tạo mã VietQR trên hóa đơn</span>
+            {isOwner ? <AddBankAccountDialog hasAccount={accounts.length > 0} /> : null}
           </CardHeader>
           <div className="px-5 pb-5 pt-3">
             {accounts.length === 0 ? (
@@ -193,10 +232,30 @@ export default async function SettingsPage() {
                     <p className={a.is_default ? "relative text-[13px] font-semibold text-hero-muted" : "relative text-[13px] font-semibold text-muted-foreground-subtle"}>
                       {a.account_name} · {a.bank_name}
                     </p>
+                    {isOwner && !a.is_default ? (
+                      <MakeDefaultAccountButton
+                        account={{ bankBin: a.bank_bin, bankCode: a.bank_code, bankName: a.bank_name, accountNumber: a.account_number, accountName: a.account_name }}
+                      />
+                    ) : null}
                   </li>
                 ))}
               </ul>
             )}
+          </div>
+        </Card>
+
+        {/* Electricity + water rates */}
+        <Card className="lg:col-span-2 lg:self-start">
+          <CardHeader>
+            <CardTitle>
+              <IconTile icon={Zap} tone="coral" size="sm" /> Giá điện nước
+            </CardTitle>
+            <EditRatesDialog electricity={electricity} water={water} />
+          </CardHeader>
+          <div className="space-y-4 px-5 pb-5 pt-3">
+            <RateSummary icon={Zap} tone="coral" label="Điện" unit="kWh" rate={electricity} />
+            <RateSummary icon={Droplets} tone="sky" label="Nước" unit="m³" rate={water} />
+            {hasPropertyRates ? <p className="text-[13px] text-muted-foreground-subtle">Có khu trọ đang dùng giá riêng. Giá ở đây áp dụng cho các khu còn lại.</p> : null}
           </div>
         </Card>
 
@@ -206,7 +265,7 @@ export default async function SettingsPage() {
             <CardTitle>
               <IconTile icon={ListChecks} tone="teal" size="sm" /> Dịch vụ hằng tháng
             </CardTitle>
-            <span className="text-[13px] text-muted-foreground-subtle">Áp vào hóa đơn khi lập</span>
+            <EditServicesDialog services={serviceRows} />
           </CardHeader>
           <div className="px-3 pb-4 pt-2">
             {services.length === 0 ? (
