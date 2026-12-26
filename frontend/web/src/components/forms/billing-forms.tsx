@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useWatch } from "react-hook-form";
 import { Ban, Droplets, Send, TriangleAlert, Undo2, Wallet, Zap } from "lucide-react";
@@ -10,9 +11,10 @@ import {
   type CashPaymentInput,
   type UtilityReadingInput,
 } from "@smarthost/schemas";
+import type { mutations } from "@smarthost/api-client";
 import type { z } from "zod";
-import { addDays, detectUsageAnomaly, formatPeriod, formatVND, todayVN, UTILITY_LABEL } from "@smarthost/shared";
-import { Button } from "@/components/ui/button";
+import { addDays, detectUsageAnomaly, formatDate, formatPeriod, formatVND, todayVN, UTILITY_LABEL } from "@smarthost/shared";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
@@ -108,13 +110,79 @@ export function GenerateInvoicesDialog({ period, properties }: { period: string;
   );
 }
 
+type GenerateResult = mutations.GenerateInvoicesResult;
+
+function generateMessage(d: GenerateResult): string {
+  const left = d.missingReadings.filter((m) => !m.billed).length;
+  if (d.created > 0) return `Đã lập ${d.created} hóa đơn nháp${left ? `, còn ${left} phòng chưa lập` : ""}`;
+  if (left > 0) return `Chưa lập hóa đơn nào: ${left} phòng chưa ghi chỉ số`;
+  return d.skipped > 0 ? "Không có hóa đơn mới: các phòng đã có hóa đơn kỳ này" : "Không có hợp đồng nào cần lập hóa đơn kỳ này";
+}
+
+/** What was left out and why; shown instead of closing when the owner still has something to do. */
+function GenerateSummary({ result, onBack, onDone }: { result: GenerateResult; onBack: () => void; onDone: () => void }) {
+  const left = result.missingReadings.filter((m) => !m.billed);
+  const partial = result.missingReadings.filter((m) => m.billed);
+  const rooms = (xs: GenerateResult["missingReadings"]) =>
+    xs.map((m) => `${m.roomCode} (${m.types.map((t) => UTILITY_LABEL[t].label.toLowerCase()).join(", ")})`).join(" · ");
+  return (
+    <div role="status" className="grid gap-3 text-[15px]">
+      <p className="font-semibold">{generateMessage(result)}.</p>
+      {left.length ? (
+        <div className="rounded-xl bg-warning-soft px-3.5 py-3">
+          <p className="font-semibold text-warning-strong">Chưa lập vì thiếu chỉ số ({left.length} phòng)</p>
+          <p className="mt-1">{rooms(left)}</p>
+          <p className="mt-1 text-[14px] text-muted-foreground-subtle">Ghi chỉ số rồi bấm lập lại, các phòng này sẽ được lập đủ tiền điện nước.</p>
+        </div>
+      ) : null}
+      {partial.length ? (
+        <div className="rounded-xl bg-warning-soft px-3.5 py-3">
+          <p className="font-semibold text-warning-strong">Đã lập nhưng không có tiền điện nước ({partial.length} phòng)</p>
+          <p className="mt-1">{rooms(partial)}</p>
+        </div>
+      ) : null}
+      {result.lapsed.length ? (
+        <div className="rounded-xl bg-danger-soft px-3.5 py-3">
+          <p className="font-semibold text-danger-strong">Hợp đồng đã hết hạn, không lập được ({result.lapsed.length})</p>
+          <ul className="mt-1">
+            {result.lapsed.map((l) => (
+              <li key={l.contractNo}>
+                Phòng {l.roomCode}: {l.contractNo}, hết hạn {formatDate(l.endDate)}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[14px] text-muted-foreground-subtle">Khách còn ở thì gia hạn hợp đồng rồi lập lại. Khách đã đi thì làm trả phòng.</p>
+        </div>
+      ) : null}
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        {left.length ? (
+          <Link href="/dashboard/utilities" className={buttonVariants({ variant: "outline" })}>
+            Ghi chỉ số
+          </Link>
+        ) : null}
+        {result.lapsed.length ? (
+          <Link href="/dashboard/contracts?status=expired" className={buttonVariants({ variant: "outline" })}>
+            Xem hợp đồng hết hạn
+          </Link>
+        ) : null}
+        <Button variant="outline" onClick={onBack}>
+          Lập lại
+        </Button>
+        <Button onClick={onDone}>Xong</Button>
+      </div>
+    </div>
+  );
+}
+
 function GenerateForm({ period, properties, onDone }: { period: string; properties: Array<{ id: string; name: string }>; onDone: () => void }) {
-  const { form, onSubmit, pending, errorOf } = useActionForm<GenerateInput, { created: number; skipped: number }>(generateInvoicesSchema, generateInvoicesAction, {
-    successMessage: "Đã lập hóa đơn",
-    onSuccess: onDone,
+  const [result, setResult] = useState<GenerateResult | null>(null);
+  const { form, onSubmit, pending, errorOf } = useActionForm<GenerateInput, GenerateResult>(generateInvoicesSchema, generateInvoicesAction, {
+    successMessage: generateMessage,
+    onSuccess: (d) => (d.missingReadings.length || d.lapsed.length ? setResult(d) : onDone()),
     defaultValues: { period },
   });
   const r = form.register;
+  if (result) return <GenerateSummary result={result} onBack={() => setResult(null)} onDone={onDone} />;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4">
       <FormField id="g-period" label="Kỳ hóa đơn" required hint="Ngày 1 của tháng" error={errorOf("period")}>
@@ -130,14 +198,22 @@ function GenerateForm({ period, properties, onDone }: { period: string; properti
           ))}
         </Select>
       </FormField>
+      <div className="flex items-start gap-2">
+        <Checkbox id="g-missing" className="mt-0.5" {...r("includeMissingReadings")} />
+        <Label htmlFor="g-missing" className="font-normal leading-snug">
+          Lập cả phòng chưa ghi chỉ số (hóa đơn sẽ không có tiền điện nước)
+        </Label>
+      </div>
       <FormActions pending={pending} submitLabel="Lập hóa đơn" onCancel={onDone} />
     </form>
   );
 }
 
-export function InvoiceActions({ invoiceId, status, outstanding, dueDays = 5 }: { invoiceId: string; status: string; outstanding: number; dueDays?: number }) {
+export function InvoiceActions({ invoiceId, status, outstanding, paid, dueDays = 5 }: { invoiceId: string; status: string; outstanding: number; paid: number; dueDays?: number }) {
   const [pending, start] = useTransition();
   const canPay = ["issued", "partially_paid", "overdue"].includes(status) && outstanding > 0;
+  // same rule as void_invoice(): any invoice nothing has been paid on, overdue included
+  const canVoid = ["draft", "issued", "overdue"].includes(status) && paid === 0;
   return (
     <div className="flex flex-wrap gap-2">
       {status === "draft" ? (
@@ -149,7 +225,7 @@ export function InvoiceActions({ invoiceId, status, outstanding, dueDays = 5 }: 
         </Button>
       ) : null}
       {canPay ? <CashPaymentDialog invoiceId={invoiceId} outstanding={outstanding} /> : null}
-      {status === "draft" || status === "issued" ? (
+      {canVoid ? (
         <ConfirmDialog
           trigger={
             <Button variant="outline">

@@ -557,6 +557,8 @@ export interface MaintenanceRequest extends OwnedRow {
   assigned_employee_id: UUID | null;
   photo_paths: string[];
   cost_amount: number | null;
+  /** Note from whoever handles the repair; the renter who reported it can read it. Missing before migration 20261230000100. */
+  resolution_note?: string | null;
   resolved_at: ISODateTime | null;
   /** 1–5 stars from the renter once the repair is resolved/closed (rate_maintenance_request, once). */
   rating: number | null;

@@ -6,6 +6,7 @@ import {
   addMonthsToPeriod,
   BASELINE_MONTHS,
   can,
+  displayContractStatus,
   displayInvoiceStatus,
   formatDate,
   formatDateTime,
@@ -86,6 +87,8 @@ export default async function OwnerHomePage() {
   const overdueCount = unpaid.filter((i) => i.shown.status === "overdue").length;
   const openRepairs = repairs.filter((m) => OPEN_REPAIR.has(m.status));
   const newRepairs = repairs.filter((m) => m.status === "open").length;
+  // still "active" in the database but past the end date: the renter may still live there and no invoice is generated
+  const lapsed = contracts.filter((c) => displayContractStatus(c) === "expired").length;
   const residence = residenceDue(tenants, contracts);
   const recent = payments.filter((p) => p.status === "confirmed").slice(0, 4);
   const collected = o.monthRevenue.value;
@@ -100,6 +103,7 @@ export default async function OwnerHomePage() {
     { href: "/dashboard/utilities", label: "phòng chưa ghi điện nước", count: toRead, icon: Gauge, tone: "coral", done: "Đã ghi đủ điện nước" },
     { href: "/dashboard/utilities?anomaly=1", label: "đồng hồ dùng bất thường", count: odd, icon: TriangleAlert, tone: "amber", done: "Chưa thấy đồng hồ bất thường" },
     { href: "/dashboard/invoices?status=overdue", label: "hóa đơn quá hạn", count: overdueCount, icon: ReceiptText, tone: "red", done: "Không có hóa đơn quá hạn" },
+    ...(lapsed ? [{ href: "/dashboard/contracts?status=expired", label: "hợp đồng đã hết hạn, cần gia hạn hoặc trả phòng", count: lapsed, icon: CalendarClock, tone: "red" as const, done: "" }] : []),
     { href: "/dashboard/contracts?status=expiring", label: "hợp đồng sắp hết hạn", count: o.expiringContracts, icon: CalendarClock, tone: "amber", done: "Không hợp đồng nào sắp hết" },
     { href: "/dashboard/tenants?status=residence", label: "người cần khai báo tạm trú", count: residence.unregistered.length + residence.expiring.length, icon: MapPinCheck, tone: "navy", done: "Đã khai báo tạm trú đủ" },
     { href: "/dashboard/maintenance", label: "yêu cầu sửa chữa mới", count: newRepairs, icon: Wrench, tone: "sky", done: "Không có yêu cầu mới" },

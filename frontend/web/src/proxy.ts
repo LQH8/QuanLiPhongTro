@@ -32,6 +32,13 @@ export async function proxy(request: NextRequest) {
     return withId(NextResponse.redirect(url));
   };
 
+  // Auth emails whose redirect URL is not allow-listed in Supabase land on the Site URL root: hand them to the handler.
+  if (pathname === "/" && ["code", "error_code"].some((k) => request.nextUrl.searchParams.has(k))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/confirm";
+    return withId(NextResponse.redirect(url));
+  }
+
   // API routes authenticate themselves (webhook key, cron secret, bearer) — no session refresh round-trip.
   if (pathname.startsWith("/api/")) return withId(NextResponse.next({ request }));
 

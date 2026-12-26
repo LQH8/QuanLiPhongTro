@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { mutations } from "@smarthost/api-client";
-import { ownerLockSchema, reviewVerificationSchema, subscriptionPlanInputSchema, subscriptionPlanUpdateSchema } from "@smarthost/schemas";
+import { ownerLockSchema, ownerPlanSchema, reviewVerificationSchema, subscriptionPlanInputSchema, subscriptionPlanUpdateSchema } from "@smarthost/schemas";
 import type { ActionResult } from "@smarthost/types";
 import { guardedAction } from "./action";
 
@@ -28,6 +28,15 @@ export async function setOwnerLockAction(input: unknown): Promise<ActionResult<{
       revalidatePath("/admin/owners");
       revalidatePath("/admin");
     }
+    return result;
+  });
+}
+
+/** Assign a plan to a landlord by hand (SUPER_ADMIN; admin_set_owner_plan() re-checks, audits and notifies the owner). */
+export async function setOwnerPlanAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return guardedAction({ capability: "admin.manage", schema: ownerPlanSchema, input }, async ({ supabase }, raw) => {
+    const result = await mutations.setOwnerPlan(supabase, raw);
+    if (result.ok) ["/admin/owners", "/admin/plans", "/admin"].forEach((p) => revalidatePath(p));
     return result;
   });
 }

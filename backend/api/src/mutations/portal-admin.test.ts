@@ -6,6 +6,8 @@ import {
   mapPortalAdminError,
   rateMaintenanceRequest,
   setOwnerLock,
+  setOwnerPlan,
+  updateMaintenanceRequest,
   updateSubscriptionPlan,
 } from "./index";
 
@@ -110,6 +112,38 @@ describe("owner lock (admin)", () => {
     expect(db.rpcCalls[0]?.args).toEqual({ p_owner_id: OWNER, p_locked: true, p_reason: "Vi phạm điều khoản" });
     db.rpcHandlers.admin_set_owner_lock = () => ({ error: { code: "42501", message: "FORBIDDEN" } });
     expect(await setOwnerLock(db.client(), { ownerId: OWNER, locked: false, reason: "Đã xử lý xong" })).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+  });
+});
+
+describe("assign a plan (admin)", () => {
+  const input = { ownerId: OWNER, planId: REQUEST, months: 6, reason: "Đã chuyển khoản" };
+  it("calls admin_set_owner_plan and maps its errors", async () => {
+    const db = new FakeDb();
+    db.rpcHandlers.admin_set_owner_plan = () => ({ data: OWNER });
+    expect(await setOwnerPlan(db.client(), input)).toEqual({ ok: true, data: { id: OWNER } });
+    expect(db.rpcCalls[0]?.args).toEqual({ p_owner_id: OWNER, p_plan_id: REQUEST, p_months: 6, p_reason: "Đã chuyển khoản" });
+    db.rpcHandlers.admin_set_owner_plan = () => ({ error: { code: "P0001", message: "PLAN_NOT_FOUND" } });
+    expect(await setOwnerPlan(db.client(), input)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  });
+  it("refuses 0 or 37 months before calling the database", async () => {
+    const db = new FakeDb();
+    for (const months of [0, 37, 1.5]) expect(await setOwnerPlan(db.client(), { ...input, months })).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
+    expect(db.rpcCalls).toHaveLength(0);
+  });
+});
+
+describe("updating a repair", () => {
+  const stored = () => ({ id: REQUEST, owner_id: "o", status: "assigned", assigned_employee_id: "e1", cost_amount: 150_000, resolution_note: "Đã gọi thợ" });
+  it("changes only what was sent", async () => {
+    const db = new FakeDb();
+    db.rows("maintenance_requests").push(stored());
+    expect(await updateMaintenanceRequest(db.client(), "o", { requestId: REQUEST, status: "in_progress" })).toMatchObject({ ok: true });
+    expect(db.rows("maintenance_requests")[0]).toEqual({ ...stored(), status: "in_progress" });
+    expect(await updateMaintenanceRequest(db.client(), "o", { requestId: REQUEST, note: "Thay vòi mới" })).toMatchObject({ ok: true });
+    expect(db.rows("maintenance_requests")[0]).toEqual({ ...stored(), status: "in_progress", resolution_note: "Thay vòi mới" });
+  });
+  it("says so when nothing changed", async () => {
+    expect(await updateMaintenanceRequest(new FakeDb().client(), "o", { requestId: REQUEST })).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
   });
 });
 

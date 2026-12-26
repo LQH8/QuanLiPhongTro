@@ -1,18 +1,21 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { signInSchema, signUpSchema, forgotPasswordSchema } from "@smarthost/schemas";
+import { signInSchema, signUpSchema, forgotPasswordSchema, resetPasswordSchema } from "@smarthost/schemas";
 import { homePathFor } from "@smarthost/shared";
 import type { ActionResult, AppRole } from "@smarthost/types";
 import { fail, ok } from "@smarthost/api-client";
-import { isDemoMode } from "@/lib/env";
+import { isDemoMode, serverEnv } from "@/lib/env";
+import { AUTH_CONFIRM_PATH, RECOVERY_COOKIE } from "@/lib/auth/recovery";
+import { siteOrigin } from "./origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DEMO_ROLE_COOKIE, demoSessionUser, isDemoRole } from "@/lib/auth/demo";
 import { zodFieldErrors } from "./action";
 import { recordAuthEvent } from "@/lib/observability/auth-events";
 import { RATE_LIMITS, hashKey, rateLimitAll } from "@/lib/observability/rate-limit";
 import { getClientIp } from "@/lib/observability/request-context";
+import { logger } from "@/lib/observability/logger";
 
 function tooMany(retryAfterSeconds: number) {
   const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
@@ -110,8 +113,44 @@ export async function forgotPasswordAction(input: unknown): Promise<ActionResult
   if (isDemoMode()) return fail("DEMO_READ_ONLY", "Bản demo không gửi email.");
   const supabase = await createSupabaseServerClient();
   if (!supabase) return fail("NOT_CONFIGURED", "Hệ thống chưa kết nối Supabase Auth.");
-  await supabase.auth.resetPasswordForEmail(parsed.data.email);
+  // The link lands on /auth/confirm, which opens the session and sends the person to /reset-password.
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${siteOrigin(serverEnv().SITE_URL, await headers())}${AUTH_CONFIRM_PATH}`,
+  });
+  // e.g. the mail quota is used up: visible to operators only, the answer below stays identical for every address
+  if (error) logger.warn("auth.password_reset_email_failed", { code: error.code ?? error.name });
   await recordAuthEvent("password_reset_requested", { email: parsed.data.email });
   // Same response whether or not the email exists (no account enumeration).
   return ok(null);
+}
+
+/** Set a new password from a reset link: needs the session AND the marker cookie that /auth/confirm issued for it. */
+export async function resetPasswordAction(input: unknown): Promise<ActionResult<{ redirectTo: string }>> {
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION_ERROR", "Vui lòng kiểm tra lại mật khẩu.", zodFieldErrors(parsed.error));
+  if (isDemoMode()) return fail("DEMO_READ_ONLY", "Bản demo không đổi mật khẩu.");
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return fail("NOT_CONFIGURED", "Hệ thống chưa kết nối Supabase Auth.");
+
+  const jar = await cookies();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user || jar.get(RECOVERY_COOKIE)?.value !== data.user.id) {
+    return fail("UNAUTHENTICATED", "Liên kết đặt lại mật khẩu đã hết hạn. Hãy gửi liên kết mới.");
+  }
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    if (error.code === "same_password") {
+      return fail("VALIDATION_ERROR", "Mật khẩu mới phải khác mật khẩu cũ.", { password: ["Mật khẩu mới phải khác mật khẩu cũ"] });
+    }
+    if (error.code === "weak_password") {
+      return fail("VALIDATION_ERROR", "Mật khẩu này quá dễ đoán.", { password: ["Mật khẩu này quá dễ đoán, hãy chọn mật khẩu khác"] });
+    }
+    return fail("EXTERNAL_SERVICE_ERROR", "Chưa đổi được mật khẩu. Vui lòng thử lại.");
+  }
+  jar.delete(RECOVERY_COOKIE);
+  // whoever else was signed in with the old password is signed out
+  await supabase.auth.signOut({ scope: "others" });
+  await recordAuthEvent("password_changed", { userId: data.user.id, email: data.user.email ?? null });
+  const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
+  return ok({ redirectTo: homePathFor(((roles ?? []) as Array<{ role: AppRole }>).map((r) => r.role)) });
 }

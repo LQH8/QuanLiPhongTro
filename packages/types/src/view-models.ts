@@ -223,6 +223,9 @@ export interface OwnerAccountListItem {
   email: string | null;
   phone: string | null;
   planCode: string | null;
+  /** Live subscription: plan and end of the current period (null = none, free limits apply). */
+  planId?: UUID | null;
+  planEndsAt?: ISODateTime | null;
   verificationStatus: OwnerVerification["status"] | "none";
   propertyCount: number;
   roomCount: number;

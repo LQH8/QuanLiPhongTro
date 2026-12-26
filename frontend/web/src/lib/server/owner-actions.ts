@@ -147,7 +147,7 @@ export async function recordUtilityReadingAction(input: unknown): Promise<Action
   );
 }
 
-export async function generateInvoicesAction(input: unknown): Promise<ActionResult<{ created: number; skipped: number }>> {
+export async function generateInvoicesAction(input: unknown): Promise<ActionResult<mutations.GenerateInvoicesResult>> {
   return guardedAction({ capability: "invoice.manage", schema: generateInvoicesSchema, input }, ({ user, supabase }, _raw, parsed) =>
     mutations.generateInvoices(supabase, requireOwnerId(user), parsed).then(done(["/dashboard/invoices"])),
   );

@@ -55,9 +55,26 @@ function Quota({ label, used, limit, icon, tone }: { label: string; used: number
   );
 }
 
+/** How to reach Homi to change plan: only shown when the deployment configured a contact. */
+function PlanContact() {
+  const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+  const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE;
+  if (!email && !phone) return null;
+  return (
+    <p className="mb-4 text-[15px]">
+      Muốn đổi gói, liên hệ Homi:{" "}
+      {phone ? <a href={`tel:${phone}`} className="font-bold text-secondary hover:underline">{phone}</a> : null}
+      {phone && email ? " hoặc " : null}
+      {email ? <a href={`mailto:${email}`} className="font-bold text-secondary hover:underline">{email}</a> : null}
+      . Quản trị viên sẽ kích hoạt gói cho tài khoản của bạn.
+    </p>
+  );
+}
+
 export default async function SubscriptionPage() {
   const { ds, ownerId } = await ownerContext("subscription.manage");
   const [sub, plans] = await Promise.all([ds.getOwnerSubscription(ownerId), ds.listSubscriptionPlans()]);
+  const free = plans.find((p) => p.code === "free");
   const daysLeft = sub ? Math.max(0, daysBetween(todayVN(), sub.current_period_end.slice(0, 10))) : 0;
   return (
     <>
@@ -94,14 +111,23 @@ export default async function SubscriptionPage() {
         </div>
       ) : (
         <Card className="mb-6">
-          <EmptyState icon={Crown} title="Chưa đăng ký gói" description="Chọn một gói bên dưới để bắt đầu. Liên hệ Homi để kích hoạt." />
+          <EmptyState
+            icon={Crown}
+            title={`Bạn đang dùng gói ${free?.name ?? "miễn phí"}`}
+            description={
+              free
+                ? `Tối đa ${free.max_properties ?? "không giới hạn"} khu trọ, ${free.max_rooms ?? "không giới hạn"} phòng, ${free.max_employees ?? "không giới hạn"} nhân viên. Cần nhiều hơn thì đổi sang gói bên dưới.`
+                : "Cần thêm khu trọ, phòng hay nhân viên thì đổi sang gói bên dưới."
+            }
+          />
         </Card>
       )}
 
       <h2 className="mb-3 font-display text-[20px] font-bold text-primary">Các gói của Homi</h2>
+      <PlanContact />
       <Stagger className="grid gap-4 lg:grid-cols-3">
         {plans.map((p) => {
-          const current = sub?.plan_id === p.id;
+          const current = sub ? sub.plan_id === p.id : p.code === "free";
           return (
             <Card key={p.id} interactive={!current} accent={current ? "brand" : undefined} className={cn("flex flex-col p-5", current && "ring-2 ring-brand/40")}>
               <div className="flex items-center justify-between gap-2">

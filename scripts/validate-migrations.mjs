@@ -30,6 +30,7 @@ import { runContractLegalChecks } from "./lib/contract-legal-checks.mjs";
 import { runContractAmendmentChecks } from "./lib/contract-amendment-checks.mjs";
 import { runConsentResidenceChecks } from "./lib/consent-residence-checks.mjs";
 import { runVacancyListingChecks } from "./lib/vacancy-listing-checks.mjs";
+import { runReviewFixChecks } from "./lib/review-fix-checks.mjs";
 
 
 const db = createDb();
@@ -515,6 +516,7 @@ await runAuditFixChecks({ db, log, one, check, assertEq, expectError, asUser, as
   await runContractAmendmentChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
   await runConsentResidenceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
   await runVacancyListingChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runReviewFixChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

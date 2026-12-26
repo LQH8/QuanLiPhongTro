@@ -27,7 +27,7 @@
 | `profiles` | 1–1 với `auth.users` (họ tên, email, SĐT, `address` = địa chỉ thường trú in trên hợp đồng — 20261228000100); `locked_at`, `locked_reason`, `locked_by` = SUPER_ADMIN khóa tài khoản chủ nhà | tạo bởi trigger `on_auth_user_created`; khóa/mở **chỉ** qua `admin_set_owner_lock` (lý do 5–500 ký tự, `locked_at`/`locked_reason`/`locked_by` cùng rỗng hoặc cùng có) |
 | `user_roles` | Vai trò nền tảng: SUPER_ADMIN, OWNER, MANAGER, STAFF, TENANT | `unique (user_id, role)`; client không ghi được |
 | `subscription_plans` | Gói free / pro / business + giới hạn | dữ liệu tham chiếu trong migration 1100 |
-| `subscriptions` | Gói của từng chủ nhà | tối đa 1 gói "sống" / chủ nhà |
+| `subscriptions` | Gói của từng chủ nhà | tối đa 1 gói "sống" / chủ nhà; ghi **chỉ** qua `admin_set_owner_plan` (20261230000100). Quá `current_period_end` không tự hạ gói — admin xem ngày ở `/admin/owners` |
 | `owner_verifications` | Hồ sơ xác minh chủ nhà | tối đa 1 hồ sơ `pending` / chủ nhà; từ chối phải có lý do |
 | `employees` | MANAGER / STAFF của chủ nhà (lời mời → active) | `unique (owner_id, email)`, `(owner_id, user_id)` |
 | `employee_assignments` | Gán nhân viên vào khu trọ / tòa nhà | STAFF chỉ thấy khu được gán |
@@ -60,7 +60,7 @@
 | Bảng | Mục đích | Ràng buộc chính |
 |---|---|---|
 | `utility_rates` | Đơn giá điện/nước: `flat` hoặc `tiered` (bậc thang jsonb) | theo khu hoặc mặc định toàn chủ nhà; có hiệu lực từ ngày |
-| `utility_readings` | Chỉ số đồng hồ theo kỳ | `unique (room_id, utility_type, period)`; chỉ số mới ≥ cũ trừ khi `meter_reset` |
+| `utility_readings` | Chỉ số đồng hồ theo kỳ | `unique (room_id, utility_type, period)`; chỉ số mới ≥ cũ trừ khi `meter_reset`. Người thuê chỉ đọc các tháng mình ở (`private.my_room_periods()`, 20261230000100) |
 | `meter_handovers` | Chỉ số chốt khi trả phòng (20261226000100): `contract_id`, `room_id`, `utility_type` (`electricity`/`water`), `reading_value` ≥ 0, `read_on` | `unique (contract_id, utility_type)`; FK kép tới hợp đồng/phòng `on delete restrict`; **chỉ ghi qua** `terminate_rental_contract(..., p_final_readings)`; RLS đọc `can_access_room`; audit. Khi sinh hóa đơn tháng có đổi khách giữa tháng, số chốt chia tiêu thụ: hợp đồng cũ đến số chốt, hợp đồng mới từ số chốt đến số cuối tháng |
 | `handover_reports` | Biên bản nhận / trả phòng (20261227000100): `kind` (`move_in`/`move_out`), `status` (`draft`/`completed`), ghi chú, `tenant_signed_name`, đường dẫn 2 chữ ký, `completed_at` | `unique (contract_id, kind)`; FK kép tới hợp đồng/phòng `on delete restrict`; chỉ ghi qua `save_handover_report` / `complete_handover_report`; ký xong thì khóa (`HANDOVER_LOCKED`); RLS đọc: phía chủ `can_access_room`, người thuê theo `my_contract_ids()`; audit |
 | `handover_items` | Thiết bị trong biên bản: `asset_id` (null nếu thiết bị đã xóa), tên, số lượng, tình trạng, `unit_compensation_amount` (chụp lại), `damaged_quantity` ≤ số lượng, `charge_amount` (chỉ biên bản trả phòng), ≤ 3 `photo_paths` | FK `(owner_id, report_id)` cascade; đọc theo biên bản; audit |
@@ -76,7 +76,7 @@
 ### Vận hành, nhật ký, AI
 | Bảng | Mục đích |
 |---|---|
-| `maintenance_requests` | Yêu cầu sửa chữa (người thuê hoặc nhân viên tạo); ảnh trong bucket riêng tư. Đánh giá 1–5 sao: `rating`, `rating_comment` (≤ 500), `rated_at`, `rated_by` — chỉ qua `rate_maintenance_request` (trigger `guard_maintenance_rating` chặn client sửa các cột này) |
+| `maintenance_requests` | Yêu cầu sửa chữa (người thuê hoặc nhân viên tạo); ảnh trong bucket riêng tư. Đánh giá 1–5 sao: `rating`, `rating_comment` (≤ 500), `rated_at`, `rated_by` — chỉ qua `rate_maintenance_request` (trigger `guard_maintenance_rating` chặn client sửa các cột này). `resolution_note` (≤ 1000, 20261230000100): ghi chú của người xử lý, người báo đọc được |
 | `notifications` | Thông báo in-app/email/push/Zalo (outbox); người nhận chỉ được sửa `read_at`, `status` |
 | `audit_logs` | Nhật ký bất biến cho `invoices`, `payments`, `rental_contracts`, `bank_accounts` (trigger) |
 | `ai_conversations`, `ai_messages` | Lượt dùng trợ lý AI (20261226000200): mỗi câu hỏi phía chủ nhà = 1 dòng `user` (đếm hạn mức) + 1 dòng `assistant` (mang `tokens_in`/`tokens_out`); **không lưu nội dung** (`content = ''`); 1 cuộc trò chuyện / người / tháng. Client chỉ đọc của chính mình; mọi ghi qua `record_ai_usage` (đã thu hồi INSERT/UPDATE/DELETE, xóa lịch sử không reset được hạn mức) |
@@ -158,6 +158,7 @@ Lỗi nghiệp vụ: `errcode P0001` + message là mã ổn định; thiếu quy
 | `rate_maintenance_request(request, rating, comment)` | người thuê đã báo (hoặc là `tenant_id` của yêu cầu) | `MAINTENANCE_NOT_FOUND` (của người khác), `MAINTENANCE_NOT_COMPLETED` (chưa resolved/closed), `MAINTENANCE_ALREADY_RATED` (chỉ 1 lần); thông báo chủ nhà |
 | `my_account_lock()` | mọi user | trạng thái khóa của chủ nhà mà user thuộc về (chính mình hoặc chủ thuê mình); lý do chỉ trả cho chính chủ nhà |
 | `admin_set_owner_lock(owner, locked, reason)` | SUPER_ADMIN | lý do bắt buộc (`INVALID_INPUT`); không khóa SUPER_ADMIN (`OWNER_NOT_FOUND`); `INVALID_STATE` nếu không đổi gì; ghi `audit_logs` `account.locked` / `account.unlocked` kèm lý do. Không xóa dữ liệu, không hủy phiên Auth — phiên còn hạn vẫn không đọc/ghi được gì vì RLS |
+| `admin_set_owner_plan(owner, plan, months, reason)` | SUPER_ADMIN | (20261230000100) đóng gói đang sống (`cancelled`), mở gói mới từ bây giờ trong 1–36 tháng; lý do 5–500 ký tự (`INVALID_INPUT`), gói phải đang mở (`PLAN_NOT_FOUND`), `OWNER_NOT_FOUND`; audit `subscription.assigned` + thông báo chủ nhà. Hạ gói không xóa dữ liệu, chỉ không thêm được nữa |
 | `admin_system_monitoring(days)` | SUPER_ADMIN | jsonb: webhook theo trạng thái + 50 sự kiện lỗi/chưa khớp gần nhất (**không** trả nội dung chuyển khoản/payload, số tài khoản chỉ 4 số cuối), AI (tin nhắn, token theo ngày từ `ai_messages`), cron (lần chạy gần nhất mỗi job, lỗi) |
 | `match_webhook_event(event, invoice, note)` | OWNER, MANAGER của chủ nhà sở hữu giao dịch | Ghép tay giao dịch SePay `unmatched`/`manual`/`overpaid`. Khóa event `FOR UPDATE`; event phải là tiền vào (`EVENT_NOT_MATCHABLE`); đã có payment `confirmed` gắn event → `EVENT_ALREADY_MATCHED`; hóa đơn phải cùng chủ nhà (khác chủ/không tồn tại → `FORBIDDEN`) và còn nợ ở `issued/partially_paid/overdue` (`INVOICE_NOT_PAYABLE`). Ghi tiền qua `private.apply_payment_core` — cùng đường với `apply_payment` (trần số tiền, idempotency theo (event, hóa đơn), cập nhật `match_status`, `overpaid` khi thừa). Audit `payment_webhook_events.manual_match` |
 | `dismiss_webhook_event(event, reason)` | OWNER, MANAGER | đánh dấu `ignored` (giao dịch không phải tiền phòng), lý do ≥ 3 ký tự, không áp dụng khi đã có payment `confirmed`; audit `payment_webhook_events.dismiss` |
@@ -250,6 +251,7 @@ Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST 
 | `20261228000200_contract_termination_amendments` | cột loại/căn cứ/ngày báo chấm dứt + `next_rent_amount`/`next_rent_from`/`prev_rents` trên `rental_contracts`; bỏ `renew_rental_contract`; bảng `contract_amendments`; `terminate_rental_contract` 7 tham số (drop bản 4 tham số); `propose_/respond_/cancel_contract_amendment`, `confirm_paper_amendment`, `private.apply_contract_amendment` — **đã áp lên Homi (2026-12-26)** |
 | `20261228000300_consent_residence_fire_safety` | bảng `consent_records` + trigger; `grant_my_id_consent`, `withdraw_my_id_consent`; cột tạm trú trên `tenants`; `properties.fire_safety_checklist` — **đã áp lên Homi (2026-12-26)** |
 | `20261229000100_public_vacancy_listing` | bảng `property_listings`, `viewing_requests`; `save_property_listing`, `get_public_listing`, `request_viewing` (hai hàm sau cấp cho `anon`), `purge_old_viewing_requests` (cron) — **đã áp lên Homi (2026-12-26)** |
+| `20261230000100_plan_assignment_reading_privacy` | `admin_set_owner_plan`; `admin_list_owners` thêm `plan_id`, `plan_ends_at`; policy `readings_select` + `private.my_room_periods()`; cột `maintenance_requests.resolution_note` — **đã áp lên Homi (2026-12-26)** |
 
 Quy tắc:
 1. Không sửa migration đã áp dụng ở môi trường dùng chung — viết migration mới (`npm run supabase -- migration new <ten>`).

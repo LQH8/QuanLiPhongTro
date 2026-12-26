@@ -112,6 +112,9 @@ function safeConsumption(r: UtilityReading): number {
     return 0;
   }
 }
+/** "2026-12-20" → "2026-12-01" */
+const monthOf = (date: string): string => `${date.slice(0, 7)}-01`;
+
 function periodOfTimestamp(ts: string): string {
   return periodOf(new Date(ts));
 }
@@ -882,7 +885,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       if (active) {
         const readings = (
           await many<UtilityReading>(
-            db.from("utility_readings").select("*").eq("room_id", active.room_id).order("period", { ascending: false }).limit(4),
+            db.from("utility_readings").select("*").eq("room_id", active.room_id).gte("period", monthOf(active.start_date)).order("period", { ascending: false }).limit(4),
             "chỉ số",
           )
         ).map(normReading);
@@ -959,7 +962,11 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         (chunk) => db.from("utility_readings").select("*").in("room_id", chunk).order("id"),
         "chỉ số",
       );
-      return rows.map(normReading).sort((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
+      // RLS already limits this to the renter's own stay (20261230000100); same rule here for a database without it
+      return rows
+        .filter((r) => contracts.some((c) => c.room_id === r.room_id && r.period >= monthOf(c.start_date)))
+        .map(normReading)
+        .sort((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
     },
 
     async listTenantMaintenance(userId) {
@@ -1009,7 +1016,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       const rows = await manyAll<{
         owner_id: string; full_name: string; email: string | null; phone: string | null; plan_code: string | null;
         verification_status: OwnerAccountListItem["verificationStatus"]; property_count: number; room_count: number; created_at: string;
-        locked_at?: string | null; locked_reason?: string | null;
+        locked_at?: string | null; locked_reason?: string | null; plan_id?: string | null; plan_ends_at?: string | null;
       }>(() => db.rpc("admin_list_owners").order("created_at", { ascending: false }).order("owner_id"), "chủ nhà");
       return rows.map((r) => ({
         ownerId: r.owner_id,
@@ -1017,6 +1024,8 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         email: r.email,
         phone: r.phone,
         planCode: r.plan_code,
+        planId: r.plan_id ?? null,
+        planEndsAt: r.plan_ends_at ?? null,
         verificationStatus: r.verification_status,
         propertyCount: num(r.property_count),
         roomCount: num(r.room_count),

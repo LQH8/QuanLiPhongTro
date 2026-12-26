@@ -61,7 +61,9 @@ DB function `raise exception 'CODE' using errcode='P0001'` → mã nghiệp vụ
 
 Web gọi các mutation trên qua Server Actions trong `frontend/web/src/lib/server/{owner,portal,admin,invitation}-actions.ts` (`guardedAction`: đăng nhập → quyền → Zod → `DEMO_READ_ONLY` ở chế độ demo → client RLS). Trang `/invitations` (mọi người đã đăng nhập) liệt kê và nhận lời mời.
 
-Auth (Supabase Auth, không qua mutations): đăng ký `signUpSchema`, đăng nhập `signInSchema`, quên mật khẩu `forgotPasswordSchema`.
+Auth (Supabase Auth, không qua mutations): đăng ký `signUpSchema`, đăng nhập `signInSchema`, quên mật khẩu `forgotPasswordSchema`, đặt mật khẩu mới `resetPasswordSchema`.
+Liên kết trong email đặt lại mật khẩu mở `/auth/confirm` (nhận `?code=` hoặc `?token_hash=&type=recovery`) rồi sang `/reset-password`. Cần khai báo
+`<SITE_URL>/auth/confirm` ở Supabase → Authentication → URL Configuration → Redirect URLs, và Site URL = `<SITE_URL>`.
 
 ## 3. Thao tác đọc
 Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared / Tenant / Admin) — xem

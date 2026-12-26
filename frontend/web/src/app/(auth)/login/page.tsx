@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { AuthSwitchLink, SignInForm } from "@/components/forms/auth-forms";
+import { AuthSwitchLink, EmailLinkNotice, SignInForm } from "@/components/forms/auth-forms";
 import { AuthConfigNotice } from "@/components/shared/config-notice";
 import { isDemoMode } from "@/lib/env";
 import { AuthHeading, OrDivider } from "../auth-heading";
@@ -20,6 +20,9 @@ export default function LoginPage() {
         </>
       ) : null}
       <AuthConfigNotice />
+      <Suspense>
+        <EmailLinkNotice />
+      </Suspense>
       <Suspense>
         <SignInForm />
       </Suspense>

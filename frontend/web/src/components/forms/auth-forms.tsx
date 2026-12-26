@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useState } from "react";
-import { forgotPasswordSchema, signInSchema, signUpSchema, type SignInInput } from "@smarthost/schemas";
+import { forgotPasswordSchema, resetPasswordSchema, signInSchema, signUpSchema, type ResetPasswordInput, type SignInInput } from "@smarthost/schemas";
 import type { z } from "zod";
 import { Building2, Check, Eye, EyeOff, MailCheck, UserRound } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SentIllustration } from "@/components/ui/illustrations";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label } from "@/components/ui/input";
-import { forgotPasswordAction, signInAction, signUpAction } from "@/lib/server/auth-actions";
+import { forgotPasswordAction, resetPasswordAction, signInAction, signUpAction } from "@/lib/server/auth-actions";
 import { useActionForm } from "./use-action-form";
 
 /** Bigger fields on the sign-in pages (older landlords, phones). */
@@ -86,6 +86,29 @@ export function AuthSwitchLink({ to, children }: { to: "/login" | "/register"; c
     <Link href={href} className="font-bold text-secondary hover:underline">
       {children}
     </Link>
+  );
+}
+
+/** Result of an email link (/auth/confirm redirects here with ?link=failed | confirmed). */
+export function EmailLinkNotice() {
+  const link = useSearchParams().get("link");
+  if (link === "confirmed") {
+    return (
+      <p role="status" className="rounded-xl bg-success-soft px-3.5 py-3 text-[15px] text-success-strong">
+        Đã xác nhận email. Bạn đăng nhập được rồi.
+      </p>
+    );
+  }
+  if (link !== "failed") return null;
+  return (
+    <p role="alert" className="rounded-xl bg-warning-soft px-3.5 py-3 text-[15px] text-warning-strong">
+      Liên kết trong email đã hết hạn, đã dùng rồi, hoặc được mở trên trình duyệt khác với nơi bạn gửi yêu cầu. Nếu vừa xác nhận tài khoản mới, hãy thử đăng nhập.
+      Nếu muốn đặt lại mật khẩu,{" "}
+      <Link href="/forgot-password" className="font-bold underline">
+        gửi liên kết mới
+      </Link>{" "}
+      rồi mở email trên chính thiết bị này.
+    </p>
   );
 }
 
@@ -228,7 +251,7 @@ export function ForgotPasswordForm() {
   if (sent)
     return (
       <SentPanel title="Đã gửi hướng dẫn" action={<Button type="button" variant="secondary" size="lg" className="w-full" onClick={() => setSent(false)}>Gửi lại tới email khác</Button>}>
-        Nếu email tồn tại trong hệ thống, bạn sẽ nhận được liên kết đặt lại mật khẩu trong vài phút. Nhớ xem cả mục Thư rác.
+        Nếu email tồn tại trong hệ thống, bạn sẽ nhận được liên kết đặt lại mật khẩu trong vài phút. Nhớ xem cả mục Thư rác, và mở liên kết trên chính trình duyệt này.
       </SentPanel>
     );
   return (
@@ -237,6 +260,25 @@ export function ForgotPasswordForm() {
         <Input type="email" autoComplete="email" className={BIG} {...form.register("email")} />
       </FormField>
       <Button type="submit" size="xl" className="w-full" loading={pending}>Gửi liên kết đặt lại</Button>
+    </form>
+  );
+}
+
+export function ResetPasswordForm() {
+  const router = useRouter();
+  const { form, onSubmit, pending, errorOf } = useActionForm<ResetPasswordInput, { redirectTo: string }>(resetPasswordSchema, resetPasswordAction, {
+    successMessage: "Đã đổi mật khẩu",
+    onSuccess: (d) => router.replace(d.redirectTo),
+  });
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <FormField id="rp-password" label="Mật khẩu mới" required hint="Tối thiểu 8 ký tự, gồm chữ và số" error={errorOf("password")}>
+        <PasswordInput autoComplete="new-password" {...form.register("password")} />
+      </FormField>
+      <FormField id="rp-confirm" label="Nhập lại mật khẩu mới" required error={errorOf("confirmPassword")}>
+        <PasswordInput autoComplete="new-password" {...form.register("confirmPassword")} />
+      </FormField>
+      <Button type="submit" size="xl" className="w-full" loading={pending}>Đổi mật khẩu</Button>
     </form>
   );
 }

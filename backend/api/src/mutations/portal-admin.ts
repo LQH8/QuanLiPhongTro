@@ -11,11 +11,13 @@ import {
   contractRequestResponseSchema,
   maintenanceRatingSchema,
   ownerLockSchema,
+  ownerPlanSchema,
   subscriptionPlanInputSchema,
   subscriptionPlanUpdateSchema,
   type ContractRequestInput,
   type MaintenanceRatingInput,
   type OwnerLockInput,
+  type OwnerPlanInput,
   type SubscriptionPlanInput,
   type SubscriptionPlanUpdateInput,
 } from "@smarthost/schemas";
@@ -35,6 +37,7 @@ const CODES: Record<string, [ErrorCode, string]> = {
   MAINTENANCE_NOT_COMPLETED: ["CONFLICT", "Chỉ đánh giá được khi việc sửa chữa đã xong."],
   MAINTENANCE_ALREADY_RATED: ["CONFLICT", "Bạn đã đánh giá yêu cầu này rồi."],
   OWNER_NOT_FOUND: ["NOT_FOUND", "Không tìm thấy tài khoản chủ nhà."],
+  PLAN_NOT_FOUND: ["NOT_FOUND", "Gói này không còn mở. Chọn gói khác."],
 };
 
 /** DB error → user-safe error. Raw DB messages never reach the UI. */
@@ -104,6 +107,13 @@ export async function setOwnerLock(c: Client, input: OwnerLockInput): Promise<Ac
   const p = parse(ownerLockSchema, input);
   if (!p.ok) return p.error;
   return idOf(c.rpc("admin_set_owner_lock", { p_owner_id: p.data.ownerId, p_locked: p.data.locked, p_reason: p.data.reason }));
+}
+
+/** SUPER_ADMIN only (checked in the DB function): closes the live subscription, opens a new one, writes audit_logs, notifies the owner. */
+export async function setOwnerPlan(c: Client, input: OwnerPlanInput): Promise<ActionResult<Id>> {
+  const p = parse(ownerPlanSchema, input);
+  if (!p.ok) return p.error;
+  return idOf(c.rpc("admin_set_owner_plan", { p_owner_id: p.data.ownerId, p_plan_id: p.data.planId, p_months: p.data.months, p_reason: p.data.reason }));
 }
 
 function planRow(d: Omit<ReturnType<typeof subscriptionPlanInputSchema.parse>, "code">) {

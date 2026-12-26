@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { Building2, CalendarCheck, Check, ClipboardList, Lock, Mail, Minus, UserCog, Wrench } from "lucide-react";
 import { EMPLOYEE_STATUS, formatDate, ROLE_LABEL, ROLE_CAPABILITIES, type Capability } from "@smarthost/shared";
+import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
@@ -33,8 +35,23 @@ const ROLE_LOOK = {
 
 export default async function EmployeesPage() {
   const { ds, ownerId } = await ownerContext("employee.manage");
-  const [employees, properties] = await Promise.all([ds.listEmployees(ownerId), ds.listProperties(ownerId)]);
-  const inviteBtn = properties.length ? <InviteEmployeeDialog properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
+  const [employees, properties, sub, plans] = await Promise.all([
+    ds.listEmployees(ownerId),
+    ds.listProperties(ownerId),
+    ds.getOwnerSubscription(ownerId),
+    ds.listSubscriptionPlans(),
+  ]);
+  // same rule as the database: the live plan, otherwise the free one; locked employees do not count
+  const plan = sub?.plan ?? plans.find((p) => p.code === "free");
+  const limit = plan?.max_employees ?? null;
+  const full = limit !== null && employees.filter((e) => e.status !== "disabled").length >= limit;
+  const inviteBtn = !properties.length ? null : full ? (
+    <Button disabled aria-describedby="invite-limit">
+      Mời nhân viên
+    </Button>
+  ) : (
+    <InviteEmployeeDialog properties={properties.map((p) => ({ id: p.id, name: p.name }))} />
+  );
   const invited = employees.filter((e) => e.status === "invited").length;
   return (
     <>
@@ -43,6 +60,14 @@ export default async function EmployeesPage() {
         eyebrow={employees.length ? `${employees.length} người${invited ? ` · ${invited} lời mời đang chờ` : ""}` : undefined}
         actions={inviteBtn}
       />
+      {full && properties.length ? (
+        <p id="invite-limit" className="-mt-3 mb-4 text-[15px] text-muted-foreground-subtle">
+          {limit === 0 ? `Gói ${plan?.name} chưa gồm nhân viên.` : `Gói ${plan?.name} cho tối đa ${limit} nhân viên và bạn đã dùng hết.`}{" "}
+          <Link href="/dashboard/subscription" className="font-bold text-secondary hover:underline">
+            Xem các gói
+          </Link>
+        </p>
+      ) : null}
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {employees.length === 0 ? (

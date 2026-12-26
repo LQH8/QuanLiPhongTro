@@ -29,7 +29,7 @@ describe("generateInvoices", () => {
       return { data: { created: true } };
     };
     const r = await generateInvoices(db.client(), "o", { period: PERIOD });
-    expect(r).toEqual({ ok: true, data: { created: 1, skipped: 0, invoiceIds: [] } });
+    expect(r).toEqual({ ok: true, data: { created: 1, skipped: 0, invoiceIds: [], missingReadings: [], lapsed: [] } });
     const water = items.find((i) => i.item_type === "service");
     // 3 people, final month lived 1→20/12: 300k × 20/31 (a partial month pays the days lived, like rent)
     expect(water).toMatchObject({ quantity: 3, amount: Math.round((300_000 * 20) / 31) });
@@ -113,5 +113,73 @@ describe("generateInvoices", () => {
     expect(r.ok, JSON.stringify(r)).toBe(true);
     expect(items.find((i) => i.item_type === "electricity")).toMatchObject({ quantity: 60 });
     expect(items.find((i) => i.item_type === "rent")?.description).toBe("Tiền phòng (15/31 ngày)");
+  });
+
+  describe("rooms without a meter reading", () => {
+    const rate = (utility_type: string) => ({ id: `rate-${utility_type}`, owner_id: "o", property_id: null, utility_type, pricing_model: "flat", unit_price_amount: 3_000, tiers: null, effective_from: "2025-01-01", effective_to: null });
+    function two(db: FakeDb) {
+      for (const n of [1, 2]) {
+        db.rows("rooms").push({ id: `room-${n}`, owner_id: "o", property_id: "p1", code: `P10${n}` });
+        db.rows("rental_contracts").push({ id: `ct-${n}`, owner_id: "o", room_id: `room-${n}`, contract_no: `HD-${n}`, status: "active", start_date: "2026-01-01", end_date: "2027-01-01", rent_amount: 3_000_000 });
+      }
+      db.rows("utility_rates").push(rate("electricity"));
+      db.rows("utility_readings").push({ id: "rd-1", owner_id: "o", room_id: "room-1", utility_type: "electricity", period: PERIOD, previous_value: 100, current_value: 200, meter_reset: false });
+      const billed: string[] = [];
+      db.rpcHandlers.create_invoice_with_items = (args) => {
+        billed.push(args.p_contract_id as string);
+        return { data: { created: true } };
+      };
+      return billed;
+    }
+
+    it("are left out and reported by default, so a later run bills them in full", async () => {
+      const db = new FakeDb();
+      const billed = two(db);
+      const r = await generateInvoices(db.client(), "o", { period: PERIOD });
+      expect(billed).toEqual(["ct-1"]);
+      expect(r).toMatchObject({ ok: true, data: { created: 1, missingReadings: [{ roomCode: "P102", types: ["electricity"], billed: false }] } });
+    });
+
+    it("are billed without the utility line only when the owner asks for it", async () => {
+      const db = new FakeDb();
+      const billed = two(db);
+      const r = await generateInvoices(db.client(), "o", { period: PERIOD, includeMissingReadings: true });
+      expect(billed).toEqual(["ct-1", "ct-2"]);
+      expect(r).toMatchObject({ ok: true, data: { created: 2, missingReadings: [{ roomCode: "P102", billed: true }] } });
+    });
+
+    it("are not reported again once they have an invoice; a void invoice does not count", async () => {
+      const db = new FakeDb();
+      two(db);
+      db.rows("invoices").push({ id: "i", owner_id: "o", contract_id: "ct-2", period: PERIOD, status: "issued" });
+      db.rpcHandlers.create_invoice_with_items = (args) => ({ data: { created: args.p_contract_id === "ct-1" } });
+      expect(await generateInvoices(db.client(), "o", { period: PERIOD })).toMatchObject({ ok: true, data: { created: 1, skipped: 1, missingReadings: [] } });
+      db.rows("invoices")[0]!.status = "void";
+      expect(await generateInvoices(db.client(), "o", { period: PERIOD })).toMatchObject({ ok: true, data: { missingReadings: [{ roomCode: "P102" }] } });
+    });
+
+    it("water charged per head as a service needs no water meter", async () => {
+      const db = new FakeDb();
+      const billed = two(db);
+      db.rows("utility_rates").push(rate("water"));
+      db.rows("services").push({ id: "w", owner_id: "o", name: "Nước sinh hoạt", unit: "người", pricing_type: "per_person", unit_price_amount: 100_000, is_active: true });
+      db.rows("room_services").push({ id: "rs", owner_id: "o", room_id: "room-1", service_id: "w", is_active: true, quantity: 1, unit_price_amount: null });
+      const r = await generateInvoices(db.client(), "o", { period: PERIOD });
+      expect(billed).toEqual(["ct-1"]);
+      expect(r).toMatchObject({ ok: true, data: { missingReadings: [{ roomCode: "P102", types: ["electricity", "water"] }] } });
+    });
+  });
+
+  it("reports contracts still active after their end date instead of dropping them silently", async () => {
+    const db = new FakeDb();
+    db.rows("rooms").push({ id: "room-1", owner_id: "o", property_id: "p1", code: "P101" });
+    db.rows("rental_contracts").push(
+      { id: "ct-1", owner_id: "o", room_id: "room-1", contract_no: "HD-1", status: "active", start_date: "2025-01-01", end_date: "2026-11-30", rent_amount: 3_000_000 },
+      { id: "ct-0", owner_id: "o", room_id: "room-1", contract_no: "HD-0", status: "terminated", start_date: "2024-01-01", end_date: "2024-11-30", rent_amount: 3_000_000 },
+    );
+    expect(await generateInvoices(db.client(), "o", { period: PERIOD })).toMatchObject({
+      ok: true, data: { created: 0, lapsed: [{ roomCode: "P101", contractNo: "HD-1", endDate: "2026-11-30" }] },
+    });
+    expect(await generateInvoices(db.client(), "o", { period: PERIOD, propertyId: "6b0f7a52-3c1e-4d7a-9a51-1f2b3c4d5e6f" })).toMatchObject({ ok: true, data: { lapsed: [] } });
   });
 });

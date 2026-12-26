@@ -4,10 +4,13 @@ import type { OwnerAccountListItem } from "@smarthost/types";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/ui/table";
 import { VerifiedBadge } from "@/components/ui/seal";
+import { AssignPlanButton, type PlanOption } from "@/components/admin/assign-plan";
 import { LockAccountButton } from "@/components/admin/review-actions";
 import { initials } from "@/lib/utils";
 
-export function OwnersTable({ owners, withActions = false }: { owners: OwnerAccountListItem[]; withActions?: boolean }) {
+/** `plans` = the plans an admin may assign (owners page); without it only the lock action is shown. */
+export function OwnersTable({ owners, withActions = false, plans }: { owners: OwnerAccountListItem[]; withActions?: boolean; plans?: PlanOption[] }) {
+  const now = new Date().toISOString();
   const columns: Column<OwnerAccountListItem>[] = [
     {
       key: "name",
@@ -37,7 +40,23 @@ export function OwnersTable({ owners, withActions = false }: { owners: OwnerAcco
         </span>
       ),
     },
-    { key: "plan", header: "Gói", cell: (o) => (o.planCode ? <Badge tone="info">{o.planCode}</Badge> : <Badge>Chưa có gói</Badge>) },
+    {
+      key: "plan",
+      header: "Gói",
+      cell: (o) =>
+        o.planCode ? (
+          <span>
+            <Badge tone="info">{o.planCode}</Badge>
+            {o.planEndsAt ? (
+              <span className={o.planEndsAt < now ? "block text-[13px] font-semibold text-danger-strong" : "block text-[13px] text-muted-foreground"}>
+                {o.planEndsAt < now ? "Hết hạn" : "Đến"} {formatDate(o.planEndsAt)}
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          <Badge>Chưa có gói</Badge>
+        ),
+    },
     { key: "scale", header: "Quy mô", cell: (o) => <span className="tabular-nums">{`${o.propertyCount} khu · ${o.roomCount} phòng`}</span> },
     {
       key: "verify",
@@ -53,6 +72,17 @@ export function OwnersTable({ owners, withActions = false }: { owners: OwnerAcco
     },
     { key: "created", header: "Ngày tạo", hideOnMobile: true, cell: (o) => formatDate(o.createdAt) },
   ];
-  if (withActions) columns.push({ key: "act", header: "", cell: (o) => <LockAccountButton ownerId={o.ownerId} ownerName={o.fullName} locked={!!o.lockedAt} /> });
+  if (withActions) {
+    columns.push({
+      key: "act",
+      header: "",
+      cell: (o) => (
+        <span className="flex flex-wrap justify-end gap-2">
+          {plans ? <AssignPlanButton ownerId={o.ownerId} ownerName={o.fullName} currentPlanId={o.planId ?? null} currentEndsAt={o.planEndsAt ?? null} plans={plans} /> : null}
+          <LockAccountButton ownerId={o.ownerId} ownerName={o.fullName} locked={!!o.lockedAt} />
+        </span>
+      ),
+    });
+  }
   return <DataTable caption="Danh sách chủ nhà" rows={owners} rowKey={(o) => o.ownerId} columns={columns} />;
 }

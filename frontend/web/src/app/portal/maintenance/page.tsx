@@ -85,6 +85,7 @@ export default async function PortalMaintenancePage({ searchParams }: { searchPa
                   <span className="block text-[15px] text-muted-foreground-subtle">
                     {MAINTENANCE_CATEGORY_LABEL[m.category]} · {MAINTENANCE_PRIORITY[m.priority].label} · {formatRelative(m.created_at)}
                   </span>
+                  {m.resolution_note ? <span className="mt-1 block whitespace-pre-line text-[15px]">Ghi chú: {m.resolution_note}</span> : null}
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={m.status} map={MAINTENANCE_STATUS} />

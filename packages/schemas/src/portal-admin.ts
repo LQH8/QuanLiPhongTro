@@ -37,6 +37,15 @@ export const ownerLockSchema = z.object({
 });
 export type OwnerLockInput = z.input<typeof ownerLockSchema>;
 
+/** SUPER_ADMIN assigns a plan by hand; the period runs `months` months from today. */
+export const ownerPlanSchema = z.object({
+  ownerId: uuidSchema,
+  planId: z.string({ message: "Chọn gói" }).uuid("Chọn gói"),
+  months: z.number({ message: "Nhập số tháng" }).int("Phải là số nguyên").min(1, "Tối thiểu 1 tháng").max(36, "Tối đa 36 tháng"),
+  reason: z.string({ message: "Nhập lý do" }).trim().min(5, "Lý do tối thiểu 5 ký tự").max(500, "Lý do tối đa 500 ký tự"),
+});
+export type OwnerPlanInput = z.input<typeof ownerPlanSchema>;
+
 const limitSchema = z
   .number({ message: "Phải là số" })
   .int("Phải là số nguyên")

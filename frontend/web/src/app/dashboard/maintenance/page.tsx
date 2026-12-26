@@ -127,6 +127,11 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                     <RoomChip code={m.roomCode} tone="gray" className="h-10 min-w-12 text-sm" />
                   </div>
                   {m.description ? <p className="line-clamp-2 text-[15px] text-muted-foreground-subtle">{m.description}</p> : null}
+                  {m.resolution_note ? (
+                    <p className="whitespace-pre-line rounded-xl bg-surface-muted px-3 py-2 text-[14px]">
+                      <span className="font-semibold">Ghi chú:</span> {m.resolution_note}
+                    </p>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={m.status} map={MAINTENANCE_STATUS} />
                     <StatusBadge status={m.priority} map={MAINTENANCE_PRIORITY} />
@@ -144,7 +149,17 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                       {m.cost_amount ? <span className="font-semibold tabular-nums text-foreground">{formatVND(m.cost_amount)}</span> : null}
                     </span>
                     {canManage && !["closed", "cancelled"].includes(m.status) ? (
-                      <UpdateMaintenanceDialog requestId={m.id} currentStatus={m.status} employees={activeEmployees} />
+                      <UpdateMaintenanceDialog
+                        requestId={m.id}
+                        current={{
+                          status: m.status,
+                          assigneeId: m.assigned_employee_id,
+                          assigneeName: m.assigneeName ?? null,
+                          costAmount: m.cost_amount === null ? null : Number(m.cost_amount),
+                          note: m.resolution_note ?? null,
+                        }}
+                        employees={activeEmployees}
+                      />
                     ) : null}
                   </div>
                 </Card>

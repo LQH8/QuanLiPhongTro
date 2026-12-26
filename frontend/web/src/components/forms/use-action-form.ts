@@ -26,7 +26,7 @@ export function toastResult<T>(result: ActionResult<T>, successMessage: string):
 export function useActionForm<TInput extends FieldValues, TData>(
   schema: z.ZodType<unknown, TInput>,
   action: (input: TInput) => Promise<ActionResult<TData>>,
-  options: { defaultValues?: DefaultValues<TInput>; successMessage: string; onSuccess?: (data: TData) => void },
+  options: { defaultValues?: DefaultValues<TInput>; successMessage: string | ((data: TData) => string); onSuccess?: (data: TData) => void },
 ) {
   const form = useForm<TInput>({
     resolver: zodResolver(schema as never, undefined, { raw: true }) as unknown as Resolver<TInput>,
@@ -48,7 +48,9 @@ export function useActionForm<TInput extends FieldValues, TData>(
               if (messages[0]) form.setError(field as Path<TInput>, { message: messages[0] });
             }
           }
-          if (toastResult(result, options.successMessage) && result.ok) options.onSuccess?.(result.data);
+          const { successMessage } = options;
+          const message = typeof successMessage === "string" ? successMessage : result.ok ? successMessage(result.data) : "";
+          if (toastResult(result, message) && result.ok) options.onSuccess?.(result.data);
           resolve();
         });
       }),

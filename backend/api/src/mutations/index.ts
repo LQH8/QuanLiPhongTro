@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   ActionResult,
   ContractTenant,
+  Invoice,
   MaintenanceStatus,
   MeterHandover,
   RentalContract,
@@ -18,6 +19,7 @@ import type {
   Service,
   UtilityRate,
   UtilityReading,
+  UtilityType,
 } from "@smarthost/types";
 import {
   buildingInputSchema,
@@ -499,15 +501,29 @@ export function buildInvoiceDraftItems(args: {
   return items;
 }
 
+export interface GenerateInvoicesResult {
+  created: number;
+  /** already had an invoice for the period */
+  skipped: number;
+  invoiceIds: string[];
+  /** rooms with a metered price but no reading: left out, or billed without that line when `includeMissingReadings` */
+  missingReadings: Array<{ roomCode: string; types: UtilityType[]; billed: boolean }>;
+  /** contracts still "active" whose end date passed before the period: the renter may still live there, nothing is billed */
+  lapsed: Array<{ roomCode: string; contractNo: string; endDate: string }>;
+}
+
+/** Water charged per head / per room as a service: that room has no water meter to read. */
+const WATER_SERVICE = /nước(?! uống)/i;
+
 /** Idempotent per (contract, period). Returns how many invoices were created vs already existed. */
 export async function generateInvoices(
   c: Client,
   ownerId: string,
-  input: { period: string; propertyId?: string; contractId?: string },
-): Promise<ActionResult<{ created: number; skipped: number; invoiceIds: string[] }>> {
+  input: { period: string; propertyId?: string; contractId?: string; includeMissingReadings?: boolean },
+): Promise<ActionResult<GenerateInvoicesResult>> {
   const p = parse(generateInvoicesSchema, input);
   if (!p.ok) return p.error;
-  const { period, propertyId, contractId } = p.data;
+  const { period, propertyId, contractId, includeMissingReadings = false } = p.data;
   const monthEnd = addDays(addMonthsToPeriod(period, 1), -1);
   const prevPeriod = addMonthsToPeriod(period, -1);
 
@@ -515,7 +531,9 @@ export async function generateInvoices(
   // readings or co-tenants from invoices). contract_tenants is read only for the contracts being billed.
   let contracts: RentalContract[];
   let roomContracts: RentalContract[];
-  let rooms: Map<string, Pick<Room, "id" | "property_id">>;
+  let rooms: Map<string, Pick<Room, "id" | "property_id" | "code">>;
+  let lapsedRows: RentalContract[];
+  let invoiced: Set<string>;
   let links: Pick<ContractTenant, "contract_id" | "joined_at" | "left_at">[];
   let readings: UtilityReading[];
   let previousReadings: UtilityReading[];
@@ -524,21 +542,31 @@ export async function generateInvoices(
   let roomServices: RoomService[];
   let services: Service[];
   try {
-    const [contractRows, roomRows, readingRows, prevRows, handoverRows, rateRows, roomServiceRows, serviceRows] = await Promise.all([
+    const [contractRows, roomRows, readingRows, prevRows, handoverRows, rateRows, roomServiceRows, serviceRows, lapsedAll, invoiceRows] = await Promise.all([
       // terminated contracts are still billed for the months they covered (final prorated month)
       manyAll<RentalContract>(
         () => c.from("rental_contracts").select("*").eq("owner_id", ownerId).in("status", ["active", "terminated"])
           .lte("start_date", monthEnd).gte("end_date", period).order("id"),
         "hợp đồng",
       ),
-      manyAll<Pick<Room, "id" | "property_id">>(() => c.from("rooms").select("id, property_id").eq("owner_id", ownerId).order("id"), "phòng"),
+      manyAll<Pick<Room, "id" | "property_id" | "code">>(() => c.from("rooms").select("id, property_id, code").eq("owner_id", ownerId).order("id"), "phòng"),
       manyAll<UtilityReading>(() => c.from("utility_readings").select("*").eq("owner_id", ownerId).eq("period", period).order("id"), "chỉ số"),
       manyAll<UtilityReading>(() => c.from("utility_readings").select("*").eq("owner_id", ownerId).eq("period", prevPeriod).order("id"), "chỉ số tháng trước"),
       loadHandovers(c, ownerId, period, monthEnd),
       manyAll<UtilityRate>(() => c.from("utility_rates").select("*").eq("owner_id", ownerId).order("id"), "đơn giá"),
       manyAll<RoomService>(() => c.from("room_services").select("*").eq("owner_id", ownerId).order("id"), "dịch vụ phòng"),
       manyAll<Service>(() => c.from("services").select("*").eq("owner_id", ownerId).order("id"), "dịch vụ"),
+      manyAll<RentalContract>(
+        () => c.from("rental_contracts").select("*").eq("owner_id", ownerId).eq("status", "active").lte("end_date", addDays(period, -1)).order("id"),
+        "hợp đồng quá hạn",
+      ),
+      manyAll<Pick<Invoice, "id" | "contract_id" | "status">>(
+        () => c.from("invoices").select("id, contract_id, status").eq("owner_id", ownerId).eq("period", period).order("id"),
+        "hóa đơn",
+      ),
     ]);
+    lapsedRows = contractId ? [] : lapsedAll;
+    invoiced = new Set(invoiceRows.filter((i) => i.status !== "void").map((i) => i.contract_id));
     rooms = new Map(roomRows.map((r) => [r.id, r]));
     // every contract of a room billed this month is needed to split its meter, even when only one is generated
     roomContracts = contractRows.filter((ct) => !propertyId || rooms.get(ct.room_id)?.property_id === propertyId);
@@ -560,10 +588,34 @@ export async function generateInvoices(
   let skipped = 0;
   const invoiceIds: string[] = [];
   const failures: string[] = [];
+  const missingReadings: GenerateInvoicesResult["missingReadings"] = [];
+  const lapsed = lapsedRows
+    .filter((ct) => !propertyId || rooms.get(ct.room_id)?.property_id === propertyId)
+    .map((ct) => ({ roomCode: rooms.get(ct.room_id)?.code ?? "", contractNo: ct.contract_no, endDate: ct.end_date }));
+  const serviceName = new Map(services.filter((s) => s.is_active).map((s) => [s.id, s.name]));
   for (const contract of contracts) {
     const room = rooms.get(contract.room_id);
     if (!room) continue;
     const roomReadings = readings.filter((r) => r.room_id === contract.room_id);
+    const meters = meterSegmentsFor({
+      contract,
+      roomContracts: roomContracts.filter((ct) => ct.room_id === contract.room_id),
+      readings: roomReadings,
+      previousReadings: previousReadings.filter((r) => r.room_id === contract.room_id),
+      handovers: handovers.filter((h) => h.room_id === contract.room_id),
+    });
+    if (!invoiced.has(contract.id)) {
+      const waterIsService = roomServices.some((rs) => rs.room_id === room.id && rs.is_active && WATER_SERVICE.test(serviceName.get(rs.service_id) ?? ""));
+      const types = (["electricity", "water"] as const).filter(
+        (t) => !meters.some((m) => m.utility_type === t) && !(t === "water" && waterIsService) && pickRate(rates, room.property_id, t, period),
+      );
+      if (types.length > 0) {
+        // a terminated contract cannot get a reading any more, and a move-out needs its final invoice: bill, but say so
+        const billed = includeMissingReadings || contract.status === "terminated" || Boolean(contractId);
+        missingReadings.push({ roomCode: room.code, types, billed });
+        if (!billed) continue;
+      }
+    }
     let items: DraftInvoiceItem[];
     try {
       items = buildInvoiceDraftItems({
@@ -578,13 +630,7 @@ export async function generateInvoices(
           ).length,
         ),
         readings: roomReadings,
-        meters: meterSegmentsFor({
-          contract,
-          roomContracts: roomContracts.filter((ct) => ct.room_id === contract.room_id),
-          readings: roomReadings,
-          previousReadings: previousReadings.filter((r) => r.room_id === contract.room_id),
-          handovers: handovers.filter((h) => h.room_id === contract.room_id),
-        }),
+        meters,
         rates,
         propertyId: room.property_id,
         roomServices: roomServices.filter((rs) => rs.room_id === contract.room_id),
@@ -612,7 +658,7 @@ export async function generateInvoices(
       `Đã tạo ${created} hóa đơn, bỏ qua ${skipped}; ${failures.length} hợp đồng lỗi: ${failures.slice(0, 3).join("; ")}`,
     );
   }
-  return ok({ created, skipped, invoiceIds });
+  return ok({ created, skipped, invoiceIds, missingReadings, lapsed });
 }
 
 /** Move-out values read during the month; an older database without meter_handovers simply has none. */
@@ -694,7 +740,7 @@ export async function updateMaintenanceRequest(
   ownerId: string,
   input: {
     requestId: string;
-    status: Exclude<MaintenanceStatus, "open">;
+    status?: Exclude<MaintenanceStatus, "open">;
     assignedEmployeeId?: string | null;
     costAmount?: number | null;
     note?: string | null;
@@ -703,11 +749,14 @@ export async function updateMaintenanceRequest(
   const p = parse(maintenanceUpdateSchema, input);
   if (!p.ok) return p.error;
   const d = p.data;
-  const patch: Record<string, unknown> = { status: d.status };
+  // only what was sent is written: an omitted field keeps its stored value
+  const patch: Record<string, unknown> = {};
+  if (d.status !== undefined) patch.status = d.status;
   if (d.assignedEmployeeId !== undefined) patch.assigned_employee_id = d.assignedEmployeeId;
   if (d.costAmount !== undefined) patch.cost_amount = d.costAmount;
   if (d.status === "resolved" || d.status === "closed") patch.resolved_at = new Date().toISOString();
-  // `note` has no column yet (history table planned) — intentionally not persisted.
+  if (d.note !== undefined) patch.resolution_note = d.note || null;
+  if (Object.keys(patch).length === 0) return fail("VALIDATION_ERROR", "Bạn chưa thay đổi gì.");
   return idResult(
     c.from("maintenance_requests").update(patch).eq("owner_id", ownerId).eq("id", d.requestId).select("id").maybeSingle(),
   );

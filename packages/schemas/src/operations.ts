@@ -13,10 +13,12 @@ export type MaintenanceRequestInput = z.input<typeof maintenanceRequestInputSche
 
 export const maintenanceUpdateSchema = z.object({
   requestId: uuidSchema,
-  status: z.enum(["assigned", "in_progress", "resolved", "closed", "cancelled"]),
+  /** Every field is optional: only what is sent is changed (absent = keep the stored value). */
+  status: z.enum(["assigned", "in_progress", "resolved", "closed", "cancelled"]).optional(),
   assignedEmployeeId: uuidSchema.nullable().optional(),
   costAmount: amountSchema.nullable().optional(),
-  note: optionalText(1000),
+  /** null clears the note */
+  note: z.string().trim().max(1000, "Ghi chú tối đa 1000 ký tự").nullable().optional(),
 });
 
 export const employeeInviteSchema = z.object({

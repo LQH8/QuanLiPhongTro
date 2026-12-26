@@ -44,6 +44,8 @@ export const generateInvoicesSchema = z.object({
   propertyId: uuidSchema.optional(),
   /** only this contract (final invoice on move-out) */
   contractId: uuidSchema.optional(),
+  /** false (default): a room whose meter has no reading for the period is left out and reported, not billed without it */
+  includeMissingReadings: z.boolean().optional(),
 });
 
 export const issueInvoiceSchema = z.object({ invoiceId: uuidSchema, dueDate: isoDateSchema });

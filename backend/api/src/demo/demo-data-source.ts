@@ -510,8 +510,8 @@ export class DemoDataSource implements SmartHostDataSource {
   }
 
   async listTenantUtilityReadings(userId: string): Promise<UtilityReading[]> {
-    const roomIds = new Set(this.tenantContracts(userId).map((c) => c.room_id));
-    return this.d.readings.filter((r) => roomIds.has(r.room_id)).sort((a, b) => b.period.localeCompare(a.period));
+    const contracts = this.tenantContracts(userId);
+    return this.d.readings.filter((r) => contracts.some((c) => c.room_id === r.room_id && r.period.slice(0, 7) >= c.start_date.slice(0, 7))).sort((a, b) => b.period.localeCompare(a.period));
   }
 
   async listTenantMaintenance(userId: string): Promise<MaintenanceListItem[]> {

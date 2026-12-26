@@ -13,31 +13,54 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { updateMaintenanceAction } from "@/lib/server/owner-actions";
 import { createMaintenanceRequestAction } from "@/lib/server/portal-actions";
 import { FormActions, FormDialog } from "./form-dialog";
+import { changedMaintenance } from "./maintenance-changes";
 import { numberOrNull, useActionForm } from "./use-action-form";
 
 type UpdateInput = z.input<typeof maintenanceUpdateSchema>;
 
-export function UpdateMaintenanceDialog({ requestId, currentStatus, employees }: { requestId: string; currentStatus: string; employees: Array<{ id: string; name: string }> }) {
+/** What is stored now: the form starts from it and sends only what the user changed. */
+export interface MaintenanceCurrent {
+  status: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  costAmount: number | null;
+  note: string | null;
+}
+
+interface UpdateProps {
+  requestId: string;
+  current: MaintenanceCurrent;
+  employees: Array<{ id: string; name: string }>;
+}
+
+export function UpdateMaintenanceDialog({ requestId, current, employees }: UpdateProps) {
   return (
     <FormDialog triggerLabel="Cập nhật" title="Cập nhật yêu cầu sửa chữa" variant="outline" triggerSize="sm" icon={false} size="sm">
-      {(close) => <MaintenanceUpdateForm requestId={requestId} currentStatus={currentStatus} employees={employees} onDone={close} />}
+      {(close) => <MaintenanceUpdateForm requestId={requestId} current={current} employees={employees} onDone={close} />}
     </FormDialog>
   );
 }
 
-function MaintenanceUpdateForm({ requestId, currentStatus, employees, onDone }: { requestId: string; currentStatus: string; employees: Array<{ id: string; name: string }>; onDone: () => void }) {
-  const next = currentStatus === "open" ? "assigned" : currentStatus === "assigned" ? "in_progress" : "resolved";
-  const { form, onSubmit, pending, errorOf } = useActionForm<UpdateInput, { id: string }>(maintenanceUpdateSchema, updateMaintenanceAction, {
+function MaintenanceUpdateForm({ requestId, current, employees, onDone }: UpdateProps & { onDone: () => void }) {
+  // "Mới" is not a choice here: nothing is selected until the user picks the next status
+  const status = current.status === "open" ? undefined : (current.status as UpdateInput["status"]);
+  // the person in charge may be locked, or not readable by this role: keep them selectable so saving never drops them
+  const people =
+    current.assigneeId && !employees.some((e) => e.id === current.assigneeId)
+      ? [{ id: current.assigneeId, name: current.assigneeName ?? "Người đang phụ trách" }, ...employees]
+      : employees;
+  const save = (v: UpdateInput) => updateMaintenanceAction(changedMaintenance(v, current));
+  const { form, onSubmit, pending, errorOf } = useActionForm<UpdateInput, { id: string }>(maintenanceUpdateSchema, save, {
     successMessage: "Đã cập nhật yêu cầu",
     onSuccess: onDone,
-    defaultValues: { requestId, status: next as UpdateInput["status"], assignedEmployeeId: employees[0]?.id ?? null },
+    defaultValues: { requestId, status, assignedEmployeeId: current.assigneeId, costAmount: current.costAmount, note: current.note ?? "" },
   });
   const r = form.register;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4">
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-foreground">
-          Trạng thái <span className="text-danger-strong">*</span>
+          Trạng thái{current.status === "open" ? <span className="font-normal text-muted-foreground-subtle"> (đang: {MAINTENANCE_STATUS.open.label})</span> : null}
         </legend>
         <div className="grid grid-cols-2 gap-2">
           {(["assigned", "in_progress", "resolved", "closed", "cancelled"] as const).map((st) => (
@@ -45,7 +68,7 @@ function MaintenanceUpdateForm({ requestId, currentStatus, employees, onDone }: 
               key={st}
               className="motion-press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 text-[14px] font-semibold has-checked:border-secondary has-checked:bg-secondary-soft has-checked:text-secondary-hover has-focus-visible:outline-2 has-focus-visible:outline-ring"
             >
-              <input type="radio" value={st} {...r("status")} className="sr-only" />
+              <input type="radio" value={st} {...r("status", { setValueAs: (v: string | null) => v || undefined })} className="sr-only" />
               <StatusIcon tone={MAINTENANCE_STATUS[st].tone} />
               {MAINTENANCE_STATUS[st].label}
             </label>
@@ -56,7 +79,7 @@ function MaintenanceUpdateForm({ requestId, currentStatus, employees, onDone }: 
       <FormField id="m-assignee" label="Người phụ trách" error={errorOf("assignedEmployeeId")}>
         <Select {...r("assignedEmployeeId", { setValueAs: (v: string) => (v ? v : null) })}>
           <option value="">Chưa phân công</option>
-          {employees.map((e) => (
+          {people.map((e) => (
             <option key={e.id} value={e.id}>
               {e.name}
             </option>
@@ -66,7 +89,7 @@ function MaintenanceUpdateForm({ requestId, currentStatus, employees, onDone }: 
       <FormField id="m-cost" label="Chi phí (đồng)" error={errorOf("costAmount")}>
         <Input type="number" step={1000} inputMode="numeric" {...r("costAmount", numberOrNull)} />
       </FormField>
-      <FormField id="m-note" label="Ghi chú" error={errorOf("note")}>
+      <FormField id="m-note" label="Ghi chú" hint="Người báo sửa chữa cũng đọc được ghi chú này" error={errorOf("note")}>
         <Textarea {...r("note")} />
       </FormField>
       <FormActions pending={pending} submitLabel="Lưu" onCancel={onDone} />
