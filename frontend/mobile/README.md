@@ -13,6 +13,7 @@ npm run dev:mobile                               # = expo start trong frontend/m
 - `EXPO_PUBLIC_DATA_MODE=demo`: dữ liệu mẫu, có banner "Chế độ demo", không ghi dữ liệu.
 - Chế độ thật: cần `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; quyền truy cập do RLS quyết định.
 - Camera/ảnh dùng module native có sẵn trong Expo Go của SDK 58; nếu thêm thư viện native khác cần development build.
+- Thông báo đẩy chỉ có trong bản cài thật (EAS build), không có trong Expo Go: xem `docs/PUSH_NOTIFICATIONS.md`.
 
 ## Kiểm tra
 

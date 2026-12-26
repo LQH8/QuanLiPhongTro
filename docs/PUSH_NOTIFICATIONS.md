@@ -1,7 +1,7 @@
-# Thông báo đẩy (Web Push)
+# Thông báo đẩy (web và app điện thoại)
 
-Thông báo hiện trên điện thoại hoặc máy tính kể cả khi không mở Homi. Dùng chuẩn Web Push của trình duyệt: không cần tài khoản
-Expo, Firebase hay Apple. Dùng được cho chủ nhà, quản lý, nhân viên, người thuê và quản trị.
+Thông báo hiện trên điện thoại hoặc máy tính kể cả khi không mở Homi. Bản web dùng chuẩn Web Push của trình duyệt, không cần tài khoản
+Expo, Firebase hay Apple; app điện thoại (người thuê) thì cần, xem mục *App điện thoại*. Bản web dùng được cho chủ nhà, quản lý, nhân viên, người thuê và quản trị.
 
 ## Luồng
 1. Người dùng bấm **Bật** trong chuông thông báo (`components/shared/push-toggle.tsx`). Trình duyệt cấp một địa chỉ nhận;
@@ -32,7 +32,22 @@ Thiếu bước 3: nút bật bị ẩn. Thiếu bước 4: thông báo chỉ đ
 ## Giới hạn
 - iPhone/iPad: iOS 16.4 trở lên và phải **Thêm vào MH chính**, mở Homi từ biểu tượng đó.
 - Trình duyệt nằm trong Zalo hoặc Facebook thường không hỗ trợ: mở bằng Chrome hoặc Safari.
-- App Expo chưa có thông báo đẩy riêng.
+
+## App điện thoại
+Dùng chung hàng đợi và route ở trên. App lấy mã Expo của máy (`src/lib/push.ts`) và lưu bằng `save_push_subscription(token, null, null)`;
+server gửi qua Expo (`sendToApp`). Expo đọc được nội dung, nên chỉ gửi tiêu đề chung và câu "Mở Homi để xem chi tiết.", không có số tiền hay tên.
+Biên nhận được kiểm tra ở lần gửi sau; máy đã gỡ app thì bị xóa khỏi danh sách.
+
+Nút **Bật** nằm ở tab Tài khoản và bị ẩn khi: chế độ demo, bản web, Expo Go, hoặc chưa có mã dự án EAS. Đăng xuất thì gỡ máy khỏi danh sách.
+
+Cài đặt (một lần, chạy trong `frontend/mobile`):
+1. Áp migration `20270102000100_push_mobile_app` và deploy web.
+2. Tạo tài khoản Expo, `npx eas-cli login`, rồi `npx eas-cli init` (ghi `extra.eas.projectId` vào `app.json`).
+3. Android: tạo dự án Firebase với package `vn.smarthost.app`, tải `google-services.json`, thêm `"googleServicesFile": "./google-services.json"`
+   vào `android` trong `app.json`; tạo khóa service account (FCM V1) và nạp bằng `npx eas-cli credentials`. Không commit khóa service account.
+4. iPhone: cần tài khoản Apple Developer trả phí; `eas-cli` tự tạo khóa đẩy khi build.
+5. Khai báo các biến `EXPO_PUBLIC_*` cho môi trường `preview` và `production` trên EAS (`npx eas-cli env:create`): bản build không đọc `.env` trên máy.
+6. `npx eas-cli build --profile preview --platform android` cho ra file APK để cài thử.
 
 ## Kiểm tra
 `scripts/lib/push-checks.mjs`, `push.test.ts`, `push-device.test.ts`, `push-worker.test.ts`, `push-toggle.test.tsx`, e2e `push.spec.ts`.

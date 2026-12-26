@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime } from "@smarthost/shared";
+import { formatDate, formatDateTime, SIGNATURE_METHOD_LABEL } from "@smarthost/shared";
 import type { ContractDocumentContent, ContractSignatureView } from "@smarthost/types";
 import { cn } from "@/lib/utils";
 
@@ -6,12 +6,6 @@ import { cn } from "@/lib/utils";
  * A contract document as printed (A4): national motto, title, parties, articles, signature block. The text comes only
  * from the stored snapshot (or an unsaved preview) — nothing here re-reads live records, so a reprint is identical.
  */
-const METHOD: Record<ContractSignatureView["method"], string> = {
-  in_app: "Đã ký bằng tài khoản Homi",
-  portal: "Đã xác nhận trong cổng người thuê",
-  paper: "Đã ký trên bản giấy",
-};
-
 function dateLine(place: string | null, iso: string) {
   const [y, m, d] = iso.split("-");
   return `${place ? `${place}, ` : ""}ngày ${d} tháng ${m} năm ${y}`;
@@ -25,7 +19,7 @@ function SignatureBox({ title, name, signature }: { title: string; name: string;
       <div className="grid min-h-24 place-items-center">
         {signature ? (
           <p className="rounded-lg border border-success/40 bg-success-soft px-3 py-2 text-[12px] text-success-strong print:border-black print:bg-transparent print:text-black">
-            {METHOD[signature.method]}
+            {SIGNATURE_METHOD_LABEL[signature.method]}
             <br />
             {formatDateTime(signature.signedAt)}
           </p>

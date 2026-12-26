@@ -10,6 +10,7 @@ import type {
   EmployeeStatus,
   InvoiceStatus,
   MaintenancePriority,
+  SignatureMethod,
   MaintenanceStatus,
   ViewingStatus,
   RoomStatus,
@@ -151,6 +152,13 @@ export const CRON_STATUS: Record<CronRunStatus, StatusMeta> = {
   running: { label: "Đang chạy", tone: "info" },
   succeeded: { label: "Thành công", tone: "success" },
   failed: { label: "Lỗi", tone: "danger" },
+};
+
+/** How a contract document was signed */
+export const SIGNATURE_METHOD_LABEL: Record<SignatureMethod, string> = {
+  in_app: "Đã ký bằng tài khoản Homi",
+  portal: "Đã xác nhận trong cổng người thuê",
+  paper: "Đã ký trên bản giấy",
 };
 
 export const CONTRACT_REQUEST_TYPE_LABEL: Record<ContractRequestType, string> = {

@@ -102,6 +102,31 @@ export async function runPushChecks(t) {
     assertEq(await queued(), 0, "all dropped");
   });
 
+  await check("push app: Expo tokens have no keys; receipts are handed out once, after 15 minutes", async () => {
+    const token = "ExponentPushToken[abcdefghij_KLMNOP-12345]";
+    await asUser(renter);
+    await one(`select public.save_push_subscription($1, null, null)`, [token]);
+    for (const [endpoint, key] of [["ExponentPushToken[short]", null], [`${token}x`, null], [token, KEY], [ep(20), null], ["https://exp.host/ExponentPushToken[abcdefghij]", null]]) {
+      await expectError(`select public.save_push_subscription($1, $2, $3)`, [endpoint, key, key && AUTH], "push_subscriptions_endpoint_check");
+    }
+    await expectError(`select public.save_push_tickets('[]')`, [], "permission denied");
+    await expectError(`select * from public.take_push_tickets()`, [], "permission denied");
+    const device = await one(`select id from public.push_subscriptions where endpoint = $1`, [token]);
+    const take = async () => {
+      await asServiceRole();
+      return (await db.query(`select * from public.take_push_tickets()`)).rows;
+    };
+    await asServiceRole();
+    await db.query(`select public.save_push_tickets($1)`, [JSON.stringify([{ ticket: "t-1", device }, { ticket: "t-2", device: u(9) }])]);
+    assertEq((await take()).length, 0, "too early");
+    await asSuperuser();
+    await db.query(`update private.push_tickets set created_at = now() - interval '16 minutes'`);
+    assertEq(JSON.stringify(await take()), JSON.stringify([{ ticket_id: "t-1", device_id: device }]), "ready");
+    assertEq((await take()).length, 0, "once");
+    await asUser(renter);
+    await db.query(`delete from public.push_subscriptions where endpoint = $1`, [token]);
+  });
+
   await check("push: a broken queue never undoes the notification; clients cannot reach queue functions", async () => {
     await asSuperuser();
     await db.query(`alter table private.push_queue rename to push_queue_off`);

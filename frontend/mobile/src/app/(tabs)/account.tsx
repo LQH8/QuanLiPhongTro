@@ -1,6 +1,6 @@
 import { router, type Href } from "expo-router";
 import { Bell, FileText, History, House, LogOut, MailOpen, UserRound, Zap } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import {
   AppText,
   Button,
@@ -16,6 +16,7 @@ import {
   type MotionPreference,
   type TileTone,
 } from "@/components";
+import { usePushSetting } from "@/hooks/use-push";
 import { isDemoMode } from "@/lib/env";
 import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/theme";
@@ -81,6 +82,27 @@ function MotionSetting() {
   );
 }
 
+/** Push notifications of this phone. Hidden where the app cannot receive them (demo, Expo Go). */
+function PushSetting() {
+  const { available, on, loading, change } = usePushSetting();
+  if (!available) return null;
+  const toggle = async () => {
+    const r = await change.mutateAsync(!on).catch(() => null);
+    if (!r?.ok) Alert.alert(on ? "Chưa tắt được" : "Chưa bật được", r?.error.message ?? "Vui lòng thử lại.");
+  };
+  return (
+    <>
+      <SectionHeader title="Thông báo" />
+      <Plate style={styles.push}>
+        <AppText variant="body" style={{ flex: 1 }}>
+          {on ? "Thông báo mới sẽ hiện trên máy này, kể cả khi không mở Homi." : "Nhận thông báo ngay trên máy này, kể cả khi không mở Homi."}
+        </AppText>
+        <Button title={on ? "Tắt" : "Bật"} size="sm" variant={on ? "outline" : "primary"} loading={loading || change.isPending} onPress={() => void toggle()} />
+      </Plate>
+    </>
+  );
+}
+
 export default function Account() {
   const { user, signOut } = useAuth();
   const { colors, radius } = useTheme();
@@ -114,6 +136,7 @@ export default function Account() {
           />
         ))}
       </Plate>
+      <PushSetting />
       <SectionHeader title="Giao diện" />
       <MotionSetting />
       <Button
@@ -129,6 +152,7 @@ export default function Account() {
 
 const styles = StyleSheet.create({
   setting: { gap: 12 },
+  push: { flexDirection: "row", alignItems: "center", gap: 12 },
   segment: { flexDirection: "row", padding: 4, gap: 4 },
   option: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1 },
   profile: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18 },

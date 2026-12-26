@@ -80,6 +80,7 @@
 | `notifications` | Thông báo in-app/email/push/Zalo (outbox); người nhận chỉ được sửa `read_at`, `status` |
 | `push_subscriptions` | (20270101000100) Trình duyệt / điện thoại đã bật thông báo đẩy. Cách ly theo `user_id`, không có `owner_id` (nhân viên có thể làm cho nhiều chủ nhà). `endpoint` chỉ nhận máy chủ của Google, Mozilla, Apple, Microsoft; client không đọc được `p256dh`, `auth`; tối đa 10 thiết bị/người |
 | `private.push_queue` | (20270101000100) Thông báo chờ đẩy; trigger `queue_push` ghi, client không truy cập được. Xem `docs/PUSH_NOTIFICATIONS.md` |
+| `private.push_tickets` | (20270102000100) Biên nhận Expo chờ kiểm tra; client không truy cập được. Dòng app trong `push_subscriptions` có `endpoint` = `ExponentPushToken[...]`, `p256dh` và `auth` để trống |
 | `audit_logs` | Nhật ký bất biến cho `invoices`, `payments`, `rental_contracts`, `bank_accounts` (trigger) |
 | `ai_conversations`, `ai_messages` | Lượt dùng trợ lý AI (20261226000200): mỗi câu hỏi phía chủ nhà = 1 dòng `user` (đếm hạn mức) + 1 dòng `assistant` (mang `tokens_in`/`tokens_out`); **không lưu nội dung** (`content = ''`); 1 cuộc trò chuyện / người / tháng. Client chỉ đọc của chính mình; mọi ghi qua `record_ai_usage` (đã thu hồi INSERT/UPDATE/DELETE, xóa lịch sử không reset được hạn mức) |
 
@@ -175,6 +176,7 @@ Lỗi nghiệp vụ: `errcode P0001` + message là mã ổn định; thiếu quy
 | `my_workplaces()` | người dùng đăng nhập | (20261231000300) các chủ nhà mà mình đang làm việc: tên, vai trò, có bị khóa không. Web dùng để chọn nơi làm việc (cookie `homi_workplace`), quyền vẫn do RLS quyết định |
 | `save_push_subscription(endpoint, p256dh, auth)` | người dùng đăng nhập | (20270101000100) lưu thiết bị nhận thông báo đẩy cho chính mình |
 | `claim_push_batch(limit)`, `finish_push_batch(done, gone)` | service role | (20270101000100) lấy và kết thúc một lô thông báo đẩy |
+| `save_push_tickets(jsonb)`, `take_push_tickets()` | service role | (20270102000100) giữ và lấy biên nhận của Expo để gỡ máy đã xóa app |
 | `save_room_services(room, services jsonb)` | OWNER, MANAGER | (20261231000100) thay toàn bộ dịch vụ đang bật của một phòng (≤ 20, không trùng, không phải điện/nước); `unit_price_amount` null = theo bảng giá; audit `room_services.save` |
 | `set_utility_rate(owner, property?, type, model, price?, tiers?, effective_from)` | OWNER, MANAGER | bậc thang kiểm bằng `private.valid_utility_tiers` (liên tục từ 0, số nguyên, chỉ bậc cuối mở, 1–10 bậc — `INVALID_TIERS`); cùng ngày bắt đầu → cập nhật tại chỗ, khác → đóng giá cũ (`effective_to = effective_from` mới) rồi thêm dòng mới; giá cũ giữ cho kỳ trước; audit `utility_rates.set` |
 | `save_services(owner, services jsonb, apply_to_all_rooms)` | OWNER, MANAGER | upsert theo `(owner_id, code)`, chỉ `fixed`/`per_person`; tùy chọn gắn vào mọi phòng (`room_services`, không ghi đè giá riêng); audit `services.save` |
@@ -268,6 +270,7 @@ Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST 
 | `20261231000200_renter_history_notices` | `my_contract_rooms()`, `remind_due_invoices()`; `private.my_room_periods()` gồm cả phòng đã rời; policy `maintenance_photos_select` (người thuê chỉ mở ảnh của yêu cầu mình gửi); trigger `notify_cotenants`, `notify_repair_progress` — **đã áp lên Homi (2026-12-26)** |
 | `20261231000300_room_qr_check_workplaces` | `room_qr_is_valid(text)` (cấp cho `anon`), `my_workplaces()`. **đã áp lên Homi (2026-12-26)**; web chạy được khi thiếu (mã QR coi là hợp lệ, nhân viên ở nơi làm việc đầu tiên) |
 | `20270101000100_push_notifications` | bảng `push_subscriptions`, `private.push_queue`; `save_push_subscription`, `claim_push_batch`, `finish_push_batch`; trigger `queue_push`; bật extension `pg_net`. **đã áp lên Homi (2026-12-26)**; web chạy được khi thiếu (nút bật bị ẩn) |
+| `20270102000100_push_mobile_app` | `push_subscriptions` nhận thêm mã Expo của app điện thoại (`p256dh`, `auth` được trống); `private.push_tickets`; `save_push_tickets`, `take_push_tickets`. **CHƯA áp lên Homi, chờ duyệt** |
 
 Quy tắc:
 1. Không sửa migration đã áp dụng ở môi trường dùng chung — viết migration mới (`npm run supabase -- migration new <ten>`).

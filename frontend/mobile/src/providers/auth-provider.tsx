@@ -5,6 +5,7 @@ import { DEMO_IDS } from "@smarthost/api-client";
 import type { SignInInput, SignUpInput } from "@smarthost/schemas";
 import type { ActionResult } from "@smarthost/types";
 import { isDemoMode, isSupabaseConfigured } from "@/lib/env";
+import { forgetPushOnSignOut } from "@/lib/push";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { supabase } from "@/lib/supabase";
 
@@ -123,7 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (isDemoMode) await AsyncStorage.removeItem(STORAGE_KEYS.demoSession);
-    else if (supabase) await supabase.auth.signOut();
+    else if (supabase) {
+      await forgetPushOnSignOut();
+      await supabase.auth.signOut();
+    }
     setUser(null);
     setStatus("signedOut");
   }, []);

@@ -56,6 +56,7 @@ const sections: LegalSection[] = [
           <li><strong>Google Gemini hoặc Anthropic Claude:</strong> trả lời câu hỏi cho trợ lý AI và đọc số từ ảnh đồng hồ. Khi chủ nhà hỏi trợ lý, câu hỏi và dữ liệu cần để trả lời, có thể gồm tên người thuê, số phòng và số tiền nợ, được gửi tới dịch vụ này.</li>
           <li><strong>SePay:</strong> báo giao dịch chuyển khoản vào tài khoản của chủ nhà, khi chủ nhà bật.</li>
           <li><strong>Google, Apple, Mozilla hoặc Microsoft (tùy trình duyệt):</strong> chuyển thông báo tới thiết bị của bạn, chỉ khi bạn bấm bật. Nội dung được mã hóa, các dịch vụ này không đọc được.</li>
+          <li><strong>Expo, cùng Google hoặc Apple (ứng dụng điện thoại Homi):</strong> chuyển thông báo tới ứng dụng, chỉ khi bạn bấm bật. Homi chỉ gửi tiêu đề chung, không kèm số tiền hay tên người; chi tiết chỉ hiện khi bạn mở ứng dụng.</li>
         </ul>
       </>
     ),

@@ -5,6 +5,9 @@ const PUSH_ENDPOINT = /^https:\/\/(fcm\.googleapis\.com|jmt17\.google\.com|([a-z
 
 export const pushEndpointSchema = z.string().max(1000).regex(PUSH_ENDPOINT, "Trình duyệt này chưa được hỗ trợ");
 
+/** Token of the installed mobile app (Expo push service). */
+export const expoPushTokenSchema = z.string().regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,100}\]$/);
+
 export const pushDeviceSchema = z.object({
   endpoint: pushEndpointSchema,
   p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}=?$/),

@@ -1,15 +1,20 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Plus } from "lucide-react-native";
+import { Plus, Star } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { formatRelative, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS } from "@smarthost/shared";
-import { AppText, Button, EmptyState, FadeIn, IconTile, MAINTENANCE_CATEGORY_LOOK, Plate, QueryView, Screen, StatusBadge } from "@/components";
-import { useRepairPhotoUrls, useTenantMaintenance } from "@/hooks/use-tenant";
+import { AppText, Button, EmptyState, FadeIn, IconTile, MAINTENANCE_CATEGORY_LOOK, Plate, QueryView, RatingStars, Screen, StatusBadge } from "@/components";
+import { useRepairPhotoUrls, useTenantHome, useTenantMaintenance } from "@/hooks/use-tenant";
+import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/theme";
+
+const DONE = new Set(["resolved", "closed"]);
 
 export default function Maintenance() {
   const query = useTenantMaintenance();
   const photos = useRepairPhotoUrls((query.data ?? []).flatMap((m) => m.photo_paths));
+  const { user } = useAuth();
+  const myTenantId = useTenantHome().data?.tenant.id;
   const { colors, radius } = useTheme();
   return (
     <Screen
@@ -65,6 +70,19 @@ export default function Maintenance() {
                         <StatusBadge meta={MAINTENANCE_STATUS[m.status]} />
                         {urgent ? <StatusBadge meta={MAINTENANCE_PRIORITY[m.priority]} /> : null}
                       </View>
+                      {m.rating ? (
+                        <RatingStars rating={m.rating} />
+                      ) : DONE.has(m.status) && (m.tenant_id === myTenantId || m.reported_by === user?.id) ? (
+                        <Button
+                          title="Đánh giá"
+                          accessibilityLabel={`Đánh giá sửa chữa: ${m.title}`}
+                          size="sm"
+                          variant="outline"
+                          icon={<Star size={16} strokeWidth={2} color={colors.warningStrong} />}
+                          style={{ alignSelf: "flex-start", marginTop: 4 }}
+                          onPress={() => router.push({ pathname: "/rate-repair", params: { id: m.id } })}
+                        />
+                      ) : null}
                     </View>
                   </FadeIn>
                 );

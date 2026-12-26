@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BrandSplash, MotionPreferenceProvider } from "@/components";
+import { usePushNotifications } from "@/hooks/use-push";
 import { AppProviders } from "@/providers/app-providers";
 import { useAuth } from "@/providers/auth-provider";
 import { fontFiles, fonts, useTheme } from "@/theme";
@@ -50,6 +51,7 @@ function RootNavigator() {
     const inAuthGroup = segments[0] === "(auth)";
     if (signedIn && inAuthGroup) router.replace("/home");
   }, [status, signedIn, segments, router]);
+  usePushNotifications();
   const base = scheme === "dark" ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...base,
@@ -83,6 +85,9 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="room" options={{ title: "Phòng đang thuê" }} />
           <Stack.Screen name="contract" options={{ title: "Hợp đồng thuê" }} />
+          <Stack.Screen name="contract-document" options={{ title: "Văn bản hợp đồng" }} />
+          <Stack.Screen name="contract-request" options={({ route }) => ({ title: (route.params as { type?: string } | undefined)?.type === "move_out" ? "Báo chuyển đi" : "Yêu cầu gia hạn", presentation: "modal" })} />
+          <Stack.Screen name="rate-repair" options={{ title: "Đánh giá sửa chữa", presentation: "modal" }} />
           <Stack.Screen name="invoice/[id]" options={{ title: "Chi tiết hóa đơn" }} />
           <Stack.Screen name="pay/[id]" options={{ title: "Thanh toán" }} />
           <Stack.Screen name="transactions" options={{ title: "Lịch sử giao dịch" }} />

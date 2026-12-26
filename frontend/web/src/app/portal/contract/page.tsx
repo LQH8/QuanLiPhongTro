@@ -12,6 +12,7 @@ import { ContractRequestDialog } from "@/components/portal/contract-request-dial
 import { FilterChips } from "@/components/owner/filter-chips";
 import { sp, tenantContext, type SearchParams } from "@/lib/page";
 import { tenantHandoversAction } from "@/lib/server/handover-actions";
+import type { ContractDocumentView } from "@smarthost/types";
 import { contractDocumentsAction } from "@/lib/server/contract-doc-actions";
 import { ContractSignForm } from "@/components/portal/contract-sign-form";
 import { AmendmentAnswer } from "@/components/portal/amendment-answer";
@@ -28,7 +29,10 @@ export default async function PortalContractPage({ searchParams }: { searchParam
   const c = contracts.find((x) => x.id === wanted) ?? contracts[0];
   if (!c) return <EmptyState icon={FileSignature} title="Chưa có hợp đồng" description="Khi chủ nhà tạo hợp đồng cho bạn, bạn sẽ xem được thời hạn và điều khoản ở đây." />;
   const living = c.status === "active" && !c.leftAt;
-  const signed = living && c.signed_at;
+  const docs = await contractDocumentsAction({ contractId: c.id });
+  const doc = docs.ok ? docs.data.find((d) => d.kind === "contract") : undefined;
+  // signed_at stays from an earlier version (or from before documents existed): the newest document decides when there is one
+  const signed = living && docs.ok && (doc ? doc.fullySigned : !!c.signed_at);
   const lapsed = living && c.daysUntilEnd < 0;
   const expiring = living && c.daysUntilEnd <= 30;
   const mine = requests.filter((r) => r.contract_id === c.id);
@@ -141,7 +145,7 @@ export default async function PortalContractPage({ searchParams }: { searchParam
 
         {living ? <AmendmentCard contractId={c.id} primary={c.primary_tenant_id} userId={user.id} /> : null}
 
-        <ContractDocumentCard contractId={c.id} userId={user.id} canSign={living} />
+        <ContractDocumentCard doc={doc} userId={user.id} canSign={living} />
 
         <HandoverCard contractId={c.id} />
 
@@ -196,9 +200,7 @@ async function HandoverCard({ contractId }: { contractId: string }) {
 }
 
 /** Văn bản hợp đồng the landlord issued: read it, print it, and sign it with this account. */
-async function ContractDocumentCard({ contractId, userId, canSign }: { contractId: string; userId: string; canSign: boolean }) {
-  const r = await contractDocumentsAction({ contractId });
-  const doc = r.ok ? r.data.find((d) => d.kind === "contract") : undefined;
+async function ContractDocumentCard({ doc, userId, canSign }: { doc: ContractDocumentView | undefined; userId: string; canSign: boolean }) {
   if (!doc) {
     return (
       <Card>
@@ -231,7 +233,7 @@ async function ContractDocumentCard({ contractId, userId, canSign }: { contractI
           <li>Bên cho thuê: {ownerSigned ? "đã ký" : "chưa ký"}</li>
           <li>Bạn: {mySignature ? `đã ký ${formatDate(mySignature.signedAt)}` : "chưa ký"}</li>
         </ul>
-        <Link href={`/print/contract/${contractId}?doc=${doc.id}`} className={buttonVariants({ variant: "secondary" })}>
+        <Link href={`/print/contract/${doc.contractId}?doc=${doc.id}`} className={buttonVariants({ variant: "secondary" })}>
           <ScrollText aria-hidden /> Đọc toàn văn hợp đồng
         </Link>
         {!mySignature && canSign ? (

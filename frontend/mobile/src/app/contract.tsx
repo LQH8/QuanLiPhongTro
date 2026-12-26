@@ -1,11 +1,11 @@
-import * as Linking from "expo-linking";
 import { useLocalSearchParams } from "expo-router";
-import { CalendarClock, ExternalLink, FileText, PiggyBank } from "lucide-react-native";
+import { CalendarClock, FileText, PiggyBank } from "lucide-react-native";
 import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { CONTRACT_STATUS, currentRent, formatDate } from "@smarthost/shared";
-import { AppText, Button, ChoiceChips, EmptyState, IconTile, InfoRow, MoneyText, Plate, ProgressFill, QueryView, Screen, SectionHeader, StatusBadge, VerifiedBadge } from "@/components";
-import { env } from "@/lib/env";
+import { AppText, ChoiceChips, ContractPapersSection, ContractRequestsSection, EmptyState, HandoverSection, IconTile, InfoRow, MoneyText, Plate, ProgressFill, QueryView, Screen, SectionHeader, StatusBadge, VerifiedBadge } from "@/components";
+import type { TenantContract } from "@smarthost/types";
+import { useContractPapers } from "@/hooks/use-contract-documents";
 import { useTenantContracts } from "@/hooks/use-tenant";
 import { useTheme } from "@/theme";
 
@@ -17,29 +17,22 @@ function elapsedRatio(start: string, end: string) {
   return Math.max(0, Math.min(1, (Date.now() - s) / (e - s)));
 }
 
-/** Reading and signing the contract document happen on the website (same account). */
-async function openOnWeb(contractId: string) {
-  try {
-    await Linking.openURL(`${env.webUrl.replace(/\/$/, "")}/portal/contract?c=${contractId}`);
-  } catch {
-    Alert.alert("Không mở được trình duyệt", "Mở trang web Homi và đăng nhập cùng tài khoản để đọc và ký hợp đồng.");
-  }
-}
-
 export default function ContractScreen() {
   const query = useTenantContracts();
   const { c: wanted } = useLocalSearchParams<{ c?: string }>();
   const [picked, setPicked] = useState<string | null>(null);
   const { colors, radius } = useTheme();
+  const pick = (list: TenantContract[] | undefined) => list?.find((x) => x.id === (picked ?? wanted)) ?? list?.[0];
+  const papers = useContractPapers(pick(query.data)?.id);
   return (
-    <Screen refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
+    <Screen refreshing={query.isRefetching} onRefresh={() => void Promise.all([query.refetch(), papers.refetch()])}>
       <QueryView query={query}>
         {(contracts) => {
-          const c = contracts.find((x) => x.id === (picked ?? wanted)) ?? contracts[0];
+          const c = pick(contracts);
           if (!c) return <EmptyState title="Chưa có hợp đồng" description="Hợp đồng thuê sẽ hiện ở đây sau khi chủ nhà mời bạn vào phòng." />;
-          // verified only when the system holds a signature date on an active contract
           const living = c.status === "active" && !c.leftAt;
-          const signedActive = living && !!c.signed_at;
+          // signed_at stays from an earlier version (or from before documents existed): the newest document decides when there is one
+          const signedActive = living && !!papers.data && (papers.data.document ? papers.data.document.fullySigned : !!c.signed_at);
           const expiring = living && c.daysUntilEnd >= 0 && c.daysUntilEnd <= 30;
           return (
             <>
@@ -78,20 +71,9 @@ export default function ContractScreen() {
                 {c.leftAt && c.status === "active" ? (
                   <AppText variant="body">Bạn đã rời phòng này ngày {formatDate(c.leftAt)}. Hợp đồng vẫn hiệu lực với những người còn ở.</AppText>
                 ) : null}
-                {env.webUrl ? (
-                  <Button
-                    title={living ? "Đọc và ký hợp đồng trên web" : "Xem văn bản trên web"}
-                    variant="secondary"
-                    fullWidth
-                    icon={<ExternalLink size={18} strokeWidth={2} color={colors.brandStrong} />}
-                    onPress={() => void openOnWeb(c.id)}
-                  />
-                ) : (
-                  <AppText variant="caption" tone="muted">
-                    Để đọc và ký văn bản hợp đồng, mở trang web Homi và đăng nhập cùng tài khoản.
-                  </AppText>
-                )}
               </Plate>
+
+              <ContractPapersSection contractId={c.id} primaryTenantId={c.primary_tenant_id} canSign={living} />
 
               {living ? (
                 <Plate style={styles.term}>
@@ -119,12 +101,14 @@ export default function ContractScreen() {
                   {expiring ? (
                     <View style={[styles.tip, { backgroundColor: colors.coralSoft, borderRadius: radius.md }]}>
                       <AppText variant="caption" tone="coral">
-                        Liên hệ chủ nhà nếu bạn muốn gia hạn hợp đồng.
+                        Muốn ở tiếp? Gửi yêu cầu gia hạn cho chủ nhà ngay bên dưới.
                       </AppText>
                     </View>
                   ) : null}
                 </Plate>
               ) : null}
+
+              <ContractRequestsSection contractId={c.id} living={living} />
 
               <SectionHeader title="Thời hạn" />
               <Plate style={styles.rows}>
@@ -149,6 +133,8 @@ export default function ContractScreen() {
                 <InfoRow label="Ngày lập hóa đơn" value={`Ngày ${c.billing_day}`} divider />
                 <InfoRow label="Hạn đóng" value={`${c.payment_due_days} ngày`} divider />
               </Plate>
+
+              <HandoverSection contractId={c.id} />
 
               {c.terms ? (
                 <>

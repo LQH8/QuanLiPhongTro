@@ -1,4 +1,4 @@
-import { router, type Href } from "expo-router";
+import { router } from "expo-router";
 import { Bell, BellRing, ChevronRight } from "lucide-react-native";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { formatRelative, notificationTarget } from "@smarthost/shared";
@@ -6,15 +6,10 @@ import type { Notification } from "@smarthost/types";
 import { AppText, EmptyState, FadeIn, IconTile, Plate, QueryView, Screen } from "@/components";
 import { useNotifications } from "@/hooks/use-tenant";
 import { useMarkNotificationRead } from "@/hooks/use-tenant-mutations";
+import { notificationHref } from "@/lib/notification-href";
 import { useTheme } from "@/theme";
 
-/** Screen a notification opens in the renter app; null = nothing to open. */
-function hrefOf(n: Pick<Notification, "type" | "data">): Href | null {
-  const t = notificationTarget(n);
-  if (t?.screen === "invoice") return t.id ? { pathname: "/invoice/[id]", params: { id: t.id } } : "/invoices";
-  if (t?.screen === "contract") return t.id ? { pathname: "/contract", params: { c: t.id } } : "/contract";
-  return t?.screen === "maintenance" ? "/maintenance" : null;
-}
+const hrefOf = (n: Notification) => notificationHref(notificationTarget(n));
 
 export default function Notifications() {
   const query = useNotifications();

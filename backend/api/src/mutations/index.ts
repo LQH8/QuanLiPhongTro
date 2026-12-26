@@ -27,6 +27,7 @@ import {
   contractInputSchema,
   employeeInviteSchema,
   confirmReadingsSchema,
+  expoPushTokenSchema,
   generateInvoicesSchema,
   issueInvoiceSchema,
   issueInvoicesSchema,
@@ -902,6 +903,13 @@ export async function savePushDevice(c: Client, input: PushDeviceInput): Promise
   const p = parse(pushDeviceSchema, input);
   if (!p.ok) return p.error;
   return idResult(c.rpc("save_push_subscription", { p_endpoint: p.data.endpoint, p_p256dh: p.data.p256dh, p_auth: p.data.auth }));
+}
+
+/** The installed mobile app receives push notifications for the signed-in renter. */
+export async function saveAppPushToken(c: Client, token: string): Promise<ActionResult<Id>> {
+  const p = parse(expoPushTokenSchema, token);
+  if (!p.ok) return p.error;
+  return idResult(c.rpc("save_push_subscription", { p_endpoint: p.data, p_p256dh: null, p_auth: null }));
 }
 
 /** Own devices only (RLS). Already gone counts as done. */
