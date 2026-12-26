@@ -10,6 +10,7 @@ const auth = {
   signOut: vi.fn(),
   resetPasswordForEmail: vi.fn(),
 };
+const deleted = vi.fn();
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (k: string) => (jar.has(k) ? { name: k, value: jar.get(k) } : undefined),
@@ -22,7 +23,10 @@ vi.mock("@/lib/env", () => ({ isDemoMode: () => false, serverEnv: () => ({ SITE_
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth,
-    from: () => ({ select: () => ({ eq: async () => ({ data: [{ role: "OWNER" }] }) }) }),
+    from: (table: string) => ({
+      select: () => ({ eq: async () => ({ data: [{ role: "OWNER" }] }) }),
+      delete: () => ({ eq: async (column: string, value: string) => (deleted(table, column, value), { error: null }) }),
+    }),
   }),
 }));
 vi.mock("@/lib/observability/auth-events", () => ({ recordAuthEvent: vi.fn() }));
@@ -63,6 +67,8 @@ describe("forgot password, end to end", () => {
     expect(await resetPasswordAction(good)).toEqual({ ok: true, data: { redirectTo: "/dashboard" } });
     expect(auth.updateUser).toHaveBeenCalledWith({ password: good.password });
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "others" });
+    // a lost phone stops receiving this account's notifications
+    expect(deleted).toHaveBeenCalledWith("push_subscriptions", "user_id", "u1");
     // the marker is single use
     expect(await resetPasswordAction(good)).toMatchObject({ ok: false, error: { code: "UNAUTHENTICATED" } });
   });

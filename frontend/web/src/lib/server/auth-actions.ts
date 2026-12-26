@@ -16,6 +16,7 @@ import { recordAuthEvent } from "@/lib/observability/auth-events";
 import { RATE_LIMITS, hashKey, rateLimitAll } from "@/lib/observability/rate-limit";
 import { getClientIp } from "@/lib/observability/request-context";
 import { logger } from "@/lib/observability/logger";
+import { forgetPushDevice } from "./push-device";
 
 function tooMany(retryAfterSeconds: number) {
   const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
@@ -37,6 +38,7 @@ export async function signOutAction(): Promise<void> {
   } else {
     const supabase = await createSupabaseServerClient();
     const { data } = (await supabase?.auth.getUser()) ?? { data: { user: null } };
+    await forgetPushDevice(supabase);
     await supabase?.auth.signOut();
     await recordAuthEvent("logout", { userId: data.user?.id ?? null });
   }
@@ -150,6 +152,9 @@ export async function resetPasswordAction(input: unknown): Promise<ActionResult<
   jar.delete(RECOVERY_COOKIE);
   // whoever else was signed in with the old password is signed out
   await supabase.auth.signOut({ scope: "others" });
+  // … and their phones stop receiving this account's notifications
+  const push = await supabase.from("push_subscriptions").delete().eq("user_id", data.user.id);
+  if (push.error) logger.warn("push.clear_devices_failed", { code: push.error.code });
   await recordAuthEvent("password_changed", { userId: data.user.id, email: data.user.email ?? null });
   const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", data.user.id);
   return ok({ redirectTo: homePathFor(((roles ?? []) as Array<{ role: AppRole }>).map((r) => r.role)) });

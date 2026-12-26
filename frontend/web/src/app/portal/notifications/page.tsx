@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Stagger } from "@/components/motion/stagger";
 import { IconTile, type TileTone } from "@/components/ui/icon-tile";
 import { EmptyState } from "@/components/ui/states";
+import { PushToggle } from "@/components/shared/push-toggle";
 import { PortalTitle } from "@/components/portal/portal-ui";
 import { notificationHref } from "@/lib/notification-link";
 import { MarkReadButton, NotificationLink } from "./mark-read-button";
@@ -30,6 +31,7 @@ export default async function PortalNotificationsPage() {
     <>
       <PortalTitle title="Thông báo" icon={Bell} tone="amber" sub={unread ? `${unread} chưa đọc` : items.length ? "Bạn đã đọc hết" : undefined} />
       <Card>
+        <PushToggle className="border-b border-border" />
         {items.length === 0 ? (
           <EmptyState icon={Bell} title="Không có thông báo" description="Hóa đơn mới, nhắc hạn đóng tiền và tiến độ sửa chữa sẽ hiện ở đây." />
         ) : (

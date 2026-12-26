@@ -620,6 +620,14 @@ export interface Notification {
   created_at: ISODateTime;
 }
 
+/** A browser / phone that turned push notifications on. The keys (p256dh, auth) are never readable by clients. */
+export interface PushSubscriptionRow {
+  id: UUID;
+  user_id: UUID;
+  endpoint: string;
+  created_at: ISODateTime;
+}
+
 export interface OwnerVerification extends OwnedRow {
   status: VerificationStatus;
   business_name: string | null;

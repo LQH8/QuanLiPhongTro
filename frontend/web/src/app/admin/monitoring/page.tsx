@@ -19,6 +19,7 @@ const RANGES = [1, 7, 30] as const;
 const CRON_LABEL: Record<string, string> = {
   "mark-overdue": "Đánh dấu hóa đơn quá hạn",
   "remind-due-invoices": "Nhắc hóa đơn sắp đến hạn và quá hạn",
+  "send-push": "Gửi thông báo đẩy còn chờ",
   "purge-viewing-requests": "Xóa thông tin khách xem phòng quá 180 ngày",
   "activate-contracts": "Chuyển phòng đã cọc sang đang thuê",
 };

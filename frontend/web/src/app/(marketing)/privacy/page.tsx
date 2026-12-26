@@ -17,6 +17,7 @@ const sections: LegalSection[] = [
         <li><strong>Hóa đơn và thanh toán:</strong> số tiền, chỉ số điện nước, thông tin giao dịch chuyển khoản.</li>
         <li><strong>Ảnh và chữ ký:</strong> ảnh đồng hồ, ảnh sự cố, ảnh bàn giao phòng, chữ ký trên hợp đồng và biên bản.</li>
         <li><strong>Người hẹn xem phòng:</strong> tên, số điện thoại, giờ muốn xem.</li>
+        <li><strong>Thiết bị nhận thông báo:</strong> địa chỉ nhận thông báo của trình duyệt, khi bạn bật. Tắt thông báo, đăng xuất hoặc đặt lại mật khẩu thì địa chỉ này bị xóa.</li>
         <li><strong>Nhật ký:</strong> ai đã làm gì, lúc nào, địa chỉ mạng và loại trình duyệt, để tra lại khi có tranh chấp hoặc sự cố.</li>
       </ul>
     ),
@@ -54,6 +55,7 @@ const sections: LegalSection[] = [
           <li><strong>Vercel:</strong> chạy trang web.</li>
           <li><strong>Google Gemini hoặc Anthropic Claude:</strong> trả lời câu hỏi cho trợ lý AI và đọc số từ ảnh đồng hồ. Khi chủ nhà hỏi trợ lý, câu hỏi và dữ liệu cần để trả lời, có thể gồm tên người thuê, số phòng và số tiền nợ, được gửi tới dịch vụ này.</li>
           <li><strong>SePay:</strong> báo giao dịch chuyển khoản vào tài khoản của chủ nhà, khi chủ nhà bật.</li>
+          <li><strong>Google, Apple, Mozilla hoặc Microsoft (tùy trình duyệt):</strong> chuyển thông báo tới thiết bị của bạn, chỉ khi bạn bấm bật. Nội dung được mã hóa, các dịch vụ này không đọc được.</li>
         </ul>
       </>
     ),

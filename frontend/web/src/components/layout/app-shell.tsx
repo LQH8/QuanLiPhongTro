@@ -20,6 +20,7 @@ import { PillIndicator, usePill } from "@/components/motion/pill";
 import { signOutAction } from "@/lib/server/auth-actions";
 import { switchWorkplaceAction } from "@/lib/server/workplace-actions";
 import { markNotificationReadAction } from "@/lib/server/portal-actions";
+import { PushToggle } from "@/components/shared/push-toggle";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { NavItem } from "./nav";
 import { Logo } from "./logo";
@@ -197,6 +198,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
               })}
             </ul>
           )}
+          <PushToggle className="border-t border-border" />
           {href ? (
             <Link href={href} className="flex items-center justify-center gap-1 border-t border-border px-5 py-3 text-sm font-semibold text-secondary hover:bg-surface-muted">
               Xem tất cả <ChevronRight className="size-4" aria-hidden />

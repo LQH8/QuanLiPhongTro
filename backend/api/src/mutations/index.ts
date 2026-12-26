@@ -34,6 +34,7 @@ import {
   maintenanceUpdateSchema,
   ownerVerificationSchema,
   propertyInputSchema,
+  pushDeviceSchema,
   reviewVerificationSchema,
   roomCreateSchema,
   roomInputSchema,
@@ -50,6 +51,7 @@ import {
   type EmployeeInviteInput,
   type MaintenanceRequestInput,
   type PropertyInput,
+  type PushDeviceInput,
   type RoomCreateInput,
   type RoomInput,
   type TenantInput,
@@ -893,6 +895,19 @@ export async function markNotificationRead(c: Client, notificationId: string): P
       .select("id")
       .maybeSingle(),
   );
+}
+
+/** This browser / phone receives push notifications for the signed-in person (the DB takes the user from the session). */
+export async function savePushDevice(c: Client, input: PushDeviceInput): Promise<ActionResult<Id>> {
+  const p = parse(pushDeviceSchema, input);
+  if (!p.ok) return p.error;
+  return idResult(c.rpc("save_push_subscription", { p_endpoint: p.data.endpoint, p_p256dh: p.data.p256dh, p_auth: p.data.auth }));
+}
+
+/** Own devices only (RLS). Already gone counts as done. */
+export async function removePushDevice(c: Client, endpoint: string): Promise<ActionResult<null>> {
+  const r = await run(c.from("push_subscriptions").delete().eq("endpoint", endpoint).select("id"));
+  return r.ok ? ok(null) : r.error;
 }
 
 // ── owner verification (platform) ──────────────────────────────────────────

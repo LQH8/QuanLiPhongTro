@@ -102,6 +102,10 @@ Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared /
 | `GET /api/cron/mark-overdue` | 01:00 hằng ngày | `activate_started_contracts` → `purge_old_viewing_requests` → `mark_overdue_invoices()` → `remind_due_invoices()`; mỗi bước ghi một dòng `cron_runs`, bước phụ lỗi không chặn bước chính |
 Header bắt buộc `Authorization: Bearer <CRON_SECRET>`; sai → 401. Trả `{ ok, processed }`.
 
+`mark-overdue` còn có bước cuối `send-push`: gửi thông báo đẩy còn chờ.
+
+`POST /api/push/dispatch`: database gọi khi có thông báo mới. `Authorization: Bearer <PUSH_DISPATCH_SECRET>`; sai → 401, chưa cấu hình → 503, đúng → 202 rồi gửi sau khi trả lời. Xem `PUSH_NOTIFICATIONS.md`.
+
 ### 4.3 `/r/[token]` (trang công khai)
 Gọi `room_qr_is_valid(sha256(token))`: mã không có thật, đã hủy hoặc của phòng ngừng sử dụng → “Mã QR không hợp lệ”. Trang không hiện phòng hay tên người; mọi nút đi qua đăng nhập. Không tra được (demo, lỗi DB) thì coi là hợp lệ.
 

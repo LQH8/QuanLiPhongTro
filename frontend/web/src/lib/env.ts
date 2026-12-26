@@ -26,6 +26,11 @@ export const serverEnvSchema = z.object({
   OCR_ENGINE: z.preprocess(emptyToUndefined, z.enum(["ai", "fake", "off"]).default("ai")),
   /** Canonical public URL (https://…) baked into printed QR stickers. Unset: the request host (dev / previews). */
   SITE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  /** Web Push key pair (`npx web-push generate-vapid-keys`). Changing it makes every device turn notifications on again. */
+  VAPID_PUBLIC_KEY: z.preprocess(emptyToUndefined, z.string().regex(/^[A-Za-z0-9_-]{87}$/).optional()),
+  VAPID_PRIVATE_KEY: z.preprocess(emptyToUndefined, z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional()),
+  /** The database sends this when it asks for waiting pushes to be sent; same value as Vault `push_dispatch_secret`. */
+  PUSH_DISPATCH_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
