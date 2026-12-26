@@ -16,11 +16,13 @@ import type { z } from "zod";
 import { addDays, detectUsageAnomaly, formatDate, formatPeriod, formatVND, todayVN, UTILITY_LABEL } from "@smarthost/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
 import {
   generateInvoicesAction,
   issueInvoiceAction,
+  issueInvoicesAction,
   recordCashPaymentAction,
   recordUtilityReadingAction,
   reversePaymentAction,
@@ -113,9 +115,9 @@ export function GenerateInvoicesDialog({ period, properties }: { period: string;
 type GenerateResult = mutations.GenerateInvoicesResult;
 
 function generateMessage(d: GenerateResult): string {
-  const left = d.missingReadings.filter((m) => !m.billed).length;
+  const left = d.missingReadings.filter((m) => !m.billed).length + d.unconfirmed.length;
   if (d.created > 0) return `Đã lập ${d.created} hóa đơn nháp${left ? `, còn ${left} phòng chưa lập` : ""}`;
-  if (left > 0) return `Chưa lập hóa đơn nào: ${left} phòng chưa ghi chỉ số`;
+  if (left > 0) return `Chưa lập hóa đơn nào: ${left} phòng ${d.unconfirmed.length ? "chưa ghi hoặc chưa duyệt chỉ số" : "chưa ghi chỉ số"}`;
   return d.skipped > 0 ? "Không có hóa đơn mới: các phòng đã có hóa đơn kỳ này" : "Không có hợp đồng nào cần lập hóa đơn kỳ này";
 }
 
@@ -123,11 +125,18 @@ function generateMessage(d: GenerateResult): string {
 function GenerateSummary({ result, onBack, onDone }: { result: GenerateResult; onBack: () => void; onDone: () => void }) {
   const left = result.missingReadings.filter((m) => !m.billed);
   const partial = result.missingReadings.filter((m) => m.billed);
-  const rooms = (xs: GenerateResult["missingReadings"]) =>
+  const rooms = (xs: Array<Pick<GenerateResult["missingReadings"][number], "roomCode" | "types">>) =>
     xs.map((m) => `${m.roomCode} (${m.types.map((t) => UTILITY_LABEL[t].label.toLowerCase()).join(", ")})`).join(" · ");
   return (
     <div role="status" className="grid gap-3 text-[15px]">
       <p className="font-semibold">{generateMessage(result)}.</p>
+      {result.unconfirmed.length ? (
+        <div className="rounded-xl bg-warning-soft px-3.5 py-3">
+          <p className="font-semibold text-warning-strong">Chưa lập vì chỉ số chờ duyệt ({result.unconfirmed.length} phòng)</p>
+          <p className="mt-1">{rooms(result.unconfirmed)}</p>
+          <p className="mt-1 text-[14px] text-muted-foreground-subtle">Nhân viên ghi các chỉ số này. Duyệt ở trang Điện nước rồi bấm lập lại.</p>
+        </div>
+      ) : null}
       {left.length ? (
         <div className="rounded-xl bg-warning-soft px-3.5 py-3">
           <p className="font-semibold text-warning-strong">Chưa lập vì thiếu chỉ số ({left.length} phòng)</p>
@@ -155,9 +164,9 @@ function GenerateSummary({ result, onBack, onDone }: { result: GenerateResult; o
         </div>
       ) : null}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
-        {left.length ? (
+        {left.length || result.unconfirmed.length ? (
           <Link href="/dashboard/utilities" className={buttonVariants({ variant: "outline" })}>
-            Ghi chỉ số
+            {left.length ? "Ghi chỉ số" : "Duyệt chỉ số"}
           </Link>
         ) : null}
         {result.lapsed.length ? (
@@ -178,7 +187,7 @@ function GenerateForm({ period, properties, onDone }: { period: string; properti
   const [result, setResult] = useState<GenerateResult | null>(null);
   const { form, onSubmit, pending, errorOf } = useActionForm<GenerateInput, GenerateResult>(generateInvoicesSchema, generateInvoicesAction, {
     successMessage: generateMessage,
-    onSuccess: (d) => (d.missingReadings.length || d.lapsed.length ? setResult(d) : onDone()),
+    onSuccess: (d) => (d.missingReadings.length || d.unconfirmed.length || d.lapsed.length ? setResult(d) : onDone()),
     defaultValues: { period },
   });
   const r = form.register;
@@ -206,6 +215,51 @@ function GenerateForm({ period, properties, onDone }: { period: string; properti
       </div>
       <FormActions pending={pending} submitLabel="Lập hóa đơn" onCancel={onDone} />
     </form>
+  );
+}
+
+/** Most drafts one press may issue (server limit too): keeps the request well under the hosting time limit. */
+const ISSUE_BATCH = 200;
+
+/** "Phát hành N hóa đơn nháp" — every draft in the list being looked at. Renters are notified, so it asks first. */
+export function IssueDraftsButton({ drafts }: { drafts: Array<{ id: string; period: string; amount: number }> }) {
+  const [failed, setFailed] = useState<mutations.IssueInvoicesResult["failed"]>([]);
+  const batch = drafts.slice(0, ISSUE_BATCH);
+  const byPeriod = new Map<string, number>();
+  for (const d of batch) byPeriod.set(d.period, (byPeriod.get(d.period) ?? 0) + 1);
+  const periods = [...byPeriod].sort(([a], [b]) => b.localeCompare(a)).map(([p, n]) => `${formatPeriod(p)} (${n})`).join(", ");
+  return (
+    <>
+      {batch.length ? (
+        <ConfirmDialog
+          trigger={
+            <Button variant="secondary">
+              <Send /> Phát hành {batch.length} hóa đơn nháp
+            </Button>
+          }
+          tone="primary"
+          title={`Phát hành ${batch.length} hóa đơn?`}
+          description={`${periods}, tổng ${formatVND(batch.reduce((s, d) => s + d.amount, 0))}. Người thuê sẽ nhận thông báo và thấy hóa đơn ngay. Hạn đóng tính theo từng hợp đồng.${drafts.length > batch.length ? ` Còn ${drafts.length - batch.length} hóa đơn nháp, phát hành ở lượt sau.` : ""}`}
+          confirmLabel="Phát hành"
+          onConfirm={async () => {
+            const r = await issueInvoicesAction({ invoiceIds: batch.map((d) => d.id) });
+            if (r.ok) setFailed(r.data.failed);
+            return toastResult(r, r.ok ? `Đã phát hành ${r.data.issued} hóa đơn${r.data.failed.length ? `, ${r.data.failed.length} hóa đơn chưa phát hành được` : ""}` : "");
+          }}
+        />
+      ) : null}
+      <Dialog open={failed.length > 0} onOpenChange={(o) => !o && setFailed([])}>
+        <DialogContent title={`${failed.length} hóa đơn chưa phát hành được`} size="sm">
+          <ul className="grid gap-2 text-[15px]">
+            {failed.map((f) => (
+              <li key={f.invoiceNo}>
+                <strong className="font-semibold">{f.invoiceNo}</strong>: {f.message}
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

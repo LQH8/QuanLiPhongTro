@@ -6,8 +6,8 @@ import { ROOM_STATUS } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { createRoomAction, createRoomQrAction, updateRoomAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
-import { DoorOpen, Download, Layers, Pencil, Printer, QrCode } from "lucide-react";
+import { createRoomAction, createRoomQrAction, revokeRoomQrAction, updateRoomAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
+import { Ban, DoorOpen, Download, Layers, Pencil, Printer, QrCode } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { RoomServicePick } from "@smarthost/schemas";
 import { normalizeRoomCode } from "@smarthost/shared";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { roomSetupContextAction, type RoomSetupContext } from "@/lib/server/room-actions";
 import { AssetEditor, assetProblem, type AssetDraft, ServicePicker, toAssetInput } from "./room-extras";
 import { QuotaNote, RoomBatchWizard } from "./room-batch-wizard";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { FormActions, FormDialog } from "./form-dialog";
@@ -262,7 +263,7 @@ export function RoomStatusControl({ roomId, current }: { roomId: string; current
  */
 export function RoomQrButton({ roomId, roomCode, buildingName }: { roomId: string; roomCode: string; buildingName: string }) {
   const [pending, start] = useTransition();
-  const [card, setCard] = useState<{ url: string; qr: string; sample: boolean } | null>(null);
+  const [card, setCard] = useState<{ id: string | null; url: string; qr: string; sample: boolean } | null>(null);
   const create = () =>
     start(async () => {
       const r = await createRoomQrAction({ roomId, purpose: "room_info" });
@@ -307,7 +308,21 @@ export function RoomQrButton({ roomId, roomCode, buildingName }: { roomId: strin
                 <p className="relative mt-3 text-[13px] font-semibold text-hero-muted">Quét để xem hóa đơn · báo hỏng</p>
               </div>
               {card.sample ? <p className="rounded-xl bg-warning-soft px-3 py-2 text-[13px] font-semibold text-warning-strong">Mẫu (demo) — không dùng được để dán phòng.</p> : null}
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                <ConfirmDialog
+                  trigger={
+                    <Button variant="ghost" className="text-muted-foreground-subtle">
+                      <Ban /> Hủy mã cũ
+                    </Button>
+                  }
+                  title={`Hủy các mã cũ của phòng ${roomCode}?`}
+                  description="Mã vừa tạo vẫn dùng được. Các mã đã in trước đó sẽ báo “Mã QR không hợp lệ” khi quét, không khôi phục lại được."
+                  confirmLabel="Hủy mã cũ"
+                  onConfirm={async () => {
+                    const r = await revokeRoomQrAction({ roomId, ...(card.id ? { keepId: card.id } : {}) });
+                    return toastResult(r, r.ok && r.data.revoked === 0 ? "Phòng này không có mã cũ nào" : `Đã hủy ${r.ok ? r.data.revoked : 0} mã cũ`);
+                  }}
+                />
                 <Button asChild variant="outline" tone="info">
                   <a href={card.qr} download={`homi-qr-${roomCode}.png`}>
                     <Download /> Tải ảnh

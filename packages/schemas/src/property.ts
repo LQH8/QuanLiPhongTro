@@ -121,6 +121,8 @@ export const roomQrCreateSchema = z.object({
   roomId: uuidSchema,
   purpose: z.enum(["room_info", "tenant_onboarding", "maintenance_report"]).default("room_info"),
 });
+/** Revoke the printed codes of a room, keeping the one just created (`keepId`) when given. */
+export const roomQrRevokeSchema = z.object({ roomId: uuidSchema, keepId: uuidSchema.optional() });
 export type RoomQrCreateInput = z.input<typeof roomQrCreateSchema>;
 
 /** PCCC self-check keys — same list as FIRE_SAFETY_ITEMS in @smarthost/shared legal.ts (api test pins the match). */

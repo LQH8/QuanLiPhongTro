@@ -39,6 +39,12 @@ export const serviceInputSchema = z.object({
   unitPriceAmount: amountSchema,
 });
 
+/** Approve staff readings. `seenAt` = newest updated_at on the approver's screen: a value changed since then is left out. */
+export const confirmReadingsSchema = z.object({
+  readingIds: z.array(uuidSchema).min(1).max(500),
+  seenAt: z.string().datetime({ offset: true }),
+});
+
 export const generateInvoicesSchema = z.object({
   period: periodSchema,
   propertyId: uuidSchema.optional(),
@@ -49,6 +55,8 @@ export const generateInvoicesSchema = z.object({
 });
 
 export const issueInvoiceSchema = z.object({ invoiceId: uuidSchema, dueDate: isoDateSchema });
+/** Issue many drafts at once; each due date comes from its own contract. */
+export const issueInvoicesSchema = z.object({ invoiceIds: z.array(uuidSchema).min(1).max(200) });
 export const voidInvoiceSchema = z.object({ invoiceId: uuidSchema, reason: nonEmpty("Lý do hủy", 500) });
 
 /** Reversal = a compensating entry via reverse_payment(); the payment row is never deleted. */

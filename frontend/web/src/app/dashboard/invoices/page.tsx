@@ -10,7 +10,7 @@ import { HeroCard } from "@/components/ui/hero-card";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Pagination, paginate } from "@/components/ui/pagination";
-import { GenerateInvoicesDialog } from "@/components/forms/billing-forms";
+import { GenerateInvoicesDialog, IssueDraftsButton } from "@/components/forms/billing-forms";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { FilterChips } from "@/components/owner/filter-chips";
 import { RoomChip } from "@/components/owner/room-chip";
@@ -45,6 +45,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const scope = period ? formatPeriod(period).toLowerCase() : "tất cả hóa đơn";
   const genBtn = can(user.roles, "invoice.manage") ? <GenerateInvoicesDialog period={current} properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
 
+  // drafts of the list being looked at (period + search), whichever status tab is open
+  const drafts = all.filter((i) => i.status === "draft").map((i) => ({ id: i.id, period: i.period, amount: i.total_amount }));
+
   const href = (over: { status?: string; tab?: string }) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ period, q, ...over })) if (v) p.set(k, v);
@@ -54,7 +57,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
 
   return (
     <>
-      <PageHeader title="Hóa đơn" actions={genBtn} />
+      <PageHeader title="Hóa đơn" actions={genBtn ? <><IssueDraftsButton drafts={drafts} />{genBtn}</> : null} />
       <HeroCard className="mb-5">
         <div className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr] lg:items-end">
           <div>

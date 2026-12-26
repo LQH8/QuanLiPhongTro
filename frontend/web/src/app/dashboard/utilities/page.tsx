@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleCheck, Droplets, Gauge, LayoutList, Layers, QrCode, Table2, TriangleAlert, Zap } from "lucide-react";
+import { CircleCheck, Clock, Droplets, Gauge, LayoutList, Layers, QrCode, Table2, TriangleAlert, Zap } from "lucide-react";
 import type { UtilityReadingListItem } from "@smarthost/types";
 import {
   addMonthsToPeriod,
@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui/states";
 import { Badge } from "@/components/ui/badge";
 import { GenerateInvoicesDialog, MeterIcon, QuickReadingForm, RecordReadingDialog } from "@/components/forms/billing-forms";
 import { Segmented } from "@/components/ui/segmented";
+import { ConfirmReadingsDialog } from "@/components/owner/confirm-readings-dialog";
 import { MeterScanDialog } from "@/components/owner/meter-scan-dialog";
 import { isDemoMode } from "@/lib/env";
 import { FilterBar } from "@/components/shared/filter-bar";
@@ -130,6 +131,22 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   // Rooms (occupied) whose every shown meter is recorded for this period — drives "Đã ghi x/y phòng".
   const doneRooms = rooms.filter((r) => types.every((t) => saved(r.id, t))).length;
 
+  // recorded by staff, not approved yet: generateInvoices leaves these rooms out
+  const waiting = periodReadings
+    .filter((r) => !r.confirmed_at)
+    .sort((a, b) => a.roomCode.localeCompare(b.roomCode, "vi", { numeric: true }) || a.utility_type.localeCompare(b.utility_type))
+    .map((r) => ({
+      id: r.id,
+      roomCode: r.roomCode,
+      building: r.buildingName,
+      type: r.utility_type,
+      previousValue: r.previous_value,
+      currentValue: r.current_value,
+      usage: r.consumption,
+      updatedAt: r.updated_at,
+      warning: anomalies.get(meterKey(r.room_id, r.utility_type))?.message ?? null,
+    }));
+
   const recordBtn = (
     <RecordReadingDialog
       period={period}
@@ -216,6 +233,21 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
             </div>
           ))}
           {genBtn ? <div className="lg:justify-self-end">{genBtn}</div> : null}
+        </Card>
+      ) : null}
+
+      {waiting.length ? (
+        <Card className="mb-4 flex flex-wrap items-center gap-3 p-4 ring-1 ring-inset ring-info/30">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-info-soft text-info-strong">
+            <Clock className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1 basis-56">
+            <p className="font-semibold">{waiting.length} chỉ số nhân viên ghi đang chờ duyệt</p>
+            <p className="text-[14px] text-muted-foreground-subtle">
+              {canInvoice ? "Phòng có chỉ số chưa duyệt sẽ không được lập hóa đơn." : "Chủ nhà hoặc quản lý duyệt rồi mới lập hóa đơn."}
+            </p>
+          </div>
+          {canInvoice ? <ConfirmReadingsDialog items={waiting} periodLabel={formatPeriod(period)} /> : null}
         </Card>
       ) : null}
 

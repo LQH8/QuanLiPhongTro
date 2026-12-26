@@ -169,6 +169,8 @@ Lỗi nghiệp vụ: `errcode P0001` + message là mã ổn định; thiếu quy
 | `tenant_contacts(owner)` | OWNER, MANAGER, STAFF | (20261231000100) tên + SĐT người thuê; STAFF chỉ thấy khu được giao. STAFF không đọc được bảng `tenants` |
 | `my_contract_rooms()` | người thuê | (20261231000200) tên phòng, tòa, khu của mọi hợp đồng mình từng đứng, kể cả đã kết thúc |
 | `remind_due_invoices()` | service role (cron) | (20261231000200) nhắc hóa đơn đến hạn trong 2 ngày hoặc quá hạn ≤ 7 ngày; mỗi loại nhắc một lần cho mỗi người mỗi hóa đơn; trả về số thông báo |
+| `room_qr_is_valid(token_hash)` | `anon`, `authenticated` | (20261231000300) trang `/r/<token>`: mã còn dùng không (chưa hủy, chưa hết hạn, phòng chưa ngừng sử dụng). Chỉ trả đúng/sai, không trả phòng hay chủ nhà |
+| `my_workplaces()` | người dùng đăng nhập | (20261231000300) các chủ nhà mà mình đang làm việc: tên, vai trò, có bị khóa không. Web dùng để chọn nơi làm việc (cookie `homi_workplace`), quyền vẫn do RLS quyết định |
 | `save_room_services(room, services jsonb)` | OWNER, MANAGER | (20261231000100) thay toàn bộ dịch vụ đang bật của một phòng (≤ 20, không trùng, không phải điện/nước); `unit_price_amount` null = theo bảng giá; audit `room_services.save` |
 | `set_utility_rate(owner, property?, type, model, price?, tiers?, effective_from)` | OWNER, MANAGER | bậc thang kiểm bằng `private.valid_utility_tiers` (liên tục từ 0, số nguyên, chỉ bậc cuối mở, 1–10 bậc — `INVALID_TIERS`); cùng ngày bắt đầu → cập nhật tại chỗ, khác → đóng giá cũ (`effective_to = effective_from` mới) rồi thêm dòng mới; giá cũ giữ cho kỳ trước; audit `utility_rates.set` |
 | `save_services(owner, services jsonb, apply_to_all_rooms)` | OWNER, MANAGER | upsert theo `(owner_id, code)`, chỉ `fixed`/`per_person`; tùy chọn gắn vào mọi phòng (`room_services`, không ghi đè giá riêng); audit `services.save` |
@@ -260,6 +262,7 @@ Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST 
 | `20261230000100_plan_assignment_reading_privacy` | `admin_set_owner_plan`; `admin_list_owners` thêm `plan_id`, `plan_ends_at`; policy `readings_select` + `private.my_room_periods()`; cột `maintenance_requests.resolution_note` — **đã áp lên Homi (2026-12-26)** |
 | `20261231000100_staff_scope_room_services` | `update_employee`, `cancel_employee_invite`, `tenant_contacts`, `save_room_services`; `accept_employee_invite` từ chối tài khoản chủ nhà (`INVITATION_OWNER_ACCOUNT`); policy `subscriptions_select` (MANAGER đọc gói), `tenants_select` (bỏ STAFF), `meter_photos_*`, `can_read_handover_object` theo phòng được giao; trigger `notify_repair_assignee` — **đã áp lên Homi (2026-12-26)** |
 | `20261231000200_renter_history_notices` | `my_contract_rooms()`, `remind_due_invoices()`; `private.my_room_periods()` gồm cả phòng đã rời; policy `maintenance_photos_select` (người thuê chỉ mở ảnh của yêu cầu mình gửi); trigger `notify_cotenants`, `notify_repair_progress` — **đã áp lên Homi (2026-12-26)** |
+| `20261231000300_room_qr_check_workplaces` | `room_qr_is_valid(text)` (cấp cho `anon`), `my_workplaces()`. **đã áp lên Homi (2026-12-26)**; web chạy được khi thiếu (mã QR coi là hợp lệ, nhân viên ở nơi làm việc đầu tiên) |
 
 Quy tắc:
 1. Không sửa migration đã áp dụng ở môi trường dùng chung — viết migration mới (`npm run supabase -- migration new <ten>`).

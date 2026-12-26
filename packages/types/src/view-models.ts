@@ -30,6 +30,15 @@ import type {
 } from "./database";
 import type { AppRole, InvoiceStatus, RoomStatus, UtilityType, WebhookMatchStatus } from "./enums";
 
+/** One landlord an employee works for (public.my_workplaces()). */
+export interface Workplace {
+  ownerId: UUID;
+  ownerName: string;
+  role: AppRole;
+  /** the landlord's account is locked by a platform admin: cannot be opened */
+  locked: boolean;
+}
+
 export interface SessionUser {
   id: UUID;
   email: string | null;
@@ -42,6 +51,8 @@ export interface SessionUser {
    * no owner-side roles and ownerId = null; owner-side pages show the "account locked" screen.
    */
   accountLocked?: boolean;
+  /** Set only for an employee of two or more landlords: the choices, `ownerId` being the one in use. */
+  workplaces?: Workplace[];
 }
 
 export interface KpiDelta {

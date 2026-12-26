@@ -29,7 +29,7 @@ describe("generateInvoices", () => {
       return { data: { created: true } };
     };
     const r = await generateInvoices(db.client(), "o", { period: PERIOD });
-    expect(r).toEqual({ ok: true, data: { created: 1, skipped: 0, invoiceIds: [], missingReadings: [], lapsed: [] } });
+    expect(r).toEqual({ ok: true, data: { created: 1, skipped: 0, invoiceIds: [], missingReadings: [], unconfirmed: [], lapsed: [] } });
     const water = items.find((i) => i.item_type === "service");
     // 3 people, final month lived 1→20/12: 300k × 20/31 (a partial month pays the days lived, like rent)
     expect(water).toMatchObject({ quantity: 3, amount: Math.round((300_000 * 20) / 31) });

@@ -8,6 +8,7 @@ import { mutations, fail, fromPostgrestError } from "@smarthost/api-client";
 import {
   buildingInputSchema,
   cashPaymentSchema,
+  confirmReadingsSchema,
   contractInputSchema,
   employeeIdSchema,
   employeeInviteSchema,
@@ -15,6 +16,7 @@ import {
   fireSafetySchema,
   generateInvoicesSchema,
   issueInvoiceSchema,
+  issueInvoicesSchema,
   maintenanceUpdateSchema,
   ownerVerificationSchema,
   propertyInputSchema,
@@ -22,6 +24,7 @@ import {
   reversePaymentSchema,
   roomCreateSchema,
   roomQrCreateSchema,
+  roomQrRevokeSchema,
   roomStatusUpdateSchema,
   roomUpdateSchema,
   tenantInputSchema,
@@ -72,6 +75,12 @@ export async function saveFireSafetyAction(input: unknown): Promise<ActionResult
 export async function archivePropertyAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "property.manage", schema: z.object({ propertyId: z.string().uuid() }), input }, ({ user, supabase }, raw) =>
     mutations.archiveProperty(supabase, requireOwnerId(user), raw.propertyId).then(done(["/dashboard/properties"])),
+  );
+}
+
+export async function restorePropertyAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "property.manage", schema: z.object({ propertyId: z.string().uuid() }), input }, ({ user, supabase }, raw) =>
+    mutations.restoreProperty(supabase, requireOwnerId(user), raw.propertyId).then(done(["/dashboard/properties"])),
   );
 }
 
@@ -152,6 +161,18 @@ export async function recordUtilityReadingAction(input: unknown): Promise<Action
 export async function generateInvoicesAction(input: unknown): Promise<ActionResult<mutations.GenerateInvoicesResult>> {
   return guardedAction({ capability: "invoice.manage", schema: generateInvoicesSchema, input }, ({ user, supabase }, _raw, parsed) =>
     mutations.generateInvoices(supabase, requireOwnerId(user), parsed).then(done(["/dashboard/invoices"])),
+  );
+}
+
+export async function confirmReadingsAction(input: unknown): Promise<ActionResult<{ confirmed: number; changed: number }>> {
+  return guardedAction({ capability: "invoice.manage", schema: confirmReadingsSchema, input }, ({ user, supabase }, _raw, parsed) =>
+    mutations.confirmReadings(supabase, requireOwnerId(user), parsed).then(done(["/dashboard/utilities"])),
+  );
+}
+
+export async function issueInvoicesAction(input: unknown): Promise<ActionResult<mutations.IssueInvoicesResult>> {
+  return guardedAction({ capability: "invoice.manage", schema: issueInvoicesSchema, input }, ({ user, supabase }, _raw, parsed) =>
+    mutations.issueInvoices(supabase, requireOwnerId(user), parsed).then(done(["/dashboard/invoices"])),
   );
 }
 
@@ -267,7 +288,7 @@ async function requestOrigin() {
  * Creates a printable room QR: random 32-byte token → only sha256 stored (room_qr_codes) → QR of /r/<token>.
  * The raw token exists only in this response. Demo mode: returns a clearly labelled sample card, writes nothing.
  */
-export async function createRoomQrAction(input: unknown): Promise<ActionResult<{ url: string; qr: string; sample: boolean }>> {
+export async function createRoomQrAction(input: unknown): Promise<ActionResult<{ id: string | null; url: string; qr: string; sample: boolean }>> {
   const user = await getSessionUser();
   if (!user) return fail("UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
   if (!can(user.roles, "room.manage")) return fail("FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
@@ -277,7 +298,7 @@ export async function createRoomQrAction(input: unknown): Promise<ActionResult<{
   if (isDemoMode()) {
     const url = `${origin}/r/mau-demo`;
     const qr = await urlQrDataUrl(url);
-    return qr ? { ok: true, data: { url, qr, sample: true } } : fail("INTERNAL_ERROR", "Không tạo được mã QR.");
+    return qr ? { ok: true, data: { id: null, url, qr, sample: true } } : fail("INTERNAL_ERROR", "Không tạo được mã QR.");
   }
   return guardedAction({ capability: "room.manage", schema: roomQrCreateSchema, input }, async ({ user: u, supabase }, _raw, data) => {
     const token = randomBytes(32).toString("base64url");
@@ -286,6 +307,13 @@ export async function createRoomQrAction(input: unknown): Promise<ActionResult<{
     if (!saved.ok) return saved;
     const url = `${origin}/r/${token}`;
     const qr = await urlQrDataUrl(url);
-    return qr ? { ok: true, data: { url, qr, sample: false } } : fail("INTERNAL_ERROR", "Không tạo được mã QR.");
+    return qr ? { ok: true, data: { id: saved.data.id, url, qr, sample: false } } : fail("INTERNAL_ERROR", "Không tạo được mã QR.");
   });
+}
+
+/** Printed codes that were lost or replaced: /r/<token> answers "không hợp lệ" from now on. */
+export async function revokeRoomQrAction(input: unknown): Promise<ActionResult<{ revoked: number }>> {
+  return guardedAction({ capability: "room.manage", schema: roomQrRevokeSchema, input }, ({ user, supabase }, _raw, parsed) =>
+    mutations.revokeRoomQrCodes(supabase, requireOwnerId(user), parsed),
+  );
 }

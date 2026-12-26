@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { ArchivePropertyButton, CreatePropertyDialog, EditPropertyDialog } from "@/components/forms/property-forms";
+import { ArchivePropertyButton, CreatePropertyDialog, EditPropertyDialog, RestorePropertyButton } from "@/components/forms/property-forms";
 import { FireSafetyDialog } from "@/components/owner/fire-safety-dialog";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { Stagger } from "@/components/motion/stagger";
@@ -95,7 +95,7 @@ export default async function PropertiesPage() {
                           today={today}
                         />
                       ) : null}
-                      {p.status === "active" ? <ArchivePropertyButton propertyId={p.id} name={p.name} /> : null}
+                      {p.status === "active" ? <ArchivePropertyButton propertyId={p.id} name={p.name} /> : <RestorePropertyButton propertyId={p.id} name={p.name} />}
                     </div>
                   </div>
 

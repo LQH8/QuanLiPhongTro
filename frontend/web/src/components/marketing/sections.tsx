@@ -444,7 +444,7 @@ export function MarketingFooter() {
   const cols: Array<[string, Array<[string, string]>]> = [
     ["Sản phẩm", [["#tinh-nang", "Tính năng"], ["#phan-he", "Cho ai"], ["#tro-ly", "Trợ lý AI"], ["#bang-gia", "Bảng giá"]]],
     ["Tài khoản", [["/login", "Đăng nhập"], ["/register", "Đăng ký"], ["/forgot-password", "Quên mật khẩu"]]],
-    ["Hỗ trợ", [["#hoi-dap", "Hỏi đáp"], ["#an-toan", "An toàn dữ liệu"], ["#lien-he", "Liên hệ"]]],
+    ["Hỗ trợ", [["#hoi-dap", "Hỏi đáp"], ["#an-toan", "An toàn dữ liệu"], ["#lien-he", "Liên hệ"], ["/terms", "Điều khoản sử dụng"], ["/privacy", "Chính sách dữ liệu cá nhân"]]],
   ];
   return (
     <footer className="bg-sidebar text-sidebar-foreground">

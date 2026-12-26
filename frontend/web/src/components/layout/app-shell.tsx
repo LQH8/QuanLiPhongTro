@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog as D, Popover as P } from "radix-ui";
 import {
-  Activity, ArrowLeftRight, BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, ChevronRight, DoorOpen, Ellipsis, Eye, FileSignature, Gauge,
+  Activity, ArrowLeftRight, BadgeCheck, Bell, Building2, CalendarCheck, ChartColumn, Check, ChevronRight, DoorOpen, Ellipsis, Eye, FileSignature, Gauge,
   House, LayoutDashboard, LogOut, MapPinned, MessageSquare, Moon, ReceiptText, ScrollText, Settings, ShieldCheck,
   Sun, UserCog, UserRound, Users, Wallet, Wrench, X,
 } from "lucide-react";
@@ -18,6 +18,7 @@ import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { PillIndicator, usePill } from "@/components/motion/pill";
 import { signOutAction } from "@/lib/server/auth-actions";
+import { switchWorkplaceAction } from "@/lib/server/workplace-actions";
 import { markNotificationReadAction } from "@/lib/server/portal-actions";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { NavItem } from "./nav";
@@ -49,6 +50,8 @@ interface ShellProps {
   notificationsHref?: string;
   /** the other area of someone who is both staff and renter */
   switchTo?: { href: string; label: string };
+  /** employee of several landlords: where they can work */
+  workplaces?: Array<{ ownerId: string; ownerName: string; roleLabel: string; current: boolean; locked: boolean }>;
   children: React.ReactNode;
 }
 
@@ -205,7 +208,10 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
   );
 }
 
-function AccountMenu({ user, switchTo }: { user: ShellProps["user"]; switchTo?: ShellProps["switchTo"] }) {
+function AccountMenu({ user, switchTo, workplaces }: Pick<ShellProps, "user" | "switchTo" | "workplaces">) {
+  // Called from onSelect, not from a <form> inside the item: choosing an item closes the menu, which removes the form
+  // before the browser submits it (a mouse click then did nothing).
+  const [pending, start] = React.useTransition();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="motion-press flex min-h-11 items-center gap-2.5 rounded-2xl py-1 pl-1 pr-2 hover:bg-surface hover:shadow-card">
@@ -220,6 +226,30 @@ function AccountMenu({ user, switchTo }: { user: ShellProps["user"]; switchTo?: 
       <DropdownMenuContent>
         <DropdownMenuLabel>{user.email ?? user.fullName}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {workplaces?.length ? (
+          <>
+            <DropdownMenuLabel>Nơi làm việc</DropdownMenuLabel>
+            {workplaces.map((w) => (
+              <DropdownMenuItem
+                key={w.ownerId}
+                disabled={pending || w.locked || w.current}
+                aria-current={w.current ? "true" : undefined}
+                className="data-[disabled]:opacity-100"
+                onSelect={() => start(() => switchWorkplaceAction(w.ownerId))}
+              >
+                {w.current ? <Check className="text-success-strong!" /> : <Building2 />}
+                <span className="min-w-0">
+                  <span className="block max-w-56 truncate font-semibold">{w.ownerName}</span>
+                  <span className="block text-[13px] text-muted-foreground-subtle">
+                    {w.roleLabel}
+                    {w.current ? " · đang mở" : w.locked ? " · tài khoản chủ nhà đang bị khóa" : ""}
+                  </span>
+                </span>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         {switchTo ? (
           <DropdownMenuItem asChild>
             <Link href={switchTo.href}>
@@ -227,13 +257,9 @@ function AccountMenu({ user, switchTo }: { user: ShellProps["user"]; switchTo?: 
             </Link>
           </DropdownMenuItem>
         ) : null}
-        <form action={signOutAction}>
-          <DropdownMenuItem asChild>
-            <button type="submit" className="w-full">
-              <LogOut /> Đăng xuất
-            </button>
-          </DropdownMenuItem>
-        </form>
+        <DropdownMenuItem disabled={pending} onSelect={() => start(() => signOutAction())}>
+          <LogOut /> Đăng xuất
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -383,7 +409,7 @@ function BottomTabs({ areaLabel, nav }: { areaLabel: string; nav: NavItem[] }) {
 
 // ───────────────────────── shell ─────────────────────────
 
-export function AppShell({ areaLabel, nav, user, demo, notifications = [], notificationsHref, switchTo, children }: ShellProps) {
+export function AppShell({ areaLabel, nav, user, demo, notifications = [], notificationsHref, switchTo, workplaces, children }: ShellProps) {
   const [preview, setPreview] = React.useState<Preview>("none");
   const pathname = usePathname();
   const current = nav.find((i) => isActive(pathname, i.href, nav[0]?.href ?? "/"));
@@ -405,7 +431,7 @@ export function AppShell({ areaLabel, nav, user, demo, notifications = [], notif
               <div className="ml-auto flex items-center gap-1">
                 <NotificationBell items={notifications} href={notificationsHref} />
                 <ThemeToggle />
-                <AccountMenu user={user} switchTo={switchTo} />
+                <AccountMenu user={user} switchTo={switchTo} workplaces={workplaces} />
               </div>
             </div>
           </header>

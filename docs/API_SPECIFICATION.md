@@ -50,6 +50,10 @@ DB function `raise exception 'CODE' using errcode='P0001'` → mã nghiệp vụ
 | Hợp đồng | `createContract`, `terminateContract` | `contractInputSchema`, `terminateContractSchema` | `{ id }` | `contract.manage` |
 | Điện nước | `upsertUtilityReading` | `utilityReadingInputSchema` | `{ id }` | `utility.record` |
 | Hóa đơn | `generateInvoices` | `generateInvoicesSchema` | `{ created, skipped }` | `invoice.manage` |
+| | `issueInvoices` | `issueInvoicesSchema` (≤ 200 id) | `{ issued, failed[] }`; hạn đóng theo `payment_due_days` từng hợp đồng | `invoice.manage` |
+| | `confirmReadings` | `confirmReadingsSchema` (≤ 500 id, `seenAt`) | `{ confirmed, changed }`; chỉ số sửa sau `seenAt` không được duyệt. `generateInvoices` bỏ qua phòng có chỉ số chưa duyệt và trả `unconfirmed[]` | `invoice.manage` |
+| | `restoreProperty` | id khu trọ | `{ id }`; `PLAN_LIMIT_REACHED` khi vượt gói | `property.manage` |
+| | `revokeRoomQrCodes` | `roomQrRevokeSchema` | `{ revoked }`; giữ lại mã `keepId` | `room.manage` |
 | | `issueInvoice`, `voidInvoice` | `issueInvoiceSchema`, `voidInvoiceSchema` | `{ id }` | `invoice.manage` |
 | Thanh toán | `recordCashPayment` (→ `apply_payment()`) | `cashPaymentSchema` (có `idempotencyKey`) | `{ id }` | `payment.record` |
 | Sửa chữa | `createMaintenanceRequest` (TENANT hoặc nhân sự; tối đa 3 ảnh `photoPaths`, client tải lên bucket `maintenance-photos` trước khi gửi) | `maintenanceRequestInputSchema` | `{ id }` | `portal.view` / `maintenance.manage` |
@@ -99,7 +103,7 @@ Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared /
 Header bắt buộc `Authorization: Bearer <CRON_SECRET>`; sai → 401. Trả `{ ok, processed }`.
 
 ### 4.3 `/r/[token]` (trang công khai)
-Tra `room_qr_codes.token_hash = sha256(token)` còn hiệu lực → hiển thị tên khu, mã phòng, hướng dẫn; không lộ tên/SĐT người thuê.
+Gọi `room_qr_is_valid(sha256(token))`: mã không có thật, đã hủy hoặc của phòng ngừng sử dụng → “Mã QR không hợp lệ”. Trang không hiện phòng hay tên người; mọi nút đi qua đăng nhập. Không tra được (demo, lỗi DB) thì coi là hợp lệ.
 
 ## 5. Phiên bản & tương thích
 API nội bộ (server actions) không version. Nếu mở API công khai cho đối tác/mobile ngoài Supabase: tiền tố `/api/v1`,

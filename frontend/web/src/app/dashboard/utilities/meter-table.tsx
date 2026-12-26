@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CircleCheck, CircleDashed, Lock, PenLine, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleDashed, Clock, Lock, PenLine, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { detectUsageAnomaly, formatNumber, UTILITY_LABEL, type UsageAnomaly } from "@smarthost/shared";
 import { Badge } from "@/components/ui/badge";
@@ -195,7 +195,7 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
   const rowState = (row: MeterTableRow) => {
     const cells = types.map((t) => row.meters[t]).filter((c): c is MeterCell => Boolean(c));
     if (cells.length && cells.every((c) => c.saved?.confirmed)) return { tone: "success" as const, icon: CircleCheck, label: "Đã xác nhận" };
-    if (cells.length && cells.every((c) => c.saved)) return { tone: "info" as const, icon: CircleCheck, label: "Đã ghi" };
+    if (cells.length && cells.every((c) => c.saved)) return { tone: "info" as const, icon: Clock, label: "Chờ duyệt" };
     if (types.some((t) => drafts[keyOf(row.id, t)])) return { tone: "warning" as const, icon: PenLine, label: "Đang nhập" };
     return { tone: "neutral" as const, icon: CircleDashed, label: "Chưa ghi" };
   };
@@ -417,15 +417,15 @@ function SavedCell({ cell, t, occupied }: { cell: MeterCell; t: UType; occupied:
   });
   return (
     <div className="min-w-24 sm:min-w-28">
-      {/* saved = plain text + lock (confirmed) / check (recorded): it must not look like an input you could type into */}
+      {/* saved = plain text + lock (confirmed) / clock (waits for approval): it must not look like an input you could type into */}
       <span className={cn("flex h-10 items-center gap-1.5 text-[17px] font-semibold tabular-nums", anomaly && "text-warning-strong")}>
         {fmt(s.value)}
         {s.confirmed ? (
           <Lock className="size-3.5 shrink-0 text-success-strong" aria-hidden />
         ) : (
-          <CircleCheck className="size-3.5 shrink-0 text-info-strong" aria-hidden />
+          <Clock className="size-3.5 shrink-0 text-info-strong" aria-hidden />
         )}
-        <span className="sr-only">{s.confirmed ? " (đã xác nhận, đã khóa)" : " (đã ghi)"}</span>
+        <span className="sr-only">{s.confirmed ? " (đã xác nhận, đã khóa)" : " (đã ghi, chờ duyệt)"}</span>
       </span>
       <Note anomaly={anomaly}>
         <span className="hidden sm:inline">

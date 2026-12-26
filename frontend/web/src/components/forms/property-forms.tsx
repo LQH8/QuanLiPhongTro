@@ -3,10 +3,11 @@
 import { buildingInputSchema, propertyInputSchema, type BuildingInput, type PropertyInput } from "@smarthost/schemas";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { Archive, Pencil } from "lucide-react";
+import { useTransition } from "react";
+import { Archive, ArchiveRestore, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { archivePropertyAction, createBuildingAction, createPropertyAction, updatePropertyAction } from "@/lib/server/owner-actions";
+import { archivePropertyAction, createBuildingAction, createPropertyAction, restorePropertyAction, updatePropertyAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
 
@@ -127,6 +128,19 @@ function BuildingForm({ properties, onDone }: { properties: Array<{ id: string; 
         <FormActions pending={pending} submitLabel="Lưu tòa nhà" onCancel={onDone} />
       </div>
     </form>
+  );
+}
+
+export function RestorePropertyButton({ propertyId, name }: { propertyId: string; name: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      variant="secondary"
+      loading={pending}
+      onClick={() => start(async () => void toastResult(await restorePropertyAction({ propertyId }), `Đã khôi phục ${name}`))}
+    >
+      <ArchiveRestore /> Khôi phục
+    </Button>
   );
 }
 

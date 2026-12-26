@@ -231,7 +231,11 @@ export function SignUpForm() {
       <div>
         <div className="flex items-start gap-2">
           <Checkbox id="su-terms" {...r("acceptTerms")} />
-          <Label htmlFor="su-terms" className="text-[15px] font-normal leading-snug">Tôi đồng ý với điều khoản sử dụng và chính sách bảo vệ dữ liệu cá nhân</Label>
+          <Label htmlFor="su-terms" className="text-[15px] font-normal leading-snug">
+            Tôi đồng ý với{" "}
+            <a href="/terms" target="_blank" rel="noopener" className="font-semibold text-secondary underline underline-offset-2">điều khoản sử dụng</a> và{" "}
+            <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-secondary underline underline-offset-2">chính sách bảo vệ dữ liệu cá nhân</a>
+          </Label>
         </div>
         {errorOf("acceptTerms") ? <p role="alert" className="mt-1 text-[13px] font-medium text-danger-strong">{errorOf("acceptTerms")}</p> : null}
       </div>

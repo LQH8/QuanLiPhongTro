@@ -33,7 +33,8 @@ có thể gửi tên người thuê, số phòng và công nợ. Bản tin sáng
 
 - [ ] Lập hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (DPIA).
 - [ ] Lập hồ sơ đánh giá tác động chuyển dữ liệu ra nước ngoài (Supabase, Vercel, nhà cung cấp AI).
-- [ ] Công bố chính sách dữ liệu và đầu mối tiếp nhận yêu cầu.
+- [x] Trang điều khoản (`/terms`) và chính sách dữ liệu cá nhân (`/privacy`), mở được từ trang chủ và form đăng ký.
+- [ ] Người có chuyên môn pháp lý đọc lại hai trang trên; đặt `NEXT_PUBLIC_CONTACT_EMAIL` hoặc `NEXT_PUBLIC_CONTACT_PHONE` để có đầu mối tiếp nhận yêu cầu.
 - [ ] Quy trình thông báo vi phạm trong 72 giờ: khoanh vùng → xác định dữ liệu và người bị ảnh hưởng từ `audit_logs` → báo cơ quan
       chuyên trách → báo người bị ảnh hưởng → ghi biên bản.
 

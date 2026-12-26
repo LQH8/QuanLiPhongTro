@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, CircleCheck, Lock, ReceiptText, TriangleAlert, Wrench } from "lucide-react";
@@ -10,6 +11,9 @@ import { Logo } from "@/components/layout/logo";
 import { CategoryTile } from "@/components/portal/category-tile";
 import { cn } from "@/lib/utils";
 import { VividCanvas } from "@/components/layout/app-canvas";
+import { isDemoMode } from "@/lib/env";
+import { logger } from "@/lib/observability/logger";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Mã QR phòng", robots: { index: false } };
 
@@ -31,9 +35,26 @@ export default function RoomQrPage({ params }: { params: Promise<{ token: string
 
 const loginTo = (path: string) => `/login?next=${encodeURIComponent(path)}`;
 
+/**
+ * Is this code one the landlord created and has not revoked? Unknown (demo, older database, outage) counts as yes: the
+ * page shows no room data, so a real renter must not be turned away by our own failure.
+ */
+async function codeInUse(token: string): Promise<boolean> {
+  if (isDemoMode()) return true;
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return true;
+  const { data, error } = await supabase.rpc("room_qr_is_valid", { p_token_hash: createHash("sha256").update(token).digest("hex") });
+  if (error) {
+    logger.warn("room_qr.check_unavailable", { reason: error.code ?? "error" });
+    return true;
+  }
+  return data === true;
+}
+
 async function TokenBody({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const valid = /^[A-Za-z0-9_-]{16,64}$/.test(token);
+  // "mau-demo" is the sample card of demo mode
+  const valid = (isDemoMode() && token === "mau-demo") || (/^[A-Za-z0-9_-]{16,64}$/.test(token) && (await codeInUse(token)));
   if (!valid) {
     return (
       <main id="main" className="flex min-h-dvh flex-col items-center justify-center px-4 py-12 text-center">
@@ -41,10 +62,10 @@ async function TokenBody({ params }: { params: Promise<{ token: string }> }) {
         <div className="mt-8 w-full max-w-md rounded-3xl border border-border bg-surface px-6 py-9 shadow-lift">
           <ErrorIllustration className="mx-auto h-28 w-auto" />
           <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-3 py-1 text-[13px] font-bold text-danger-strong">
-            <TriangleAlert className="size-4" aria-hidden /> Mã không đọc được
+            <TriangleAlert className="size-4" aria-hidden /> Mã không dùng được
           </p>
           <h1 className="mt-3 font-display text-[26px] font-extrabold tracking-tight text-primary">Mã QR không hợp lệ</h1>
-          <p className="mt-2 text-[15px] text-muted-foreground-subtle">Mã có thể đã bị đổi hoặc in thiếu. Liên hệ chủ nhà để nhận mã mới, hoặc đăng nhập để vào thẳng phòng của bạn.</p>
+          <p className="mt-2 text-[15px] text-muted-foreground-subtle">Mã có thể đã bị hủy, bị đổi hoặc in thiếu. Liên hệ chủ nhà để nhận mã mới, hoặc đăng nhập để vào thẳng phòng của bạn.</p>
           <Link href={loginTo("/portal")} className={cn(buttonVariants({ size: "lg" }), "mt-6 w-full")}>Đăng nhập</Link>
         </div>
       </main>

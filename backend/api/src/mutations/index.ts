@@ -26,8 +26,10 @@ import {
   cashPaymentSchema,
   contractInputSchema,
   employeeInviteSchema,
+  confirmReadingsSchema,
   generateInvoicesSchema,
   issueInvoiceSchema,
+  issueInvoicesSchema,
   maintenanceRequestInputSchema,
   maintenanceUpdateSchema,
   ownerVerificationSchema,
@@ -36,6 +38,7 @@ import {
   roomCreateSchema,
   roomInputSchema,
   roomQrCreateSchema,
+  roomQrRevokeSchema,
   roomStatusUpdateSchema,
   tenantInputSchema,
   terminateContractSchema,
@@ -65,6 +68,7 @@ import {
   isMeterPhotoPath,
   formatDate,
   occupiedDays,
+  todayVN,
   UTILITY_LABEL,
 } from "@smarthost/shared";
 import { fail, fromPostgrestError, isSchemaMissing, ok } from "../errors";
@@ -129,6 +133,11 @@ export async function archiveProperty(c: Client, ownerId: string, id: string): P
   return idResult(c.from("properties").update({ status: "archived" }).eq("owner_id", ownerId).eq("id", id).select("id").maybeSingle());
 }
 
+/** Back to daily use; the plan's property limit is re-checked by the database (PLAN_LIMIT_REACHED). */
+export async function restoreProperty(c: Client, ownerId: string, id: string): Promise<ActionResult<Id>> {
+  return idResult(c.from("properties").update({ status: "active" }).eq("owner_id", ownerId).eq("id", id).select("id").maybeSingle());
+}
+
 /**
  * Registers a printed room QR code. The caller generates the random token and passes only its sha256 hex
  * (`tokenHash`); the raw token is shown once and never stored (room_qr_codes.token_hash).
@@ -144,6 +153,19 @@ export async function createRoomQrCode(
   return idResult(
     c.from("room_qr_codes").insert({ owner_id: ownerId, room_id: p.data.roomId, purpose: p.data.purpose, token_hash: input.tokenHash }).select("id").single(),
   );
+}
+
+/** Printed codes that were lost or replaced stop working (/r/<token> shows "không hợp lệ"). Returns how many were live. */
+export async function revokeRoomQrCodes(c: Client, ownerId: string, input: { roomId: string; keepId?: string }): Promise<ActionResult<{ revoked: number }>> {
+  const p = parse(roomQrRevokeSchema, input);
+  if (!p.ok) return p.error;
+  const live = await run(c.from("room_qr_codes").select("id").eq("owner_id", ownerId).eq("room_id", p.data.roomId).is("revoked_at", null));
+  if (!live.ok) return live.error;
+  const ids = ((live.data ?? []) as Id[]).map((r) => r.id).filter((id) => id !== p.data.keepId);
+  if (ids.length === 0) return ok({ revoked: 0 });
+  const r = await run(c.from("room_qr_codes").update({ revoked_at: new Date().toISOString() }).eq("owner_id", ownerId).in("id", ids).is("revoked_at", null).select("id"));
+  if (!r.ok) return r.error;
+  return ok({ revoked: ((r.data ?? []) as Id[]).length });
 }
 
 /** Creates the building and its floors (1..floorsCount) atomically. */
@@ -409,6 +431,29 @@ export async function upsertUtilityReading(c: Client, ownerId: string, input: Ut
   );
 }
 
+/**
+ * OWNER / MANAGER approves readings recorded by staff; until then generateInvoices leaves the room out. The database
+ * ignores a confirmation sent by STAFF (trigger reading_attribution) and drops it when STAFF change the value.
+ */
+export async function confirmReadings(c: Client, ownerId: string, input: { readingIds: string[]; seenAt: string }): Promise<ActionResult<{ confirmed: number; changed: number }>> {
+  const p = parse(confirmReadingsSchema, input);
+  if (!p.ok) return p.error;
+  const userId = await currentUserId(c);
+  if (!userId) return fail("UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn.");
+  const ids = [...new Set(p.data.readingIds)];
+  let confirmed = 0;
+  // chunks keep the request URL short (ids travel in the query string)
+  for (let i = 0; i < ids.length; i += 100) {
+    const r = await run(
+      c.from("utility_readings").update({ confirmed_by: userId, confirmed_at: new Date().toISOString() })
+        .eq("owner_id", ownerId).in("id", ids.slice(i, i + 100)).is("confirmed_at", null).lte("updated_at", p.data.seenAt).select("id"),
+    );
+    if (!r.ok) return r.error;
+    confirmed += ((r.data ?? []) as Id[]).length;
+  }
+  return ok({ confirmed, changed: ids.length - confirmed });
+}
+
 // ── invoices ───────────────────────────────────────────────────────────────
 function pickRate(rates: UtilityRate[], propertyId: string, type: string, period: string): UtilityRate | undefined {
   const valid = rates.filter(
@@ -508,6 +553,8 @@ export interface GenerateInvoicesResult {
   invoiceIds: string[];
   /** rooms with a metered price but no reading: left out, or billed without that line when `includeMissingReadings` */
   missingReadings: Array<{ roomCode: string; types: UtilityType[]; billed: boolean }>;
+  /** rooms left out because a reading recorded by staff still waits for the owner's or manager's approval */
+  unconfirmed: Array<{ roomCode: string; types: UtilityType[] }>;
   /** contracts still "active" whose end date passed before the period: the renter may still live there, nothing is billed */
   lapsed: Array<{ roomCode: string; contractNo: string; endDate: string }>;
 }
@@ -589,6 +636,7 @@ export async function generateInvoices(
   const invoiceIds: string[] = [];
   const failures: string[] = [];
   const missingReadings: GenerateInvoicesResult["missingReadings"] = [];
+  const unconfirmed: GenerateInvoicesResult["unconfirmed"] = [];
   const lapsed = lapsedRows
     .filter((ct) => !propertyId || rooms.get(ct.room_id)?.property_id === propertyId)
     .map((ct) => ({ roomCode: rooms.get(ct.room_id)?.code ?? "", contractNo: ct.contract_no, endDate: ct.end_date }));
@@ -597,6 +645,12 @@ export async function generateInvoices(
     const room = rooms.get(contract.room_id);
     if (!room) continue;
     const roomReadings = readings.filter((r) => r.room_id === contract.room_id);
+    // a single contract (move-out) is billed on the spot by someone who may approve; the monthly run waits
+    const waiting = contractId || invoiced.has(contract.id) ? [] : roomReadings.filter((r) => r.confirmed_at === null);
+    if (waiting.length > 0) {
+      if (!unconfirmed.some((u) => u.roomCode === room.code)) unconfirmed.push({ roomCode: room.code, types: waiting.map((r) => r.utility_type) });
+      continue;
+    }
     const meters = meterSegmentsFor({
       contract,
       roomContracts: roomContracts.filter((ct) => ct.room_id === contract.room_id),
@@ -658,7 +712,7 @@ export async function generateInvoices(
       `Đã tạo ${created} hóa đơn, bỏ qua ${skipped}; ${failures.length} hợp đồng lỗi: ${failures.slice(0, 3).join("; ")}`,
     );
   }
-  return ok({ created, skipped, invoiceIds, missingReadings, lapsed });
+  return ok({ created, skipped, invoiceIds, missingReadings, unconfirmed, lapsed });
 }
 
 /** Move-out values read during the month; an older database without meter_handovers simply has none. */
@@ -679,6 +733,50 @@ export async function issueInvoice(c: Client, ownerId: string, input: { invoiceI
   const p = parse(issueInvoiceSchema, input);
   if (!p.ok) return p.error;
   return idResult(c.rpc("issue_invoice", { p_invoice_id: p.data.invoiceId, p_due_date: p.data.dueDate }));
+}
+
+export interface IssueInvoicesResult {
+  issued: number;
+  /** invoices that could not be issued, with the reason */
+  failed: Array<{ invoiceNo: string; message: string }>;
+}
+
+/** Issues drafts one by one through issue_invoice() (each keeps its own checks and notices); due = today + the contract's days. */
+export async function issueInvoices(c: Client, ownerId: string, input: { invoiceIds: string[] }): Promise<ActionResult<IssueInvoicesResult>> {
+  const p = parse(issueInvoicesSchema, input);
+  if (!p.ok) return p.error;
+  let drafts: Pick<Invoice, "id" | "invoice_no" | "contract_id">[];
+  let days: Map<string, number>;
+  try {
+    drafts = await manyAllIn<Pick<Invoice, "id" | "invoice_no" | "contract_id">>(
+      [...new Set(p.data.invoiceIds)],
+      (chunk) => c.from("invoices").select("id, invoice_no, contract_id").eq("owner_id", ownerId).eq("status", "draft").in("id", chunk).order("id"),
+      "hóa đơn",
+    );
+    const contracts = await manyAllIn<Pick<RentalContract, "id" | "payment_due_days">>(
+      [...new Set(drafts.map((d) => d.contract_id))],
+      (chunk) => c.from("rental_contracts").select("id, payment_due_days").eq("owner_id", ownerId).in("id", chunk).order("id"),
+      "hợp đồng",
+    );
+    days = new Map(contracts.map((x) => [x.id, Number(x.payment_due_days)]));
+  } catch (e) {
+    if (e instanceof DataSourceError) return fromPostgrestError((e.cause ?? { code: e.code }) as { code?: string; message?: string });
+    throw e;
+  }
+  const today = todayVN();
+  let issued = 0;
+  const failed: IssueInvoicesResult["failed"] = [];
+  for (let i = 0; i < drafts.length; i += 5) {
+    const batch = drafts.slice(i, i + 5);
+    const results = await Promise.all(
+      batch.map((d) => run(c.rpc("issue_invoice", { p_invoice_id: d.id, p_due_date: addDays(today, days.get(d.contract_id) ?? 5) }))),
+    );
+    results.forEach((r, n) => {
+      if (r.ok) issued++;
+      else failed.push({ invoiceNo: batch[n]!.invoice_no, message: r.error.error.message });
+    });
+  }
+  return ok({ issued, failed });
 }
 
 export async function voidInvoice(c: Client, ownerId: string, input: { invoiceId: string; reason: string }): Promise<ActionResult<Id>> {

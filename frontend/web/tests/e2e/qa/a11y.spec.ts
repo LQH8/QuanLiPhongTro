@@ -10,6 +10,8 @@ const PAGES: Array<{ role: DemoRole | null; path: string }> = [
   { role: null, path: "/" },
   { role: null, path: "/login" },
   { role: null, path: "/register" },
+  { role: null, path: "/terms" },
+  { role: null, path: "/privacy" },
   { role: null, path: "/xem-phong/demo" },
   { role: "OWNER", path: "/dashboard" },
   { role: "OWNER", path: "/dashboard/vacancy" },
