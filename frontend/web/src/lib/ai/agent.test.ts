@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { MAX_TOOL_ROUNDS, runAgent, type AgentEvent } from "./agent";
+import { EMPTY_ANSWER_MESSAGE, MAX_TOOL_ROUNDS, TRUNCATED_NOTE, runAgent, type AgentEvent } from "./agent";
 import type { AiTool } from "./tools";
 
 type Block = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown };
@@ -58,6 +58,20 @@ function baseOpts(client: Pick<Anthropic, "beta">, events: AgentEvent[]) {
 }
 
 describe("runAgent", () => {
+  it("flags an answer cut by max_tokens instead of passing it off as complete", async () => {
+    const { client } = fakeClient(() => ({ blocks: [{ type: "text", text: "Doanh thu tháng" }], stop: "max_tokens" }));
+    const events: AgentEvent[] = [];
+    await runAgent(baseOpts(client, events));
+    expect(events.slice(-2)).toEqual([{ type: "text", text: TRUNCATED_NOTE }, { type: "done" }]);
+  });
+
+  it("reports an error when the model ends without any text", async () => {
+    const { client } = fakeClient(() => ({ blocks: [], stop: "max_tokens" }));
+    const events: AgentEvent[] = [];
+    await runAgent(baseOpts(client, events));
+    expect(events).toEqual([{ type: "error", code: "AI_UNAVAILABLE", message: EMPTY_ANSWER_MESSAGE }]);
+  });
+
   it("runs a tool, returns results in one user message, then streams the answer", async () => {
     const { client, requests } = fakeClient((i) =>
       i === 0

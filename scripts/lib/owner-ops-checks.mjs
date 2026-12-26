@@ -102,38 +102,38 @@ export async function runOwnerOpsChecks(t) {
     );
   });
 
-  log("Contract renewal:");
-  await check("owner renews in place: new end date + rent, audit row, renter notified", async () => {
+  log("Contract renewal (annex):");
+  const annex = (id, end) => `select public.propose_contract_amendment('${id}', ${end}, null, null, null)`;
+  await check("a signed paper annex extends the contract in place; amounts kept, audited", async () => {
     await asUser(U.ownerA);
     const end = await one(`select end_date::text from public.rental_contracts where id = $1`, [ctx.c2]);
-    await expectError(`select public.renew_rental_contract($1, $2::date)`, [ctx.c2, end], "RENEWAL_END_DATE_INVALID");
-    await expectError(`select public.renew_rental_contract($1, ($2::date + 365), -1)`, [ctx.c2, end], "INVALID_AMOUNT");
-    await db.query(`select public.renew_rental_contract($1, ($2::date + 365), 3000000, null, 'Gia hạn 1 năm')`, [ctx.c2, end]);
-    const row = (await db.query(`select end_date::text as e, rent_amount, deposit_amount, status from public.rental_contracts where id = $1`, [ctx.c2])).rows[0];
+    const deposit = await one(`select deposit_amount from public.rental_contracts where id = $1`, [ctx.c2]);
+    await db.query(`select public.confirm_paper_amendment($1)`, [await one(annex(ctx.c2, `'${end}'::date + 365`))]);
+    const row = (await db.query(`select end_date::text as e, deposit_amount, status from public.rental_contracts where id = $1`, [ctx.c2])).rows[0];
     assertEq(row.e, await one(`select ($1::date + 365)::text`, [end]), "end date");
-    assertEq(row.rent_amount, 3000000, "rent");
-    assertEq(row.deposit_amount, 0, "deposit kept");
+    assertEq(row.deposit_amount, deposit, "deposit kept");
     assertEq(row.status, "active", "still active");
-    assertEq(await one(`select count(*) from public.audit_logs where action = 'rental_contracts.renew' and entity_id = $1`, [ctx.c2]), 1, "audit");
+    assertEq(await one(`select count(*) from public.audit_logs where action = 'rental_contracts.amend' and entity_id = $1`, [ctx.c2]), 1, "audit");
   });
-  await check("owner B, STAFF and the renter cannot renew; ended contracts cannot be renewed", async () => {
+  await check("owner B, STAFF and the renter cannot propose; ended contracts cannot be renewed", async () => {
     for (const who of [U.ownerB, U.staff, U.tenant]) {
       await asUser(who);
-      await expectError(`select public.renew_rental_contract($1, current_date + 900)`, [ctx.c2], "FORBIDDEN");
+      await expectError(annex(ctx.c2, "current_date + 900"), [], "FORBIDDEN");
     }
     await asUser(U.ownerA);
-    // a contract that is not active (terminated) is refused
     const t3 = await one(`insert into public.tenants (owner_id, full_name, phone) values ($1, 'Khách ngắn hạn', '0987000203') returning id`, [U.ownerA]);
     const c3 = await one(`select public.create_rental_contract($1, $2, '{}', current_date + 400, current_date + 500, 3500000, 0, 5)`, [ctx.r3, t3]);
-    await db.query(`select public.terminate_rental_contract($1, current_date + 450, 'Khách chuyển đi')`, [c3]);
-    await expectError(`select public.renew_rental_contract($1, current_date + 900)`, [c3], "CONTRACT_NOT_ACTIVE");
+    await db.query(`select public.terminate_rental_contract($1, current_date, 'Khách hủy trước khi vào ở')`, [c3]);
+    await expectError(annex(c3, "current_date + 900"), [], "CONTRACT_NOT_ACTIVE");
   });
   await check("renewal cannot overlap another active contract of the same room", async () => {
     await asUser(U.ownerA);
     const t4 = await one(`insert into public.tenants (owner_id, full_name, phone) values ($1, 'Khách kế tiếp', '0987000204') returning id`, [U.ownerA]);
     const end = await one(`select end_date::text from public.rental_contracts where id = $1`, [ctx.c2]);
     await db.query(`select public.create_rental_contract($1, $2, '{}', ($3::date + 10), ($3::date + 200), 2800000, 0, 5)`, [ctx.r2, t4, end]);
-    await expectError(`select public.renew_rental_contract($1, ($2::date + 30))`, [ctx.c2, end], "ROOM_NOT_AVAILABLE");
+    const id = await one(annex(ctx.c2, `'${end}'::date + 30`));
+    await expectError(`select public.confirm_paper_amendment($1)`, [id], "ROOM_NOT_AVAILABLE");
+    await db.query(`select public.cancel_contract_amendment($1)`, [id]);
   });
 
   log("Employee lock:");

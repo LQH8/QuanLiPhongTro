@@ -1,8 +1,21 @@
 import Link from "next/link";
 import {
-  ArrowRight, CalendarClock, ChevronRight, DoorOpen, Gauge, ReceiptText, TrendingDown, TrendingUp, UserPlus, Wallet, Wrench,
+  ArrowRight, CalendarClock, MapPinCheck, ChevronRight, DoorOpen, Gauge, ReceiptText, TrendingDown, TrendingUp, TriangleAlert, UserPlus, Wallet, Wrench,
 } from "lucide-react";
-import { can, displayInvoiceStatus, formatDate, formatDateTime, formatPeriod, formatVND, MAINTENANCE_STATUS, periodOf, type ReminderBankInfo } from "@smarthost/shared";
+import {
+  addMonthsToPeriod,
+  BASELINE_MONTHS,
+  can,
+  displayInvoiceStatus,
+  formatDate,
+  formatDateTime,
+  formatPeriod,
+  formatVND,
+  MAINTENANCE_STATUS,
+  periodAnomalies,
+  periodOf,
+  type ReminderBankInfo,
+} from "@smarthost/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -15,11 +28,13 @@ import { AnimatedNumber } from "@/components/motion/animated-number";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { Stagger } from "@/components/motion/stagger";
 import { QuickCashPaymentButton } from "@/components/forms/billing-forms";
+import { MorningBriefCard } from "@/components/owner/morning-brief-card";
 import { RemindButton } from "@/components/owner/remind-button";
 import { RoomChip } from "@/components/owner/room-chip";
 import { RoomMap, RoomMapLegend } from "@/components/owner/room-map";
 import { RoomSummary } from "@/components/owner/room-summary";
 import { ownerContext } from "@/lib/page";
+import { residenceDue } from "@/lib/residence";
 import { isBankMatched } from "@/lib/payments";
 import { cn, formatPercent, greeting } from "@/lib/utils";
 
@@ -36,9 +51,9 @@ const SEE_ALL = "inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-
 export default async function OwnerHomePage() {
   const { user, ds, ownerId } = await ownerContext("dashboard.view");
   const period = periodOf();
-  const [o, readings, invoices, payments, rooms, contracts, repairs, bankAccounts] = await Promise.all([
+  const [o, periodReadings, invoices, payments, rooms, contracts, repairs, bankAccounts, readingHistory, tenants] = await Promise.all([
     ds.getOwnerOverview(ownerId),
-    ds.listUtilityReadings(ownerId, { period, utilityType: "electricity" }),
+    ds.listUtilityReadings(ownerId, { period }),
     ds.listInvoices(ownerId),
     ds.listPayments(ownerId),
     ds.listRooms(ownerId),
@@ -46,6 +61,9 @@ export default async function OwnerHomePage() {
     ds.listMaintenanceRequests(ownerId),
     // Bank line in the "Nhắc" message only; a role that cannot read bank accounts simply gets a reminder without it.
     ds.listBankAccounts(ownerId).catch(() => []),
+    // usage history → "đồng hồ dùng bất thường" (same rule as the Điện nước page)
+    ds.listReadingsBetween(ownerId, addMonthsToPeriod(period, -BASELINE_MONTHS), addMonthsToPeriod(period, -1)),
+    ds.listTenants(ownerId),
   ]);
   const account = bankAccounts.find((a) => a.is_default) ?? bankAccounts[0];
   const bank: ReminderBankInfo | null = account
@@ -55,7 +73,10 @@ export default async function OwnerHomePage() {
 
   const firstName = user.fullName.trim().split(/\s+/).at(-1);
   const phoneByRoom = new Map(contracts.map((c) => [c.room_id, c.primaryTenantPhone]));
+  const readings = periodReadings.filter((r) => r.utility_type === "electricity");
   const toRead = Math.max(o.occupiedRooms - new Set(readings.map((r) => r.room_id)).size, 0);
+  const occupiedIds = new Set(rooms.filter((r) => r.status === "occupied").map((r) => r.id));
+  const odd = periodAnomalies({ readings: periodReadings, history: readingHistory, period, occupiedRoomIds: occupiedIds }).size;
   // Displayed status (overdue as soon as the due date has passed, before the nightly job) — display only, never written back.
   const now = new Date();
   const unpaid = invoices
@@ -65,6 +86,7 @@ export default async function OwnerHomePage() {
   const overdueCount = unpaid.filter((i) => i.shown.status === "overdue").length;
   const openRepairs = repairs.filter((m) => OPEN_REPAIR.has(m.status));
   const newRepairs = repairs.filter((m) => m.status === "open").length;
+  const residence = residenceDue(tenants, contracts);
   const recent = payments.filter((p) => p.status === "confirmed").slice(0, 4);
   const collected = o.monthRevenue.value;
   const expected = collected + o.outstandingAmount;
@@ -76,8 +98,10 @@ export default async function OwnerHomePage() {
   // "Việc hôm nay": each row is one job with its own colour + icon + words (never colour alone).
   const tasks: Array<{ href: string; label: string; count: number; icon: typeof Gauge; tone: TileTone; done: string }> = [
     { href: "/dashboard/utilities", label: "phòng chưa ghi điện nước", count: toRead, icon: Gauge, tone: "coral", done: "Đã ghi đủ điện nước" },
+    { href: "/dashboard/utilities?anomaly=1", label: "đồng hồ dùng bất thường", count: odd, icon: TriangleAlert, tone: "amber", done: "Chưa thấy đồng hồ bất thường" },
     { href: "/dashboard/invoices?status=overdue", label: "hóa đơn quá hạn", count: overdueCount, icon: ReceiptText, tone: "red", done: "Không có hóa đơn quá hạn" },
     { href: "/dashboard/contracts?status=expiring", label: "hợp đồng sắp hết hạn", count: o.expiringContracts, icon: CalendarClock, tone: "amber", done: "Không hợp đồng nào sắp hết" },
+    { href: "/dashboard/tenants?status=residence", label: "người cần khai báo tạm trú", count: residence.unregistered.length + residence.expiring.length, icon: MapPinCheck, tone: "navy", done: "Đã khai báo tạm trú đủ" },
     { href: "/dashboard/maintenance", label: "yêu cầu sửa chữa mới", count: newRepairs, icon: Wrench, tone: "sky", done: "Không có yêu cầu mới" },
     { href: "/dashboard/rooms?status=vacant", label: "phòng đang trống", count: o.vacantRooms, icon: DoorOpen, tone: "teal", done: "Kín phòng" },
   ];
@@ -129,7 +153,9 @@ export default async function OwnerHomePage() {
             </Link>
           </Button>
         </Card>
-      ) : null}
+      ) : (
+        <MorningBriefCard />
+      )}
 
       <div className="grid gap-5 lg:grid-cols-5">
         {/* Money moment: this month's collections */}

@@ -11,10 +11,9 @@ import {
   type TenantInviteInput,
 } from "@smarthost/schemas";
 import { useState } from "react";
-import { FileX2, Pencil, Send, ShieldCheck } from "lucide-react";
+import { Pencil, Send, ShieldCheck } from "lucide-react";
 import { CopyValue } from "@/components/ui/copy-value";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatVND, todayVN, addDays } from "@smarthost/shared";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
@@ -23,11 +22,10 @@ import {
   createTenantAction,
   inviteEmployeeAction,
   inviteTenantAccountAction,
-  terminateContractAction,
   updateTenantAction,
 } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
-import { numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
+import { numberValue, unwrapDataErrors, useActionForm } from "./use-action-form";
 
 export function CreateTenantDialog() {
   return (
@@ -51,6 +49,8 @@ export interface TenantEditValues {
   emergencyContactPhone: string | null;
   notes: string | null;
   idNumberLast4: string | null;
+  residenceRegisteredOn?: string | null;
+  residenceExpiresOn?: string | null;
 }
 
 /** `triggerVariant` / `triggerClassName`: lets a card render this trigger like its sibling action buttons. */
@@ -91,6 +91,8 @@ function TenantForm({ onDone, edit }: { onDone: () => void; edit?: TenantEditVal
           emergencyContactName: edit.emergencyContactName ?? "",
           emergencyContactPhone: edit.emergencyContactPhone ?? "",
           notes: edit.notes ?? "",
+          residenceRegisteredOn: edit.residenceRegisteredOn ?? "",
+          residenceExpiresOn: edit.residenceExpiresOn ?? "",
           idConsent: false,
         }
       : { idConsent: false },
@@ -122,7 +124,7 @@ function TenantForm({ onDone, edit }: { onDone: () => void; edit?: TenantEditVal
       <FormField id="t-job" label="Nghề nghiệp" error={errorOf("occupation")}>
         <Input {...r("occupation")} />
       </FormField>
-      <FormField id="t-address" label="Địa chỉ thường trú" error={errorOf("permanentAddress")} className="sm:col-span-2">
+      <FormField id="t-address" label="Địa chỉ thường trú" hint="Cần có để lập văn bản hợp đồng (Luật Nhà ở 2023 Điều 163)" error={errorOf("permanentAddress")} className="sm:col-span-2">
         <Input {...r("permanentAddress")} />
       </FormField>
       <fieldset className="grid gap-4 rounded-2xl bg-info-soft/60 p-4 ring-1 ring-inset ring-info/20 sm:col-span-2 sm:grid-cols-2">
@@ -149,12 +151,18 @@ function TenantForm({ onDone, edit }: { onDone: () => void; edit?: TenantEditVal
           <div className="flex min-h-11 items-start gap-2 rounded-xl bg-surface p-3">
             <Checkbox id="t-consent" {...r("idConsent")} aria-invalid={errorOf("idConsent") ? true : undefined} />
             <Label htmlFor="t-consent" className="font-normal leading-snug">
-              Người thuê đồng ý cho lưu thông tin CCCD phục vụ đăng ký tạm trú{edit ? " (chỉ cần khi nhập số mới)" : ""}
+              Người thuê đã ký đồng ý (trên giấy) cho lưu mã đối chiếu và 4 số cuối CCCD để đối chiếu danh tính và lập hợp đồng thuê{edit ? " (chỉ cần khi nhập số mới)" : ""}
             </Label>
           </div>
           {errorOf("idConsent") ? <p role="alert" className="text-xs font-medium text-danger-strong">{errorOf("idConsent")}</p> : null}
         </div>
       </fieldset>
+      <FormField id="t-res-on" label="Ngày đăng ký tạm trú" hint="Luật Cư trú: ở từ 30 ngày phải đăng ký" error={errorOf("residenceRegisteredOn")}>
+        <Input type="date" {...r("residenceRegisteredOn")} />
+      </FormField>
+      <FormField id="t-res-until" label="Tạm trú hết hạn" hint="Gia hạn trước khi hết hạn 15 ngày" error={errorOf("residenceExpiresOn")}>
+        <Input type="date" {...r("residenceExpiresOn")} />
+      </FormField>
       <FormField id="t-ec-name" label="Người liên hệ khẩn cấp" error={errorOf("emergencyContactName")}>
         <Input {...r("emergencyContactName")} />
       </FormField>
@@ -274,9 +282,14 @@ function ContractForm({ rooms, tenants, onDone }: { rooms: RoomOption[]; tenants
       depositAmount: first?.deposit ?? 0,
       billingDay: 5,
       paymentDueDays: 5,
+      noticeDays: 30,
+      depositRefundDays: 30,
+      paymentMethod: "bank_transfer",
     },
   });
   const r = form.register;
+  const primaryId = form.watch("primaryTenantId");
+  const coTenantIds = (form.watch("coTenantIds") ?? []).filter((id) => id !== primaryId);
   const onRoomChange = (id: string) => {
     const room = rooms.find((x) => x.id === id);
     if (room) {
@@ -304,6 +317,33 @@ function ContractForm({ rooms, tenants, onDone }: { rooms: RoomOption[]; tenants
           ))}
         </Select>
       </FormField>
+      {tenants.length > 1 ? (
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1.5 text-sm font-semibold">Người ở cùng (không bắt buộc)</legend>
+          <div className="grid max-h-40 gap-1.5 overflow-y-auto rounded-xl border border-border p-2 sm:grid-cols-2">
+            {tenants
+              .filter((t) => t.id !== primaryId)
+              .map((t) => (
+                <label key={t.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[15px] hover:bg-surface-muted">
+                  <Checkbox
+                    checked={coTenantIds.includes(t.id)}
+                    onChange={(e) =>
+                      form.setValue(
+                        "coTenantIds",
+                        e.target.checked ? [...coTenantIds, t.id] : coTenantIds.filter((x) => x !== t.id),
+                        { shouldDirty: true },
+                      )
+                    }
+                  />
+                  <span className="truncate">
+                    {t.name} · {t.phone}
+                  </span>
+                </label>
+              ))}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground-subtle">Dịch vụ tính theo người sẽ đếm cả những người này.</p>
+        </fieldset>
+      ) : null}
       <FormField id="c-start" label="Ngày bắt đầu" required error={errorOf("startDate")}>
         <Input type="date" {...r("startDate")} />
       </FormField>
@@ -322,8 +362,21 @@ function ContractForm({ rooms, tenants, onDone }: { rooms: RoomOption[]; tenants
       <FormField id="c-due" label="Hạn thanh toán (ngày sau khi phát hành)" error={errorOf("paymentDueDays")}>
         <Input type="number" min={0} max={30} inputMode="numeric" {...r("paymentDueDays", numberValue)} />
       </FormField>
-      <FormField id="c-terms" label="Điều khoản" error={errorOf("terms")} className="sm:col-span-2">
-        <Textarea {...r("terms")} placeholder="Nội quy, điều kiện trả phòng, hoàn cọc…" />
+      <FormField id="c-pay" label="Hình thức trả tiền" error={errorOf("paymentMethod")}>
+        <Select {...r("paymentMethod")}>
+          <option value="bank_transfer">Chuyển khoản</option>
+          <option value="cash">Tiền mặt</option>
+          <option value="both">Chuyển khoản hoặc tiền mặt</option>
+        </Select>
+      </FormField>
+      <FormField id="c-notice" label="Báo trước khi chấm dứt (ngày)" hint="Luật Nhà ở 2023: 30 ngày nếu hai bên không thỏa thuận khác" error={errorOf("noticeDays")}>
+        <Input type="number" min={0} max={180} inputMode="numeric" {...r("noticeDays", numberValue)} />
+      </FormField>
+      <FormField id="c-refund" label="Hoàn cọc trong (ngày sau khi trả phòng)" error={errorOf("depositRefundDays")}>
+        <Input type="number" min={0} max={90} inputMode="numeric" {...r("depositRefundDays", numberValue)} />
+      </FormField>
+      <FormField id="c-terms" label="Điều khoản thêm" hint="Các điều khoản bắt buộc đã có sẵn trong văn bản hợp đồng" error={errorOf("terms")} className="sm:col-span-2">
+        <Textarea {...r("terms")} placeholder="Nội quy riêng: giờ giấc, vật nuôi, xe…" />
       </FormField>
       <div className="sm:col-span-2">
         <FormActions pending={pending} submitLabel="Tạo hợp đồng" onCancel={onDone} />
@@ -401,24 +454,5 @@ function EmployeeForm({ properties, onDone }: { properties: Array<{ id: string; 
         <FormActions pending={pending} submitLabel="Tạo lời mời" onCancel={onDone} />
       </div>
     </form>
-  );
-}
-
-/** "Chấm dứt hợp đồng" (thanh lý hôm nay). Reason required; the DB function re-checks role + contract state. */
-export function TerminateContractButton({ contractId, label }: { contractId: string; label: string }) {
-  return (
-    <ConfirmDialog
-      trigger={
-        <Button variant="ghost" tone="danger" size="sm" className="text-danger-strong">
-          <FileX2 /> Chấm dứt
-        </Button>
-      }
-      title="Chấm dứt hợp đồng?"
-      description={`${label} sẽ được thanh lý từ hôm nay. Phòng trở về trạng thái trống; hóa đơn và lịch sử thanh toán được giữ nguyên.`}
-      confirmLabel="Chấm dứt hợp đồng"
-      reasonLabel="Lý do thanh lý"
-      minReason={5}
-      onConfirm={async (reason) => toastResult(await terminateContractAction({ contractId, terminatedOn: todayVN(), reason }), "Đã chấm dứt hợp đồng")}
-    />
   );
 }

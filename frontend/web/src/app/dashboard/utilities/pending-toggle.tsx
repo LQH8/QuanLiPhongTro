@@ -4,8 +4,18 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-/** "Chỉ hiện phòng chưa ghi" — a real switch (role=switch) that flips the `pending` search param. */
-export function PendingToggle({ checked, href, count }: { checked: boolean; href: string; count: number }) {
+/** A filter switch (role=switch) that flips one search param — "Chỉ hiện phòng chưa ghi" by default. */
+export function PendingToggle({
+  checked,
+  href,
+  count,
+  label = "Chỉ hiện phòng chưa ghi",
+}: {
+  checked: boolean;
+  href: string;
+  count: number;
+  label?: string;
+}) {
   const router = useRouter();
   const [busy, start] = useTransition();
   return (
@@ -31,7 +41,7 @@ export function PendingToggle({ checked, href, count }: { checked: boolean; href
           )}
         />
       </span>
-      Chỉ hiện phòng chưa ghi
+      {label}
       <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[13px] font-bold tabular-nums text-muted-foreground-subtle">{count}</span>
     </button>
   );

@@ -166,6 +166,12 @@ erDiagram
   payment_webhook_events |o--o{ payments : "from bank event"
   invoices |o--o{ payment_webhook_events : "matched invoice"
   profiles ||--o{ bank_accounts : "receives on"
+  rental_contracts ||--o{ handover_reports : "move_in|move_out"
+  handover_reports ||--o{ handover_items : equipment
+  room_assets |o--o{ handover_items : "checked as"
+  rental_contracts ||--o| deposit_settlements : "settled by"
+  handover_reports ||--o| deposit_settlements : evidence
+  deposit_settlements ||--o{ payments : "method=deposit"
 
   utility_rates {
     uuid id PK

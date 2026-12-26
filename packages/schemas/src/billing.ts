@@ -42,6 +42,8 @@ export const serviceInputSchema = z.object({
 export const generateInvoicesSchema = z.object({
   period: periodSchema,
   propertyId: uuidSchema.optional(),
+  /** only this contract (final invoice on move-out) */
+  contractId: uuidSchema.optional(),
 });
 
 export const issueInvoiceSchema = z.object({ invoiceId: uuidSchema, dueDate: isoDateSchema });

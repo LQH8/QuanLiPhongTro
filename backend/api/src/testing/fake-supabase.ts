@@ -1,6 +1,6 @@
 /**
  * Minimal in-memory stand-in for the supabase-js query builder — enough for unit tests of code that uses
- * from().select/insert/upsert/update + eq/in/order/range/limit/maybeSingle/single and rpc(). NOT a PostgREST
+ * from().select/insert/upsert/update/delete + eq/in/order/range/limit/maybeSingle/single and rpc(). NOT a PostgREST
  * emulator: no RLS, no joins. Like PostgREST it caps every select at `maxRows` (db-max-rows, Supabase default 1000)
  * and applies `range()` as offset/limit. Database behaviour is verified separately by `npm run db:validate`.
  */
@@ -44,7 +44,7 @@ export class FakeDb {
 
 class FakeQuery implements PromiseLike<{ data: unknown; error: unknown; count?: number | null }> {
   private filters: Array<(r: Row) => boolean> = [];
-  private op: "select" | "insert" | "upsert" | "update" = "select";
+  private op: "select" | "insert" | "upsert" | "update" | "delete" = "select";
   private payload: Row | Row[] | null = null;
   private upsertOpts: { onConflict?: string; ignoreDuplicates?: boolean } = {};
   private mode: "many" | "single" | "maybeSingle" = "many";
@@ -76,6 +76,10 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: unknown; count?: 
     this.payload = patch;
     return this;
   }
+  delete() {
+    this.op = "delete";
+    return this;
+  }
   eq(col: string, v: unknown) {
     this.filters.push((r) => r[col] === v);
     return this;
@@ -83,6 +87,14 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: unknown; count?: 
   in(col: string, vs: unknown[]) {
     this.db.maxInListLength = Math.max(this.db.maxInListLength, vs.length);
     this.filters.push((r) => vs.includes(r[col]));
+    return this;
+  }
+  gte(col: string, v: string | number) {
+    this.filters.push((r) => (r[col] as string | number) >= v);
+    return this;
+  }
+  lte(col: string, v: string | number) {
+    this.filters.push((r) => (r[col] as string | number) <= v);
     return this;
   }
   limit(n: number) {
@@ -148,6 +160,11 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: unknown; count?: 
     if (this.op === "update") {
       const rows = all.filter(match);
       for (const r of rows) Object.assign(r, this.payload);
+      return this.returning ? this.shape(rows) : { data: null, error: null };
+    }
+    if (this.op === "delete") {
+      const rows = all.filter(match);
+      this.db.tables[this.table] = all.filter((r) => !match(r));
       return this.returning ? this.shape(rows) : { data: null, error: null };
     }
     const incoming = (Array.isArray(this.payload) ? this.payload : [this.payload]) as Row[];

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Building2, ChevronRight, DoorOpen, Layers, MapPin } from "lucide-react";
-import { PROPERTY_STATUS } from "@smarthost/shared";
+import { fireSafetyProgress, PROPERTY_STATUS, todayVN } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ArchivePropertyButton, CreatePropertyDialog, EditPropertyDialog } from "@/components/forms/property-forms";
+import { FireSafetyDialog } from "@/components/owner/fire-safety-dialog";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { Stagger } from "@/components/motion/stagger";
 import { ownerContext } from "@/lib/page";
@@ -32,6 +33,7 @@ export default async function PropertiesPage() {
     if (r.status === "occupied") v.occupied += 1;
     floorRooms.set(key, v);
   }
+  const today = todayVN();
   const totalRooms = properties.reduce((s, p) => s + p.roomCount, 0);
   return (
     <>
@@ -82,6 +84,15 @@ export default async function PropertiesPage() {
                       {p.status === "active" ? (
                         <EditPropertyDialog
                           property={{ propertyId: p.id, name: p.name, address: p.address, ward: p.ward, district: p.district, province: p.province, description: p.description }}
+                        />
+                      ) : null}
+                      {p.status === "active" ? (
+                        <FireSafetyDialog
+                          propertyId={p.id}
+                          name={p.name}
+                          checklist={p.fire_safety_checklist ?? {}}
+                          progress={fireSafetyProgress(p.fire_safety_checklist, today)}
+                          today={today}
                         />
                       ) : null}
                       {p.status === "active" ? <ArchivePropertyButton propertyId={p.id} name={p.name} /> : null}

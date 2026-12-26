@@ -20,7 +20,7 @@ export function FormDialog({
   triggerLabel: string;
   title: string;
   description?: string;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   variant?: ButtonProps["variant"];
   triggerSize?: ButtonProps["size"];
   /** true = "+" icon (create), false = none, or a custom icon element (e.g. a pencil for edit dialogs). */

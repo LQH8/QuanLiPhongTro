@@ -67,6 +67,13 @@ export interface SmartHostDataSource {
     ownerId: UUID,
     filters: { period: ISODate; utilityType?: UtilityType },
   ): Promise<UtilityReadingListItem[]>;
+  /**
+   * The latest reading of each (room, meter) in the months before `period` (looking back `monthsBack`, default 12) —
+   * the old value for this month's entry. A room vacant last month still starts from its real meter value, not 0.
+   */
+  listLatestReadingsBefore(ownerId: UUID, period: ISODate, monthsBack?: number): Promise<UtilityReading[]>;
+  /** Every reading with `from` ≤ period ≤ `to` (both "YYYY-MM-01") — usage history for the anomaly baseline. */
+  listReadingsBetween(ownerId: UUID, from: ISODate, to: ISODate): Promise<UtilityReading[]>;
   listInvoices(ownerId: UUID, filters?: InvoiceFilters): Promise<InvoiceListItem[]>;
   getInvoice(ownerId: UUID, invoiceId: UUID): Promise<InvoiceDetail | null>;
   listPayments(ownerId: UUID, filters?: { from?: ISODate; to?: ISODate }): Promise<PaymentListItem[]>;

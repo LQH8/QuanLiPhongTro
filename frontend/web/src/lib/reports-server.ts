@@ -20,7 +20,8 @@ export async function loadOwnerReport(ds: SmartHostDataSource, ownerId: string, 
   const lastDay = addDays(addMonthsToPeriod(toPeriod, 1), -1);
   const [properties, rooms, invoices, payments] = await Promise.all([
     ds.listProperties(ownerId),
-    ds.listRooms(ownerId),
+    // archived ("Ngừng sử dụng") rooms still own their invoices — keep them in scope so per-khu totals match "all"
+    Promise.all([ds.listRooms(ownerId), ds.listRooms(ownerId, { archived: true })]).then(([inUse, archived]) => [...inUse, ...archived]),
     ds.listInvoices(ownerId),
     ds.listPayments(ownerId, { from: fromPeriod, to: lastDay }),
   ]);

@@ -95,7 +95,7 @@ test.describe("OWNER journey", () => {
     await dialog.getByLabel("Số CCCD").fill("001099012345");
     await dialog.getByRole("button", { name: "Lưu người thuê" }).click();
     await expect(dialog.getByText(/Số điện thoại không hợp lệ/)).toBeVisible();
-    await expect(dialog.getByText(/Cần người thuê đồng ý/)).toBeVisible();
+    await expect(dialog.getByText(/Cần người thuê ký đồng ý/)).toBeVisible();
   });
 
   test("create contract: end date before start rejected", async ({ page }) => {

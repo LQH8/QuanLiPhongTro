@@ -18,17 +18,6 @@ export const dismissWebhookEventSchema = z.object({
   reason: z.string().trim().min(3, "Nhập lý do (ít nhất 3 ký tự)").max(300, "Lý do tối đa 300 ký tự"),
 });
 
-// ── contract renewal ───────────────────────────────────────────────────────
-export const renewContractSchema = z.object({
-  contractId: uuidSchema,
-  newEndDate: isoDateSchema,
-  /** null / omitted = keep the current amount */
-  rentAmount: amountSchema.nullable().optional(),
-  depositAmount: amountSchema.nullable().optional(),
-  note: optionalText(300),
-});
-export type RenewContractInput = z.input<typeof renewContractSchema>;
-
 // ── employee lock ──────────────────────────────────────────────────────────
 export const employeeLockSchema = z
   .object({
@@ -87,6 +76,8 @@ export const setupRatesSchema = z.object({
   effectiveFrom: periodSchema,
   electricity: rateBodySchema,
   water: rateBodySchema,
+  /** the owner saw the "above the retail tier-3 price" warning and keeps the price (NĐ 133/2026 Đ.13 k7) */
+  ackAboveCap: z.boolean().default(false),
 });
 export type SetupRatesInput = z.input<typeof setupRatesSchema>;
 

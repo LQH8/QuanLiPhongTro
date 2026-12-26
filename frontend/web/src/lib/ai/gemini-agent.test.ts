@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, type Content, type GoogleGenAI, type Part } from "@google/genai";
 import { z } from "zod";
-import { MAX_TOOL_ROUNDS, type AgentEvent } from "./agent";
+import { EMPTY_ANSWER_MESSAGE, MAX_TOOL_ROUNDS, TRUNCATED_NOTE, type AgentEvent } from "./agent";
 import { runGeminiAgent } from "./gemini-agent";
 import type { AiTool } from "./tools";
 
@@ -69,6 +69,20 @@ function baseOpts(client: Pick<GoogleGenAI, "models">, events: AgentEvent[]) {
 }
 
 describe("runGeminiAgent", () => {
+  it("flags an answer cut by MAX_TOKENS", async () => {
+    const { client } = fakeClient(() => ({ chunks: [[{ text: "Doanh thu" }]], finish: "MAX_TOKENS" }));
+    const events: AgentEvent[] = [];
+    await runGeminiAgent(baseOpts(client, events));
+    expect(events).toEqual([{ type: "text", text: "Doanh thu" }, { type: "text", text: TRUNCATED_NOTE }, { type: "done" }]);
+  });
+
+  it("reports an error when the turn has no text and no function call", async () => {
+    const { client } = fakeClient(() => ({ chunks: [[{ text: "suy nghĩ", thought: true }]], finish: "MAX_TOKENS" }));
+    const events: AgentEvent[] = [];
+    await runGeminiAgent(baseOpts(client, events));
+    expect(events).toEqual([{ type: "error", code: "AI_UNAVAILABLE", message: EMPTY_ANSWER_MESSAGE }]);
+  });
+
   it("maps history roles, sends the zod schemas as function declarations and the system prompt", async () => {
     const { client, requests } = fakeClient(() => ({ chunks: [[{ text: "Xin chào" }]], finish: "STOP" }));
     const events: AgentEvent[] = [];

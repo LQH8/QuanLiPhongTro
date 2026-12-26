@@ -1,5 +1,6 @@
-import { CalendarClock, CalendarDays, FileSignature, HandCoins, Home, ReceiptText, ScrollText } from "lucide-react";
-import { addDays, CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, CONTRACT_STATUS, formatDate, formatRelative, formatVND, todayVN } from "@smarthost/shared";
+import Link from "next/link";
+import { CalendarClock, CalendarDays, ClipboardCheck, FileSignature, HandCoins, Home, Printer, ReceiptText, ScrollText } from "lucide-react";
+import { addDays, CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, CONTRACT_STATUS, currentRent, formatDate, formatRelative, formatVND, todayVN } from "@smarthost/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { VerifiedBadge } from "@/components/ui/seal";
@@ -9,6 +10,13 @@ import { ContractDaysLeft, ContractTimeline } from "@/components/owner/contract-
 import { FactTile, PortalTitle, SectionTitle } from "@/components/portal/portal-ui";
 import { ContractRequestDialog } from "@/components/portal/contract-request-dialog";
 import { tenantContext } from "@/lib/page";
+import { tenantHandoversAction } from "@/lib/server/handover-actions";
+import { contractDocumentsAction } from "@/lib/server/contract-doc-actions";
+import { ContractSignForm } from "@/components/portal/contract-sign-form";
+import { AmendmentAnswer } from "@/components/portal/amendment-answer";
+import { amendmentsFor } from "@/lib/amendments";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "Hợp đồng" };
 
@@ -20,9 +28,10 @@ export default async function PortalContractPage() {
   const expiring = c.status === "active" && c.daysUntilEnd <= 30;
   const mine = requests.filter((r) => r.contract_id === c.id);
   const pendingOf = (type: "renewal" | "move_out") => mine.some((r) => r.type === type && r.status === "pending");
-  // Defaults: renewal → one year after the current end; move-out → the current end date (or 30 days ahead if sooner).
+  // Defaults: renewal → one year after the current end; move-out → the current end date (or notice_days ahead if sooner).
   const renewalDefault = addDays(c.end_date, 365);
-  const moveOutDefault = c.daysUntilEnd > 30 ? addDays(todayVN(), 30) : c.end_date;
+  const notice = c.notice_days ?? 30;
+  const moveOutDefault = c.daysUntilEnd > notice ? addDays(todayVN(), notice) : c.end_date;
   return (
     <>
       <PortalTitle
@@ -34,7 +43,7 @@ export default async function PortalContractPage() {
           c.status === "active" ? (
             <div className="flex flex-wrap gap-2">
               <ContractRequestDialog contractId={c.id} type="renewal" defaultDate={renewalDefault} disabled={pendingOf("renewal")} />
-              <ContractRequestDialog contractId={c.id} type="move_out" defaultDate={moveOutDefault} disabled={pendingOf("move_out")} />
+              <ContractRequestDialog contractId={c.id} type="move_out" defaultDate={moveOutDefault} disabled={pendingOf("move_out")} endDate={c.end_date} noticeDays={notice} />
             </div>
           ) : null
         }
@@ -47,8 +56,8 @@ export default async function PortalContractPage() {
             </CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               {signed ? (
-                <VerifiedBadge tone="info" shine={false} label={`Hợp đồng ${c.contract_no} đã ký, hiệu lực đến ${formatDate(c.end_date)}`}>
-                  Đã ký · đang hiệu lực
+                <VerifiedBadge tone="info" shine={false} label={`Hợp đồng ${c.contract_no} đã đủ chữ ký, hiệu lực đến ${formatDate(c.end_date)}`}>
+                  Đã đủ chữ ký · đang hiệu lực
                 </VerifiedBadge>
               ) : (
                 <StatusBadge status={c.status} map={CONTRACT_STATUS} />
@@ -83,7 +92,7 @@ export default async function PortalContractPage() {
         </Card>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <FactTile icon={Home} tone="teal" label="Tiền thuê" value={`${formatVND(c.rent_amount)}/tháng`} />
+          <FactTile icon={Home} tone="teal" label="Tiền thuê" value={`${formatVND(currentRent(c))}/tháng`} />
           <FactTile icon={HandCoins} tone="amber" label="Tiền cọc" value={formatVND(c.deposit_amount)} />
           <FactTile icon={ReceiptText} tone="sky" label="Ngày lập hóa đơn" value={`Ngày ${c.billing_day} hằng tháng`} />
           <FactTile icon={CalendarClock} tone="coral" label="Hạn đóng tiền" value={`${c.payment_due_days} ngày sau khi có hóa đơn`} />
@@ -111,6 +120,12 @@ export default async function PortalContractPage() {
           </section>
         ) : null}
 
+        {c.status === "active" ? <AmendmentCard contractId={c.id} primary={c.primary_tenant_id} userId={user.id} /> : null}
+
+        <ContractDocumentCard contractId={c.id} userId={user.id} />
+
+        <HandoverCard contractId={c.id} />
+
         {c.terms ? (
           <Card>
             <CardHeader>
@@ -125,5 +140,124 @@ export default async function PortalContractPage() {
         ) : null}
       </div>
     </>
+  );
+}
+
+/** Biên bản bàn giao + quyết toán cọc of this contract (read-only; signed with the owner on their device). */
+async function HandoverCard({ contractId }: { contractId: string }) {
+  const r = await tenantHandoversAction();
+  const h = r.ok ? r.data.find((x) => x.contractId === contractId) : undefined;
+  if (!h || (!h.moveIn && !h.moveOut)) return null;
+  const line = (label: string, signedAt: string | null | undefined) =>
+    signedAt ? `${label}: đã ký ${formatDate(signedAt)}` : `${label}: chưa ký`;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <IconTile icon={ClipboardCheck} tone="gray" size="sm" /> Biên bản bàn giao
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-base">
+        <ul className="space-y-1">
+          {h.moveIn ? <li>{line("Nhận phòng", h.moveIn.completed_at)} · {h.moveIn.items.length} thiết bị</li> : null}
+          {h.moveOut ? <li>{line("Trả phòng", h.moveOut.completed_at)} · {h.moveOut.items.length} thiết bị</li> : null}
+          {h.settlement ? (
+            <li className="font-semibold">
+              Quyết toán cọc: hoàn lại {formatVND(h.settlement.refund_amount)}
+              {h.settlement.damage_unpaid_amount ? `, còn nợ đền bù ${formatVND(h.settlement.damage_unpaid_amount)}` : ""}
+            </li>
+          ) : null}
+        </ul>
+        <Link href={`/print/handover/${contractId}`} className={buttonVariants({ variant: "secondary" })}>
+          <Printer aria-hidden /> Xem biên bản và ảnh
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Văn bản hợp đồng the landlord issued: read it, print it, and sign it with this account. */
+async function ContractDocumentCard({ contractId, userId }: { contractId: string; userId: string }) {
+  const r = await contractDocumentsAction({ contractId });
+  const doc = r.ok ? r.data.find((d) => d.kind === "contract") : undefined;
+  if (!doc) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <IconTile icon={FileSignature} tone="gray" size="sm" /> Văn bản hợp đồng
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-base text-muted-foreground-subtle">Chủ nhà chưa lập văn bản hợp đồng trên Homi. Khi có, bạn sẽ đọc và ký ngay tại đây.</CardContent>
+      </Card>
+    );
+  }
+  // which renter rows are mine (one account can be a renter of more than one landlord)
+  const supabase = await createSupabaseServerClient();
+  const mine = supabase ? ((await supabase.from("tenants").select("id").eq("user_id", userId)).data ?? []).map((t) => String(t.id)) : [];
+  const mySignature = doc.signatures.find((s) => s.party === "tenant" && s.tenantId && mine.includes(s.tenantId));
+  const ownerSigned = doc.signatures.some((s) => s.party === "owner");
+  return (
+    <Card accent={mySignature ? undefined : "coral"}>
+      <CardHeader>
+        <CardTitle>
+          <IconTile icon={FileSignature} tone={mySignature ? "sky" : "coral"} size="sm" /> Văn bản hợp đồng
+        </CardTitle>
+        <span className="text-[14px] text-muted-foreground-subtle">Phiên bản {doc.version} · lập {formatDate(doc.createdAt)}</span>
+      </CardHeader>
+      <CardContent className="space-y-4 text-base">
+        <ul className="space-y-1">
+          <li>Bên cho thuê: {ownerSigned ? "đã ký" : "chưa ký"}</li>
+          <li>Bạn: {mySignature ? `đã ký ${formatDate(mySignature.signedAt)}` : "chưa ký"}</li>
+        </ul>
+        <Link href={`/print/contract/${contractId}?doc=${doc.id}`} className={buttonVariants({ variant: "secondary" })}>
+          <ScrollText aria-hidden /> Đọc toàn văn hợp đồng
+        </Link>
+        {!mySignature ? <ContractSignForm documentId={doc.id} version={doc.version} /> : null}
+        <p className="text-[14px] text-muted-foreground-subtle">Nếu nội dung chưa đúng, đừng ký; hãy báo chủ nhà sửa rồi lập lại văn bản.</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Phụ lục gia hạn the landlord proposed (Luật Nhà ở 2023 Đ.170): only the primary renter answers. */
+async function AmendmentCard({ contractId, primary, userId }: { contractId: string; primary: string; userId: string }) {
+  const pending = (await amendmentsFor([contractId])).find((a) => a.status === "proposed");
+  if (!pending) return null;
+  const supabase = await createSupabaseServerClient();
+  const me = supabase ? ((await supabase.from("tenants").select("id").eq("user_id", userId)).data ?? []).map((t) => String(t.id)) : [];
+  const isPrimary = me.includes(primary);
+  return (
+    <Card accent="coral">
+      <CardHeader>
+        <CardTitle>
+          <IconTile icon={CalendarClock} tone="coral" size="sm" /> Phụ lục gia hạn chờ bạn trả lời
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-base">
+        <ul className="space-y-1">
+          <li>
+            Gia hạn đến <strong className="tabular-nums">{formatDate(pending.new_end_date)}</strong> (hiện tại {formatDate(pending.old_end_date)})
+          </li>
+          <li>
+            {pending.new_rent_amount != null && pending.rent_from ? (
+              <>
+                Tiền phòng mới <strong className="tabular-nums">{formatVND(pending.new_rent_amount)}</strong>/tháng từ {formatDate(pending.rent_from)} (hiện tại{" "}
+                {formatVND(pending.old_rent_amount)})
+              </>
+            ) : (
+              "Tiền phòng giữ nguyên"
+            )}
+          </li>
+          {pending.note ? <li>Ghi chú của chủ nhà: {pending.note}</li> : null}
+        </ul>
+        {isPrimary ? (
+          <AmendmentAnswer amendmentId={pending.id} />
+        ) : (
+          <p className="text-muted-foreground-subtle">Người đứng tên hợp đồng sẽ trả lời phụ lục này.</p>
+        )}
+        <p className="text-[14px] text-muted-foreground-subtle">Hợp đồng chỉ thay đổi khi bạn đồng ý. Từ chối thì hợp đồng giữ nguyên đến ngày hết hạn.</p>
+      </CardContent>
+    </Card>
   );
 }

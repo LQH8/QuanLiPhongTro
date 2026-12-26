@@ -1,6 +1,6 @@
 import { CalendarClock, FileText, PiggyBank } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
-import { CONTRACT_STATUS, formatDate } from "@smarthost/shared";
+import { CONTRACT_STATUS, currentRent, formatDate } from "@smarthost/shared";
 import { AppText, EmptyState, IconTile, InfoRow, MoneyText, Plate, ProgressFill, QueryView, Screen, SectionHeader, StatusBadge, VerifiedBadge } from "@/components";
 import { useTenantContract } from "@/hooks/use-tenant";
 import { useTheme } from "@/theme";
@@ -40,7 +40,7 @@ export default function ContractScreen() {
                 </View>
                 {signedActive ? (
                   <VerifiedBadge
-                    text={`Đã ký · hiệu lực đến ${formatDate(c.end_date)}`}
+                    text={`Đã đủ chữ ký · hiệu lực đến ${formatDate(c.end_date)}`}
                     tone="info"
                     accessibilityLabel={`Hợp đồng đã ký, đang hiệu lực đến ${formatDate(c.end_date)}`}
                   />
@@ -94,7 +94,7 @@ export default function ContractScreen() {
               <SectionHeader title="Tiền" />
               <Plate style={styles.rows}>
                 <InfoRow label="Tiền thuê / tháng">
-                  <MoneyText amount={c.rent_amount} variant="bodyStrong" />
+                  <MoneyText amount={currentRent(c)} variant="bodyStrong" />
                 </InfoRow>
                 <InfoRow label="Tiền cọc" divider>
                   <View style={styles.deposit}>

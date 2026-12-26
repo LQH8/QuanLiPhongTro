@@ -13,10 +13,12 @@ import { cn } from "@/lib/utils";
 export type UType = "electricity" | "water";
 
 export interface MeterCell {
-  /** last period's reading = this period's old value */
-  previousValue: number;
-  /** last period's consumption (anomaly baseline) */
+  /** the latest earlier reading = this period's old value; null = none on record (enter it in "Ghi chỉ số") */
+  previousValue: number | null;
+  /** last period's consumption (anomaly fallback reference) */
   previousUsage?: number;
+  /** the meter's usual usage over the last periods (preferred anomaly reference) */
+  baselineUsage?: number;
   saved?: { value: number; previousValue: number; usage: number; confirmed: boolean; meterReset: boolean };
 }
 
@@ -95,9 +97,10 @@ interface CellCheck {
 function checkDraft(raw: string | undefined, cell: MeterCell, t: UType, occupied: boolean): CellCheck {
   const value = raw === undefined ? null : parseReading(raw);
   if (value === null) return { value: null, error: null, usage: null, anomaly: null };
+  if (cell.previousValue === null) return { value: null, error: "Chưa có số cũ", usage: null, anomaly: null };
   if (Number.isNaN(value)) return { value: null, error: "Số không hợp lệ", usage: null, anomaly: null };
   if (value < cell.previousValue) return { value, error: `Nhỏ hơn số cũ ${fmt(cell.previousValue)}`, usage: null, anomaly: null };
-  const anomaly = detectUsageAnomaly({ utilityType: t, previousValue: cell.previousValue, currentValue: value, previousUsage: cell.previousUsage, occupied });
+  const anomaly = detectUsageAnomaly({ utilityType: t, previousValue: cell.previousValue, currentValue: value, previousUsage: cell.previousUsage, baselineUsage: cell.baselineUsage, occupied });
   return { value, error: null, usage: value - cell.previousValue, anomaly };
 }
 
@@ -125,8 +128,8 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
     const [roomId, t] = k.split(":") as [string, UType];
     const row = byId.get(roomId);
     const cell = row?.meters[t];
-    if (!row || !cell || cell.saved || raw.trim() === "") return [];
-    return [{ key: k, row, t, cell, check: checkDraft(raw, cell, t, row.occupied) }];
+    if (!row || !cell || cell.saved || cell.previousValue === null || raw.trim() === "") return [];
+    return [{ key: k, row, t, cell, previousValue: cell.previousValue, check: checkDraft(raw, cell, t, row.occupied) }];
   });
   const valid = pending.filter((p) => p.check.value !== null && !p.check.error);
   const invalid = pending.length - valid.length;
@@ -164,7 +167,7 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
           roomId: p.row.id,
           utilityType: p.t,
           period,
-          previousValue: p.cell.previousValue,
+          previousValue: p.previousValue,
           currentValue: p.check.value,
           meterReset: false,
           source: "manual",
@@ -240,11 +243,15 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
                       <td key={t} className="px-1.5 py-2.5 sm:px-3">
                         {cell.saved ? (
                           <SavedCell cell={cell} t={t} occupied={row.occupied} />
+                        ) : cell.previousValue === null ? (
+                          <p className="min-w-24 text-[13px] leading-snug text-muted-foreground-subtle sm:min-w-28">
+                            Chưa có số cũ. Ghi bằng nút <strong className="font-semibold text-foreground">Ghi chỉ số</strong>.
+                          </p>
                         ) : (
                           <DraftCell
                             row={row}
                             t={t}
-                            cell={cell}
+                            cell={{ ...cell, previousValue: cell.previousValue }}
                             raw={drafts[keyOf(row.id, t)] ?? ""}
                             onChange={(v) => setDraft(keyOf(row.id, t), v)}
                             onMove={move}
@@ -343,7 +350,7 @@ function DraftCell({
 }: {
   row: MeterTableRow;
   t: UType;
-  cell: MeterCell;
+  cell: MeterCell & { previousValue: number };
   raw: string;
   onChange: (v: string) => void;
   onMove: (from: HTMLInputElement, step: 1 | -1) => void;
@@ -404,6 +411,7 @@ function SavedCell({ cell, t, occupied }: { cell: MeterCell; t: UType; occupied:
     previousValue: s.previousValue,
     currentValue: s.value,
     previousUsage: cell.previousUsage,
+    baselineUsage: cell.baselineUsage,
     occupied,
     meterReset: s.meterReset,
   });

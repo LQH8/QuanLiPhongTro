@@ -12,7 +12,7 @@
     "dev:web": "npm run dev -w @smarthost/web",
     "dev:mobile": "npm run start -w @smarthost/mobile",
     "build:web": "npm run build -w @smarthost/web",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present && node scripts/encoding-check.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "db:validate": "node scripts/validate-migrations.mjs",

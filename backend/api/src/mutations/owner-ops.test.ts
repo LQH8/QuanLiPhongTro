@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeDb } from "../testing/fake-supabase";
-import { dismissWebhookEvent, matchWebhookEvent, renewContract, saveBankAccount, saveServices, saveUtilityRates, setEmployeeLocked } from "./index";
+import { dismissWebhookEvent, matchWebhookEvent, saveBankAccount, saveServices, saveUtilityRates, setEmployeeLocked } from "./index";
 
 const OWNER = "1a2b3c4d-1111-4222-8333-444455556666";
 const EVENT = "00000000-0000-4000-8e10-000000000001";
@@ -45,28 +45,6 @@ describe("manual SePay matching", () => {
   });
 });
 
-describe("contract renewal", () => {
-  it("keeps amounts unchanged when omitted and maps the date rule", async () => {
-    const db = new FakeDb();
-    db.rpcHandlers.renew_rental_contract = () => ({ data: CONTRACT });
-    expect(await renewContract(db.client(), OWNER, { contractId: CONTRACT, newEndDate: "2027-12-31" })).toEqual({ ok: true, data: { id: CONTRACT } });
-    expect(db.rpcCalls[0]?.args).toEqual({ p_contract_id: CONTRACT, p_new_end_date: "2027-12-31", p_rent_amount: null, p_deposit_amount: null, p_note: null });
-    db.rpcHandlers.renew_rental_contract = () => ({ error: { code: "P0001", message: "RENEWAL_END_DATE_INVALID" } });
-    expect(await renewContract(db.client(), OWNER, { contractId: CONTRACT, newEndDate: "2026-01-01", rentAmount: 3_000_000 })).toMatchObject({
-      ok: false,
-      error: { code: "VALIDATION_ERROR" },
-    });
-    expect(db.rpcCalls[1]?.args).toMatchObject({ p_rent_amount: 3_000_000 });
-  });
-
-  it("rejects fractional / negative money before the database", async () => {
-    const db = new FakeDb();
-    expect((await renewContract(db.client(), OWNER, { contractId: CONTRACT, newEndDate: "2027-12-31", rentAmount: 1.5 })).ok).toBe(false);
-    expect((await renewContract(db.client(), OWNER, { contractId: CONTRACT, newEndDate: "2027-12-31", depositAmount: -1 })).ok).toBe(false);
-    expect(db.rpcCalls).toHaveLength(0);
-  });
-});
-
 describe("employee lock", () => {
   it("lock requires a reason; unlock does not", async () => {
     const db = new FakeDb();
@@ -91,7 +69,20 @@ describe("first-run setup", () => {
     effectiveFrom: "2026-12-01",
     electricity: { pricingModel: "tiered", tiers: [{ from: 0, to: 50, unit_price_amount: 2000 }, { from: 50, to: null, unit_price_amount: 3500 }] },
     water: { pricingModel: "flat", unitPriceAmount: 20000 },
+    // 3 500 đ/kWh is above the retail tier-3 cap: the owner has acknowledged the warning
+    ackAboveCap: true,
   };
+
+  it("an electricity price above the retail cap needs the owner's acknowledgement (warning, not a block)", async () => {
+    const db = new FakeDb();
+    db.rpcHandlers.set_utility_rate = () => ({ data: "rate" });
+    const r = await saveUtilityRates(db.client(), OWNER, { ...rates, ackAboveCap: false });
+    expect(r).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
+    if (!r.ok) expect(r.error.fieldErrors?.ackAboveCap?.[0]).toContain("2.618");
+    expect(db.rpcCalls).toHaveLength(0);
+    const under = { ...rates, ackAboveCap: false, electricity: { pricingModel: "flat", unitPriceAmount: 2500 } };
+    expect((await saveUtilityRates(db.client(), OWNER, under)).ok).toBe(true);
+  });
 
   it("writes electricity then water with the session owner", async () => {
     const db = new FakeDb();

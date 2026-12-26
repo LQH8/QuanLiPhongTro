@@ -7,25 +7,79 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { createRoomAction, createRoomQrAction, updateRoomAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
-import { Download, Pencil, Printer, QrCode } from "lucide-react";
+import { DoorOpen, Download, Layers, Pencil, Printer, QrCode } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type { RoomServicePick } from "@smarthost/schemas";
+import { normalizeRoomCode } from "@smarthost/shared";
+import { Segmented } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+import { roomSetupContextAction, type RoomSetupContext } from "@/lib/server/room-actions";
+import { AssetEditor, assetProblem, type AssetDraft, ServicePicker, toAssetInput } from "./room-extras";
+import { QuotaNote, RoomBatchWizard } from "./room-batch-wizard";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberOrNull, numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 export interface BuildingOption {
   id: string;
   name: string;
   propertyName: string;
-  floors: Array<{ id: string; name: string }>;
+  /** `level` drives the room-name pattern of "Tạo nhiều phòng" ({tầng}); falls back to the list position */
+  floors: Array<{ id: string; name: string; level?: number }>;
 }
 
+/** "Thêm phòng": Tạo 1 phòng | Tạo nhiều phòng — both attach services + handover equipment (atomic save). */
 export function CreateRoomDialog({ buildings }: { buildings: BuildingOption[] }) {
   return (
-    <FormDialog triggerLabel="Thêm phòng" title="Thêm phòng" size="lg">
-      {(close) => <RoomForm buildings={buildings} onDone={close} />}
+    <FormDialog triggerLabel="Thêm phòng" title="Thêm phòng" description="Tạo một phòng, hoặc cả dãy phòng theo tầng cùng lúc." size="xl">
+      {(close) => <CreateRoomTabs buildings={buildings} onDone={close} />}
     </FormDialog>
+  );
+}
+
+function CreateRoomTabs({ buildings, onDone }: { buildings: BuildingOption[]; onDone: () => void }) {
+  const [mode, setMode] = useState<"one" | "many">("one");
+  const [setup, setSetup] = useState<RoomSetupContext | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void roomSetupContextAction().then((r) => {
+      if (!live) return;
+      if (r.ok) setSetup(r.data);
+      else setLoadError(r.error.message);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <div className="grid gap-5">
+      <Segmented
+        label="Cách tạo phòng"
+        value={mode}
+        onChange={(v) => setMode(v === "many" ? "many" : "one")}
+        className="w-full sm:w-auto [&>button]:flex-1"
+        items={[
+          { value: "one", label: "Tạo 1 phòng", icon: DoorOpen },
+          { value: "many", label: "Tạo nhiều phòng", icon: Layers },
+        ]}
+      />
+      {loadError ? (
+        <p role="alert" className="rounded-2xl bg-danger-soft px-3 py-2.5 text-[15px] font-semibold text-danger-strong">{loadError}</p>
+      ) : !setup ? (
+        <div className="grid gap-3" aria-busy="true" aria-label="Đang tải bảng giá và hạn mức">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-2/3" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : mode === "many" ? (
+        <RoomBatchWizard buildings={buildings} setup={setup} onDone={onDone} />
+      ) : (
+        <RoomForm buildings={buildings} onDone={onDone} setup={setup} />
+      )}
+    </div>
   );
 }
 
@@ -58,10 +112,19 @@ export function EditRoomDialog({ room, building }: { room: RoomEditValues; build
   );
 }
 
-function RoomForm({ buildings, onDone, edit }: { buildings: BuildingOption[]; onDone: () => void; edit?: RoomEditValues }) {
+function RoomForm({ buildings, onDone, edit, setup }: { buildings: BuildingOption[]; onDone: () => void; edit?: RoomEditValues; setup?: RoomSetupContext }) {
+  const router = useRouter();
+  const [services, setServices] = useState<RoomServicePick[]>([]);
+  const [assets, setAssets] = useState<AssetDraft[]>([]);
   const action = edit
     ? async (values: RoomInput) => unwrapDataErrors(await updateRoomAction({ roomId: edit.roomId, data: values }))
-    : createRoomAction;
+    : async (values: RoomInput) => {
+        const problem = assetProblem(assets);
+        if (problem) return { ok: false as const, error: { code: "VALIDATION_ERROR" as const, message: problem } };
+        const r = await createRoomAction({ ...values, services, assets: assets.map(toAssetInput) });
+        if (r.ok) router.refresh();
+        return r;
+      };
   const { form, onSubmit, pending, errorOf } = useActionForm<RoomInput, { id: string }>(roomInputSchema, action, {
     successMessage: edit ? "Đã lưu thay đổi phòng" : "Đã thêm phòng",
     onSuccess: onDone,
@@ -83,6 +146,11 @@ function RoomForm({ buildings, onDone, edit }: { buildings: BuildingOption[]; on
   const buildingId = useWatch({ control: form.control, name: "buildingId" });
   const floors = buildings.find((b) => b.id === buildingId)?.floors ?? [];
   const fixedBuilding = edit ? buildings[0] : undefined;
+  const code = useWatch({ control: form.control, name: "code" });
+  const codeTaken =
+    !edit && setup && code?.trim()
+      ? (setup.codesByBuilding[buildingId] ?? []).some((c) => normalizeRoomCode(c) === normalizeRoomCode(code))
+      : false;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
       {fixedBuilding ? (
@@ -114,7 +182,7 @@ function RoomForm({ buildings, onDone, edit }: { buildings: BuildingOption[]; on
           ))}
         </Select>
       </FormField>
-      <FormField id="r-code" label="Mã phòng" required error={errorOf("code")}>
+      <FormField id="r-code" label="Mã phòng" required error={errorOf("code") ?? (codeTaken ? "Tòa này đã có phòng mã này" : undefined)}>
         <Input {...r("code")} placeholder="A101" />
       </FormField>
       <FormField id="r-area" label="Diện tích (m²)" error={errorOf("areaM2")}>
@@ -129,15 +197,31 @@ function RoomForm({ buildings, onDone, edit }: { buildings: BuildingOption[]; on
       <FormField id="r-max" label="Số người tối đa" required error={errorOf("maxOccupants")}>
         <Input type="number" min={1} max={20} inputMode="numeric" {...r("maxOccupants", numberValue)} />
       </FormField>
-      <FormField id="r-amen" label="Tiện nghi" hint="Phân cách bằng dấu phẩy" error={errorOf("amenities")}>
+      <FormField id="r-amen" label="Đặc điểm phòng" hint="Phân cách bằng dấu phẩy" error={errorOf("amenities")}>
         <Input
           {...r("amenities", { setValueAs: (v: unknown) => (Array.isArray(v) ? v : String(v ?? "").split(",").map((s) => s.trim()).filter(Boolean)) })}
-          placeholder="Điều hòa, Nóng lạnh, Ban công"
+          placeholder="Ban công, Cửa sổ, Gác lửng"
         />
       </FormField>
       <FormField id="r-desc" label="Mô tả" error={errorOf("description")} className="sm:col-span-2">
         <Textarea {...r("description")} />
       </FormField>
+      {setup && !edit ? (
+        <>
+          <div className="sm:col-span-2">
+            <QuotaNote setup={setup} requested={1} />
+          </div>
+          <section className="grid gap-2 sm:col-span-2" aria-label="Dịch vụ hằng tháng">
+            <h3 className="font-display text-[17px] font-bold">Dịch vụ hằng tháng</h3>
+            <ServicePicker services={setup.services} value={services} onChange={setServices} idPrefix="r1" />
+          </section>
+          <section className="grid gap-2 sm:col-span-2" aria-label="Thiết bị bàn giao">
+            <h3 className="font-display text-[17px] font-bold">Thiết bị bàn giao</h3>
+            <p className="text-sm text-muted-foreground-subtle">Ghi khi bàn giao để đối chiếu lúc trả phòng. Đền bù tính cho mỗi cái.</p>
+            <AssetEditor value={assets} onChange={setAssets} idPrefix="r1" />
+          </section>
+        </>
+      ) : null}
       {edit ? (
         <p className="text-[13px] text-muted-foreground-subtle sm:col-span-2">
           Đổi giá thuê chỉ áp dụng cho hợp đồng mới; hợp đồng đang chạy giữ giá đã ký.

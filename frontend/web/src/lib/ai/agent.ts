@@ -35,7 +35,10 @@ export interface RunAgentOptions {
   signal?: AbortSignal;
 }
 
-/** Hard limits: tool rounds per question, and output tokens per round. */
+/**
+ * Hard limits: tool rounds per question, and output tokens per round. Thinking counts toward max_tokens, so the
+ * ceiling stays generous; a cut answer is flagged to the user (see finishAnswer), never passed off as complete.
+ */
 export const MAX_TOOL_ROUNDS = 5;
 export const MAX_TOKENS = 8_000;
 
@@ -46,6 +49,22 @@ export const MAX_TOKENS = 8_000;
  */
 export function serializeToolResult(data: unknown): string {
   return JSON.stringify(data, (key, value) => (typeof value === "number" && key.endsWith("VND") ? formatVND(value) : value));
+}
+
+export const TRUNCATED_NOTE = "\n\n_(Câu trả lời dài nên bị cắt bớt. Bạn hỏi hẹp lại, ví dụ theo một tòa hoặc một tháng, để xem đủ.)_";
+export const EMPTY_ANSWER_MESSAGE = "Trợ lý chưa đưa ra được câu trả lời. Bạn hỏi lại, nói rõ hơn một chút nhé.";
+
+/**
+ * End of a question with no further tool call. An answer cut by the token limit gets a visible note; a question that
+ * produced no text at all (empty turn, or the limit hit while still thinking) is an error, not a silent "done".
+ */
+export function finishAnswer(emit: (e: AgentEvent) => void, o: { sawText: boolean; truncated: boolean }): void {
+  if (!o.sawText) {
+    emit({ type: "error", code: "AI_UNAVAILABLE", message: EMPTY_ANSWER_MESSAGE });
+    return;
+  }
+  if (o.truncated) emit({ type: "text", text: TRUNCATED_NOTE });
+  emit({ type: "done" });
 }
 
 /** Outcome of one tool call, provider-neutral: `content` is what goes back to the model. */
@@ -92,6 +111,7 @@ export async function runAgent(o: RunAgentOptions): Promise<AgentStats> {
   const stats: AgentStats = { rounds: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, stopReason: null };
   const messages: Anthropic.Beta.BetaMessageParam[] = o.history.map((t) => ({ role: t.role, content: t.content }));
   const toolDefs = toolDefinitions(o.tools);
+  let sawText = false;
 
   try {
     for (;;) {
@@ -114,7 +134,8 @@ export async function runAgent(o: RunAgentOptions): Promise<AgentStats> {
         { signal: o.signal },
       );
       for await (const event of stream) {
-        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {
+          sawText = true;
           o.emit({ type: "text", text: event.delta.text });
         }
       }
@@ -130,7 +151,7 @@ export async function runAgent(o: RunAgentOptions): Promise<AgentStats> {
       }
       const toolUses = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
       if (message.stop_reason !== "tool_use" || toolUses.length === 0) {
-        o.emit({ type: "done" });
+        finishAnswer(o.emit, { sawText, truncated: message.stop_reason === "max_tokens" });
         return stats;
       }
 

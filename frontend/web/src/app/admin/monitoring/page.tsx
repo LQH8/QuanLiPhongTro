@@ -18,6 +18,8 @@ const RANGES = [1, 7, 30] as const;
 
 const CRON_LABEL: Record<string, string> = {
   "mark-overdue": "Đánh dấu hóa đơn quá hạn",
+  "purge-viewing-requests": "Xóa thông tin khách xem phòng quá 180 ngày",
+  "activate-contracts": "Chuyển phòng đã cọc sang đang thuê",
 };
 
 type Problem = SystemMonitoring["webhooks"]["problems"][number];

@@ -25,6 +25,13 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv({ DATA_MODE: "demo", NODE_ENV: "development" }).DATA_MODE).toBe("demo");
     expect(parseServerEnv({ DATA_MODE: "supabase", NODE_ENV: "production" }).DATA_MODE).toBe("supabase");
   });
+  it("refuses the fake OCR engine on a production server; reads SITE_URL", () => {
+    expect(() => parseServerEnv({ OCR_ENGINE: "fake", NODE_ENV: "production" })).toThrow(/OCR_ENGINE/);
+    expect(parseServerEnv({ OCR_ENGINE: "fake", NODE_ENV: "test" }).OCR_ENGINE).toBe("fake");
+    expect(parseServerEnv({ OCR_ENGINE: "ai", NODE_ENV: "production" }).OCR_ENGINE).toBe("ai");
+    expect(parseServerEnv({ SITE_URL: "https://homi.example" }).SITE_URL).toBe("https://homi.example");
+    expect(() => parseServerEnv({ SITE_URL: "homi" })).toThrow(/SITE_URL/);
+  });
   it("picks the AI provider: explicit AI_PROVIDER, else Gemini when its key is set, else Claude", () => {
     const none = parseServerEnv({});
     expect(aiProviderOf(none)).toBe("anthropic");

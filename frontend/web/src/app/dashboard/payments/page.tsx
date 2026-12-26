@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Banknote, Info, Landmark, Link2, Wallet } from "lucide-react";
+import { Banknote, Info, Landmark, Link2, PiggyBank, Wallet } from "lucide-react";
 import { can, formatDateTime, formatVND, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -148,7 +148,13 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.tenantName}</span>
                         <span className="flex min-w-0 items-center gap-1.5 truncate text-[13px] text-muted-foreground-subtle">
-                          {p.method === "bank_transfer" ? <Landmark className="size-3.5 shrink-0 text-info-strong" aria-hidden /> : <Banknote className="size-3.5 shrink-0 text-success-strong" aria-hidden />}
+                          {p.method === "bank_transfer" ? (
+                            <Landmark className="size-3.5 shrink-0 text-info-strong" aria-hidden />
+                          ) : p.method === "deposit" ? (
+                            <PiggyBank className="size-3.5 shrink-0 text-warning-strong" aria-hidden />
+                          ) : (
+                            <Banknote className="size-3.5 shrink-0 text-success-strong" aria-hidden />
+                          )}
                           {PAYMENT_METHOD_LABEL[p.method]} · {formatDateTime(p.paid_at)}
                           <span className="hidden sm:inline"> · {p.invoiceNo}</span>
                         </span>
@@ -159,7 +165,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                         {reversed ? <Badge tone="neutral">Đã đảo</Badge> : null}
                       </span>
                     </Link>
-                    {canReverse && !reversed ? (
+                    {canReverse && !reversed && p.method !== "deposit" ? (
                       <ReversePaymentButton paymentId={p.id} amountLabel={formatVND(p.amount)} who={`${p.tenantName} (${p.roomCode})`} />
                     ) : (
                       <span className="w-9 shrink-0" aria-hidden />

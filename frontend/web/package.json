@@ -14,6 +14,8 @@
     "@anthropic-ai/sdk": "^1.19.0",
     "@google/genai": "^3.9.0",
     "@hookform/resolvers": "latest",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
     "@smarthost/api-client": "*",
     "@smarthost/config": "*",
     "@smarthost/schemas": "*",
@@ -35,6 +37,7 @@
     "server-only": "latest",
     "sonner": "latest",
     "tailwind-merge": "latest",
+    "three": "0.188.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -53,6 +56,7 @@
     "@testing-library/react": "latest",
     "@testing-library/jest-dom": "latest",
     "@playwright/test": "latest",
-    "@axe-core/playwright": "^4.14.1"
+    "@axe-core/playwright": "^4.14.1",
+    "@types/three": "0.188.0"
   }
 }

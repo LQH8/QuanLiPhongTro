@@ -18,6 +18,7 @@ import type {
   Property,
   RentalContract,
   Room,
+  RoomAsset,
   Service,
   Subscription,
   SubscriptionPlan,
@@ -119,6 +120,10 @@ export interface RoomListItem extends Room {
 
 export interface RoomDetail extends RoomListItem {
   services: Array<{ service: Service; unitPriceAmount: number; quantity: number }>;
+  /** Thiết bị bàn giao, theo sort_order. */
+  assets: RoomAsset[];
+  /** false khi bảng room_assets chưa có trên cơ sở dữ liệu (migration chưa áp dụng) — UI hiện ghi chú thay vì lỗi. */
+  assetsAvailable: boolean;
   activeContract: ContractListItem | null;
   recentInvoices: InvoiceListItem[];
   recentReadings: UtilityReading[];
@@ -242,6 +247,8 @@ export interface RoomFilters {
   buildingId?: UUID;
   status?: RoomStatus;
   search?: string;
+  /** true = only "Ngừng sử dụng" rooms; default = only rooms in use (archived rooms are hidden everywhere). */
+  archived?: boolean;
 }
 export interface InvoiceFilters {
   status?: InvoiceStatus;
@@ -311,6 +318,7 @@ export interface SystemMonitoring {
 export type {
   BankAccount,
   Notification,
+  RoomAsset,
   Service,
   SubscriptionPlan,
   UtilityReading,
@@ -334,4 +342,25 @@ export interface PaymentMatchQueueItem {
   reason: string | null;
   /** Last 4 digits of the receiving account (never the full number to the client). */
   accountLast4: string;
+}
+
+/** What an anonymous visitor sees on a vacancy link (get_public_listing). */
+export interface PublicListing {
+  name: string;
+  address: string;
+  ward: string | null;
+  district: string | null;
+  province: string;
+  phone: string;
+  intro: string | null;
+  rooms: Array<{
+    id: UUID;
+    code: string;
+    building: string;
+    area: number | null;
+    rent: number;
+    deposit: number;
+    maxOccupants: number;
+    amenities: string[];
+  }>;
 }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Save, Trash2 } from "lucide-react";
-import { VN_BANKS, bankHolderName, periodOf, serviceCodeOf } from "@smarthost/shared";
+import { VN_BANKS, bankHolderName, electricityCapPerKwh, electricityRateAboveCap, formatNumber, periodOf, serviceCodeOf } from "@smarthost/shared";
 import { setupRatesSchema, setupServicesSchema, bankAccountInputSchema, tiersProblem } from "@smarthost/schemas";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -38,11 +38,11 @@ interface RateDraft {
 }
 
 const DEFAULT_TIERS: Record<"electricity" | "water", Array<{ to: number | null; price: number }>> = {
+  // retail household tiers incl. VAT (QĐ 1279/QĐ-BCT), capped at tier 3 — what a landlord may charge
   electricity: [
-    { to: 50, price: 2_000 },
-    { to: 100, price: 2_500 },
-    { to: 200, price: 3_000 },
-    { to: null, price: 3_500 },
+    { to: 50, price: 2_182 },
+    { to: 100, price: 2_255 },
+    { to: null, price: 2_618 },
   ],
   water: [
     { to: 10, price: 6_000 },
@@ -83,19 +83,24 @@ function rateInput(d: RateDraft) {
 
 export function UtilityRatesForm({ electricity, water }: { electricity: SetupRate | null; water: SetupRate | null }) {
   const router = useRouter();
-  const [elec, setElec] = React.useState(() => draftOf(electricity, "electricity", 3_500));
+  const [elec, setElec] = React.useState(() => draftOf(electricity, "electricity", electricityCapPerKwh()));
+  const [ack, setAck] = React.useState(false);
   const [wat, setWat] = React.useState(() => draftOf(water, "water", 20_000));
   const [error, setError] = React.useState<string | null>(null);
   const [pending, startTransition] = React.useTransition();
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const input = { propertyId: null, effectiveFrom: periodOf(), electricity: rateInput(elec), water: rateInput(wat) };
+    const input = { propertyId: null, effectiveFrom: periodOf(), electricity: rateInput(elec), water: rateInput(wat), ackAboveCap: ack };
     const parsed = setupRatesSchema.safeParse(input);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const which = issue?.path[0] === "water" ? "Nước" : "Điện";
       setError(`${which}: ${issue?.message ?? "Giá không hợp lệ"}`);
+      return;
+    }
+    if (aboveCap && !ack) {
+      setError(`Điện: giá cao hơn ${formatNumber(cap)} đ/kWh. Đánh dấu xác nhận bên dưới nếu vẫn giữ giá này.`);
       return;
     }
     setError(null);
@@ -105,9 +110,24 @@ export function UtilityRatesForm({ electricity, water }: { electricity: SetupRat
     });
   };
 
+  const cap = electricityCapPerKwh();
+  const e = rateInput(elec);
+  const aboveCap = electricityRateAboveCap({ pricing_model: e.pricingModel, unit_price_amount: e.unitPriceAmount, tiers: e.tiers });
   return (
     <form onSubmit={submit} noValidate className="space-y-4" aria-label="Giá điện nước">
       <RateEditor id="rate-electricity" title="Giá điện" unit="kWh" draft={elec} onChange={setElec} />
+      {aboveCap ? (
+        <div role="note" className="grid gap-2 rounded-2xl bg-warning-soft px-4 py-3 text-[14px]">
+          <p>
+            Giá điện cho thuê không nên vượt <strong>{formatNumber(cap)} đ/kWh</strong> (bậc 3 giá bán lẻ điện sinh hoạt, gồm VAT). Thu cao hơn có thể bị xử phạt và
+            người thuê có quyền khiếu nại.
+          </p>
+          <label className="flex items-start gap-2">
+            <Checkbox checked={ack} onChange={(ev) => setAck(ev.target.checked)} className="mt-0.5" />
+            Tôi đã đọc cảnh báo và vẫn giữ giá này
+          </label>
+        </div>
+      ) : null}
       <RateEditor id="rate-water" title="Giá nước" unit="m³" draft={wat} onChange={setWat} />
       {error ? (
         <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-2.5 text-[14px] font-medium text-danger-strong">

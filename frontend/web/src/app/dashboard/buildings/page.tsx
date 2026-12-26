@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Building2, ChevronRight, MapPin } from "lucide-react";
+import { Box, Building2, ChevronRight, MapPin } from "lucide-react";
 import { can } from "@smarthost/shared";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
@@ -110,17 +111,25 @@ export default async function BuildingsPage({ searchParams }: { searchParams: Se
                     <li className="inline-flex items-center gap-1"><span className="size-2.5 rounded-sm border border-dashed border-border-strong" />Trống</li>
                   </ul>
 
-                  <Link
-                    href={`/dashboard/rooms?building=${b.id}`}
-                    className="mt-auto flex min-h-11 items-center justify-between gap-2 border-t border-border pt-3 text-[15px] font-semibold text-secondary hover:text-secondary-hover"
-                  >
-                    <span>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3">
+                    <span className="text-[15px] font-semibold text-secondary">
                       {b.occupiedCount}/{b.roomCount} phòng đang thuê
                     </span>
-                    <span className="inline-flex items-center">
-                      Xem phòng <ChevronRight className="size-4" aria-hidden />
+                    <span className="flex items-center gap-1">
+                      <Button asChild variant="soft" className="px-3">
+                        <Link href={`/dashboard/rooms?view=3d&building=${b.id}`} aria-label={`Xem 3D ${b.name}`}>
+                          <Box aria-hidden /> Xem 3D
+                        </Link>
+                      </Button>
+                      <Link
+                        href={`/dashboard/rooms?building=${b.id}`}
+                        aria-label={`Xem phòng ${b.name}`}
+                        className="inline-flex min-h-11 items-center rounded-xl px-2 text-[15px] font-semibold text-secondary hover:text-secondary-hover"
+                      >
+                        Xem phòng <ChevronRight className="size-4" aria-hidden />
+                      </Link>
                     </span>
-                  </Link>
+                  </div>
                 </Card>
               </li>
             );

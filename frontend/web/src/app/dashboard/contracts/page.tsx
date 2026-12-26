@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, FileSignature, Users } from "lucide-react";
 import { CONTRACT_STATUSES, type ContractStatus } from "@smarthost/types";
-import { CONTRACT_STATUS, displayContractStatus, formatDate, formatVND } from "@smarthost/shared";
+import { CONTRACT_STATUS, currentRent, displayContractStatus, formatDate, formatVND, todayVN } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
@@ -10,7 +10,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { VerifiedBadge } from "@/components/ui/seal";
-import { CreateContractDialog, InviteTenantDialog, TerminateContractButton } from "@/components/forms/people-forms";
+import { CreateContractDialog, InviteTenantDialog } from "@/components/forms/people-forms";
+import { CoTenantsButton, MoveOutButton } from "@/components/owner/move-out";
+import { HandoverButton } from "@/components/owner/handover/handover-dialog";
 import { RenewContractDialog } from "@/components/forms/contract-renew-form";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Stagger } from "@/components/motion/stagger";
@@ -19,7 +21,9 @@ import { ContractDaysLeft, ContractTimeline } from "@/components/owner/contract-
 import { FilterChips } from "@/components/owner/filter-chips";
 import { RoomChip } from "@/components/owner/room-chip";
 import { ContractRequestsCard } from "@/components/owner/contract-requests";
+import { ContractDocumentsDialog } from "@/components/owner/contract-documents-dialog";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
+import { amendmentsFor } from "@/lib/amendments";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Hợp đồng" };
@@ -40,6 +44,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
     ds.listTenants(ownerId),
     ds.listContractRequests(ownerId, { status: "pending" }).catch(() => []),
   ]);
+  const amendments = await amendmentsFor(stored.filter((c) => c.status === "active").map((c) => c.id));
+  const pendingAnnex = new Map(amendments.filter((a) => a.status === "proposed").map((a) => [a.contract_id, a]));
   // badge / tabs / counts use the status as of today (active past its end date → "Hết hạn"); actions keep the stored one
   const all = stored.map((c) => ({ ...c, shownStatus: displayContractStatus(c) }));
   const tenantById = new Map(tenants.map((t) => [t.id, t]));
@@ -51,7 +57,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
       ? all.filter((c) => c.shownStatus === status)
       : all;
   const active = all.filter((c) => c.shownStatus === "active");
-  const monthlyRent = active.reduce((s, c) => s + c.rent_amount, 0);
+  const monthlyRent = active.reduce((s, c) => s + currentRent(c), 0);
   // people still living there = every stored-active contract, lapsed or not (same count as the tenants page)
   const occupants = all.filter((c) => c.status === "active").reduce((s, c) => s + c.occupantCount, 0);
   const freeTenants = tenants.filter((t) => !t.activeContractId);
@@ -88,7 +94,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                 <Users className="size-4" aria-hidden /> {occupants} người đang ở
               </HeroChip>
               <HeroChip>
-                <FileSignature className="size-4" aria-hidden /> {active.filter((c) => c.signed_at).length} đã ký số
+                <FileSignature className="size-4" aria-hidden /> {active.filter((c) => c.signed_at).length} đã đủ chữ ký
               </HeroChip>
             </div>
           </div>
@@ -152,8 +158,13 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                       </p>
                     </div>
                     <span className="shrink-0 text-right">
-                      <span className="block font-bold tabular-nums">{formatVND(c.rent_amount)}</span>
+                      <span className="block font-bold tabular-nums">{formatVND(currentRent(c))}</span>
                       <span className="text-[12px] text-muted-foreground">/tháng · cọc {formatVND(c.deposit_amount)}</span>
+                      {c.next_rent_amount != null && c.next_rent_from && c.next_rent_from > todayVN() ? (
+                        <span className="block text-[12px] font-semibold text-info-strong">
+                          {formatVND(c.next_rent_amount)} từ {formatDate(c.next_rent_from)}
+                        </span>
+                      ) : null}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -164,6 +175,9 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                     ) : (
                       <StatusBadge status={c.shownStatus} map={CONTRACT_STATUS} />
                     )}
+                    {c.shownStatus === "active" && !c.signed_at ? (
+                      <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-[13px] font-semibold text-warning-strong">Chưa đủ chữ ký</span>
+                    ) : null}
                     <ContractDaysLeft contract={c} />
                   </div>
                   <ContractTimeline contract={c} />
@@ -185,12 +199,37 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                           ) : null;
                         })()}
                         {canManage ? (
-                          <RenewContractDialog
-                            contract={{ id: c.id, contractNo: c.contract_no, roomCode: c.roomCode, endDate: c.end_date, rentAmount: c.rent_amount, depositAmount: c.deposit_amount }}
+                          <ContractDocumentsDialog
+                            ownerId={ownerId}
+                            contract={{
+                              id: c.id,
+                              contractNo: c.contract_no,
+                              roomCode: c.roomCode,
+                              primaryTenantId: c.primary_tenant_id,
+                              primaryTenantName: c.primaryTenantName,
+                              signedAt: c.signed_at,
+                            }}
                           />
                         ) : null}
-                        {canManage ? <TerminateContractButton contractId={c.id} label={`Hợp đồng ${c.contract_no} (phòng ${c.roomCode})`} /> : null}
+                        {canManage ? (
+                          <RenewContractDialog
+                            contract={{ id: c.id, contractNo: c.contract_no, roomCode: c.roomCode, endDate: c.end_date, rentAmount: currentRent(c), depositAmount: c.deposit_amount }}
+                            pending={pendingAnnex.get(c.id)}
+                          />
+                        ) : null}
+                        {canManage ? (
+                          <CoTenantsButton
+                            contractId={c.id}
+                            roomCode={c.roomCode}
+                            count={c.occupantCount}
+                            candidates={freeTenants.map((t) => ({ id: t.id, name: t.full_name, phone: t.phone }))}
+                          />
+                        ) : null}
+                        {canManage ? <HandoverButton contractId={c.id} ownerId={ownerId} kind="move_in" label="Nhận phòng" /> : null}
+                        {canManage ? <MoveOutButton contractId={c.id} contractNo={c.contract_no} roomCode={c.roomCode} ownerId={ownerId} /> : null}
                       </span>
+                    ) : c.status === "terminated" && canManage ? (
+                      <HandoverButton contractId={c.id} ownerId={ownerId} kind="move_out" variant="soft" />
                     ) : null}
                   </div>
                 </Card>

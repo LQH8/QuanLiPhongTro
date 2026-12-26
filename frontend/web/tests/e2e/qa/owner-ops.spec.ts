@@ -61,12 +61,16 @@ test("contracts: renew dialog with quick +12 months", async ({ page }) => {
   await expectHealthyPage(page);
   await page.getByRole("button", { name: /^Gia hạn hợp đồng HD-/ }).first().click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: /Gia hạn hợp đồng/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: /Lập phụ lục gia hạn/ })).toBeVisible();
   await dialog.getByRole("button", { name: "+12 tháng" }).click();
   await expect(dialog.getByRole("button", { name: "+12 tháng" })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByLabel(/Ngày kết thúc mới/)).not.toHaveValue("");
-  await dialog.getByLabel(/Tiền phòng\/tháng/).fill("3500000");
-  await dialog.getByRole("button", { name: "Gia hạn hợp đồng" }).click();
+  await expect(dialog.getByLabel(/Áp dụng giá mới từ ngày/)).toHaveCount(0);
+  const rentInput = dialog.getByLabel(/Tiền phòng\/tháng/);
+  await rentInput.fill(String(Number(await rentInput.inputValue()) + 200_000));
+  // a new rent asks from which day it applies (annex, Luật Nhà ở 2023 Điều 170)
+  await expect(dialog.getByLabel(/Áp dụng giá mới từ ngày/)).not.toHaveValue("");
+  await dialog.getByRole("button", { name: "Gửi phụ lục" }).click();
   await expect(page.getByText(DEMO_TOAST).first()).toBeVisible();
   await expect(dialog).toBeVisible();
   expect(errors).toEqual([]);

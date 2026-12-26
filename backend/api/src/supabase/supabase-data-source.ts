@@ -49,6 +49,7 @@ import type {
   RentalContract,
   RevenuePoint,
   Room,
+  RoomAsset,
   RoomDetail,
   RoomFilters,
   RoomListItem,
@@ -69,7 +70,8 @@ import type {
   UtilityType,
 } from "@smarthost/types";
 import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, displayInvoiceStatus, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
-import { byId, countOf, groupBy, many, manyAll, manyAllIn, maybeOne, num, searchKey, vnDayStart } from "./query";
+import { byId, countOf, DataSourceError, groupBy, many, manyAll, manyAllIn, maybeOne, num, searchKey, vnDayStart } from "./query";
+import { isSchemaMissing } from "../errors";
 import { portalAdminReads } from "./portal-admin-reads";
 
 const OPEN_INVOICE_STATUSES = ["issued", "partially_paid", "overdue"] as const;
@@ -89,6 +91,17 @@ function normInvoice(i: Invoice): Invoice {
     paid_amount: num(i.paid_amount),
   };
 }
+/** One reading per (room, meter): the one with the latest period. */
+function latestPerMeter(rows: UtilityReading[]): UtilityReading[] {
+  const best = new Map<string, UtilityReading>();
+  for (const r of rows) {
+    const k = `${r.room_id}:${r.utility_type}`;
+    const cur = best.get(k);
+    if (!cur || r.period > cur.period) best.set(k, r);
+  }
+  return [...best.values()];
+}
+
 function normReading(r: UtilityReading): UtilityReading {
   return { ...r, previous_value: num(r.previous_value), current_value: num(r.current_value) };
 }
@@ -113,6 +126,11 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     manyAll<Building>(() => db.from("buildings").select("*").eq("owner_id", ownerId).order("code").order("id"), "tòa nhà");
   const loadFloors = (ownerId: string) =>
     manyAll<Floor>(() => db.from("floors").select("*").eq("owner_id", ownerId).order("level").order("id"), "tầng");
+  // "Ngừng sử dụng" rooms (archived_at, 20261225000100) are hidden from lists, counts and occupancy. Filtered here, not
+  // in SQL, so a database without that migration (no column → undefined) keeps working: undefined = in use.
+  const inUse = (r: Pick<Room, "archived_at">) => !r.archived_at;
+  const loadRoomsInUse = (ownerId: string) =>
+    manyAll<Room>(() => db.from("rooms").select("*").eq("owner_id", ownerId).order("id"), "phòng").then((rs) => rs.filter(inUse));
   const loadRooms = (ownerId: string) =>
     manyAll<Room>(() => db.from("rooms").select("*").eq("owner_id", ownerId).order("code").order("id"), "phòng");
   const loadTenantsLite = (ownerId: string) =>
@@ -429,7 +447,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       const today = todayVN();
       const [rooms, openInvoices, expiring, openMaintenance, revenue, allContracts, recentPayments, recentMaintenance] =
         await Promise.all([
-          manyAll<Pick<Room, "id" | "status">>(() => db.from("rooms").select("id, status").eq("owner_id", ownerId).order("id"), "phòng"),
+          loadRoomsInUse(ownerId),
           loadOpenInvoices(ownerId),
           countOf(
             db.from("rental_contracts").select("id", { count: "exact", head: true })
@@ -462,10 +480,11 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       const prev = revenue.at(-2)?.collectedAmount ?? 0;
 
       // occupancy per month from contract history: rooms with a contract overlapping the month
+      const inUseIds = new Set(rooms.map((r) => r.id)); // archived rooms leave numerator and denominator alike
       const occupancySeries: OccupancyPoint[] = revenue.map(({ period }) => {
         const monthEnd = addDays(addMonthsToPeriod(period, 1), -1);
         const occupiedRooms = new Set(
-          allContracts.filter((c) => c.start_date <= monthEnd && c.end_date >= period).map((c) => c.room_id),
+          allContracts.filter((c) => inUseIds.has(c.room_id) && c.start_date <= monthEnd && c.end_date >= period).map((c) => c.room_id),
         );
         return { period, occupancyRate: rooms.length ? Math.min(1, occupiedRooms.size / rooms.length) : 0 };
       });
@@ -520,7 +539,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       const [properties, buildings, rooms] = await Promise.all([
         loadProperties(ownerId),
         loadBuildings(ownerId),
-        manyAll<Pick<Room, "property_id" | "status">>(() => db.from("rooms").select("property_id, status").eq("owner_id", ownerId).order("id"), "phòng"),
+        loadRoomsInUse(ownerId),
       ]);
       const bByProp = groupBy(buildings, (b) => b.property_id);
       const rByProp = groupBy(rooms, (r) => r.property_id);
@@ -542,7 +561,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         manyAll<Building>(buildingsQuery, "tòa nhà"),
         loadProperties(ownerId),
         loadFloors(ownerId),
-        manyAll<Pick<Room, "building_id" | "status">>(() => db.from("rooms").select("building_id, status").eq("owner_id", ownerId).order("id"), "phòng"),
+        loadRoomsInUse(ownerId),
       ]);
       const pMap = byId(properties);
       const fByB = groupBy(floors, (f) => f.building_id);
@@ -564,7 +583,8 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         if (filters?.status) q = q.eq("status", filters.status);
         return q.order("code").order("id");
       };
-      const items = await buildRoomItems(ownerId, await manyAll<Room>(roomsQuery, "phòng"));
+      const rows = (await manyAll<Room>(roomsQuery, "phòng")).filter((r) => (filters?.archived ? !inUse(r) : inUse(r)));
+      const items = await buildRoomItems(ownerId, rows);
       if (!filters?.search) return items;
       const needle = searchKey(filters.search);
       return items.filter((r) => searchKey(`${r.code} ${r.currentTenantName ?? ""} ${r.buildingName}`).includes(needle));
@@ -573,14 +593,17 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     async getRoom(ownerId, roomId): Promise<RoomDetail | null> {
       const room = await maybeOne<Room>(db.from("rooms").select("*").eq("owner_id", ownerId).eq("id", roomId).maybeSingle(), "phòng");
       if (!room) return null;
-      const [[item], roomServices, services, readings, invoices] = await Promise.all([
+      const [[item], roomServices, services, readings, invoices, assetsRes] = await Promise.all([
         buildRoomItems(ownerId, [room]),
         many<RoomService>(db.from("room_services").select("*").eq("room_id", roomId).eq("is_active", true), "dịch vụ phòng"),
         manyAll<Service>(() => db.from("services").select("*").eq("owner_id", ownerId).order("id"), "dịch vụ"),
         many<UtilityReading>(db.from("utility_readings").select("*").eq("room_id", roomId).order("period", { ascending: false }).limit(6), "chỉ số"),
         many<Invoice>(db.from("invoices").select("*").eq("room_id", roomId).order("period", { ascending: false }).limit(6), "hóa đơn"),
+        // room_assets (20261224000100) may not exist yet on this database — an empty list + flag, never a page error
+        db.from("room_assets").select("*").eq("owner_id", ownerId).eq("room_id", roomId).order("sort_order").order("created_at"),
       ]);
       if (!item) return null;
+      if (assetsRes.error && !isSchemaMissing(assetsRes.error)) throw new DataSourceError("thiết bị phòng", assetsRes.error);
       const sMap = byId(services);
       const contract = item.activeContractId
         ? await maybeOne<RentalContract>(db.from("rental_contracts").select("*").eq("id", item.activeContractId).maybeSingle(), "hợp đồng")
@@ -597,6 +620,13 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         activeContract: contractItem ?? null,
         recentInvoices: await buildInvoiceItems(ownerId, invoices),
         recentReadings: readings.map(normReading),
+        assets: ((assetsRes.data ?? []) as RoomAsset[]).map((a) => ({
+          ...a,
+          quantity: num(a.quantity),
+          compensation_amount: num(a.compensation_amount),
+          sort_order: num(a.sort_order),
+        })),
+        assetsAvailable: !assetsRes.error,
       };
     },
 
@@ -659,6 +689,25 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       };
       const items = await buildContractItems(ownerId, await manyAll<RentalContract>(contractsQuery, "hợp đồng"));
       return items.sort((a, b) => a.daysUntilEnd - b.daysUntilEnd);
+    },
+
+    async listLatestReadingsBefore(ownerId, period, monthsBack = 12) {
+      const rows = await manyAll<UtilityReading>(
+        () =>
+          db.from("utility_readings").select("*").eq("owner_id", ownerId)
+            .gte("period", addMonthsToPeriod(period, -monthsBack)).lte("period", addMonthsToPeriod(period, -1))
+            .order("id"),
+        "chỉ số các tháng trước",
+      );
+      return latestPerMeter(rows.map(normReading));
+    },
+
+    async listReadingsBetween(ownerId, from, to) {
+      const rows = await manyAll<UtilityReading>(
+        () => db.from("utility_readings").select("*").eq("owner_id", ownerId).gte("period", from).lte("period", to).order("id"),
+        "lịch sử chỉ số",
+      );
+      return rows.map(normReading);
     },
 
     async listUtilityReadings(ownerId, filters: { period: string; utilityType?: UtilityType }) {
@@ -768,6 +817,19 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     },
 
     async getOwnerSubscription(ownerId): Promise<SubscriptionWithPlan | null> {
+      /**
+       * Owner + staff questions this VN month (ai_quota_status, migration 20261226000200 — the same count the chat
+       * route enforces). Falls back to the RLS-visible count (the caller's own messages) before that migration.
+       */
+      const aiRequestsThisMonth = async (owner: string, since: string): Promise<number> => {
+        const { data, error } = await db.rpc("ai_quota_status", { p_owner_id: owner });
+        const used = (data as { used?: unknown } | null)?.used;
+        if (!error && typeof used === "number") return used;
+        return countOf(
+          db.from("ai_messages").select("id", { count: "exact", head: true }).eq("owner_id", owner).eq("role", "user").gte("created_at", since),
+          "AI",
+        );
+      };
       const sub = await maybeOne<Subscription>(
         db.from("subscriptions").select("*").eq("owner_id", ownerId).in("status", ["trialing", "active", "past_due"]).maybeSingle(),
         "gói dịch vụ",
@@ -777,12 +839,9 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       const [plan, properties, rooms, employees, aiRequests] = await Promise.all([
         maybeOne<SubscriptionPlan>(db.from("subscription_plans").select("*").eq("id", sub.plan_id).maybeSingle(), "gói"),
         countOf(db.from("properties").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("status", "active"), "khu trọ"),
-        countOf(db.from("rooms").select("id", { count: "exact", head: true }).eq("owner_id", ownerId), "phòng"),
+        loadRoomsInUse(ownerId).then((rs) => rs.length),
         countOf(db.from("employees").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).neq("status", "disabled"), "nhân viên"),
-        countOf(
-          db.from("ai_messages").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("role", "user").gte("created_at", monthStart),
-          "AI",
-        ),
+        aiRequestsThisMonth(ownerId, monthStart),
       ]);
       if (!plan) return null;
       return { ...sub, plan, usage: { properties, rooms, employees, aiRequests } };

@@ -20,6 +20,7 @@ import { FilterChips } from "@/components/owner/filter-chips";
 import { IdCardPreview } from "@/components/owner/id-card-preview";
 import { RoomChip } from "@/components/owner/room-chip";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
+import { residenceDue } from "@/lib/residence";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Người thuê" };
@@ -57,6 +58,8 @@ function editValues(t: TenantListItem): TenantEditValues {
     dateOfBirth: t.date_of_birth,
     gender: t.gender,
     permanentAddress: t.permanent_address,
+    residenceRegisteredOn: t.residence_registered_on ?? null,
+    residenceExpiresOn: t.residence_expires_on ?? null,
     occupation: t.occupation,
     emergencyContactName: t.emergency_contact_name,
     emergencyContactPhone: t.emergency_contact_phone,
@@ -90,15 +93,24 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
   const params = await searchParams;
   const q = sp(params, "q");
   const status = sp(params, "status") === "inactive" ? "inactive" : sp(params, "status") === "active" ? "active" : undefined;
+  const byResidence = sp(params, "status") === "residence";
+  const chip = byResidence ? "residence" : status;
   const view = sp(params, "view") === "table" ? "table" : "cards";
-  const [tenants, everyone] = await Promise.all([ds.listTenants(ownerId, { search: q, status }), ds.listTenants(ownerId)]);
+  const [found, everyone, contracts] = await Promise.all([
+    ds.listTenants(ownerId, { search: q, status }),
+    ds.listTenants(ownerId),
+    ds.listContracts(ownerId, { status: "active" }),
+  ]);
+  const due = residenceDue(everyone, contracts);
+  const dueIds = new Set([...due.unregistered, ...due.expiring]);
+  const tenants = byResidence ? found.filter((t) => dueIds.has(t.id)) : found;
   const page = paginate(tenants, sp(params, "page"));
   const canManage = can(user.roles, "tenant.manage");
   const createBtn = canManage ? <CreateTenantDialog /> : null;
   const href = (next: { status?: string; view?: string }) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
-    const s = "status" in next ? next.status : status;
+    const s = "status" in next ? next.status : chip;
     const v = "view" in next ? next.view : view;
     if (s) p.set("status", s);
     if (v === "table") p.set("view", "table");
@@ -142,9 +154,10 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
         <FilterChips
           label="Lọc khách thuê"
           items={[
-            { href: href({ status: undefined }), label: "Tất cả", active: !status },
+            { href: href({ status: undefined }), label: "Tất cả", active: !chip },
             { href: href({ status: "active" }), label: "Đang thuê", active: status === "active" },
             { href: href({ status: "inactive" }), label: "Đã chuyển đi", active: status === "inactive" },
+            { href: href({ status: "residence" }), label: "Cần khai báo tạm trú", active: byResidence, count: dueIds.size },
           ]}
         />
         <Segmented
@@ -164,7 +177,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
           search={{ name: "q", placeholder: "Tìm tên, số điện thoại…", defaultValue: q }}
           extra={
             <>
-              {status ? <input type="hidden" name="status" value={status} /> : null}
+              {chip ? <input type="hidden" name="status" value={chip} /> : null}
               {view === "table" ? <input type="hidden" name="view" value="table" /> : null}
             </>
           }
@@ -172,8 +185,8 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
         {tenants.length === 0 ? (
           <EmptyState
             icon={Users}
-            title={q || status ? "Không tìm thấy khách thuê" : "Chưa có khách thuê"}
-            description={q || status ? "Thử bỏ bộ lọc hoặc tìm bằng số điện thoại." : "Thêm khách thuê để lập hợp đồng và gửi hóa đơn."}
+            title={byResidence && !q ? "Đã khai báo tạm trú đủ" : q || chip ? "Không tìm thấy khách thuê" : "Chưa có khách thuê"}
+            description={byResidence && !q ? "Không còn khách nào ở từ 30 ngày mà chưa khai báo." : q || chip ? "Thử bỏ bộ lọc hoặc tìm bằng số điện thoại." : "Thêm khách thuê để lập hợp đồng và gửi hóa đơn."}
             action={createBtn}
           />
         ) : view === "table" ? (
@@ -210,7 +223,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                 ...(canManage ? [{ key: "actions", header: "Thao tác", cell: (t: TenantListItem) => <TenantActions tenant={t} /> }] : []),
               ]}
             />
-            <Pagination {...page} basePath="/dashboard/tenants" params={{ q, status, view: "table" }} />
+            <Pagination {...page} basePath="/dashboard/tenants" params={{ q, status: chip, view: "table" }} />
           </>
         ) : (
           <>
@@ -228,6 +241,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={t.activeContractId ? "renting" : "none"} map={TENANT_RESIDENCY} />
+                      {dueIds.has(t.id) ? <Badge tone="warning">{t.residence_registered_on ? "Tạm trú sắp hết hạn" : "Chưa khai báo tạm trú"}</Badge> : null}
                       {t.outstandingAmount ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-danger-strong">
                           Còn nợ {formatVND(t.outstandingAmount)}
@@ -255,7 +269,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Sear
                 </li>
               ))}
             </Stagger>
-            <Pagination {...page} basePath="/dashboard/tenants" params={{ q, status }} />
+            <Pagination {...page} basePath="/dashboard/tenants" params={{ q, status: chip }} />
           </>
         )}
       </Card>

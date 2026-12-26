@@ -1,5 +1,5 @@
 import { ApiError, FinishReason, ThinkingLevel, type Content, type FunctionCall, type GoogleGenAI, type Part } from "@google/genai";
-import { MAX_TOKENS, MAX_TOOL_ROUNDS, executeTool, type AgentEvent, type AgentStats, type ChatTurn } from "./agent";
+import { MAX_TOKENS, MAX_TOOL_ROUNDS, executeTool, finishAnswer, type AgentEvent, type AgentStats, type ChatTurn } from "./agent";
 import { geminiFunctionDeclarations, type AiTool, type AiToolContext } from "./tools";
 
 export interface RunGeminiAgentOptions {
@@ -30,6 +30,7 @@ export async function runGeminiAgent(o: RunGeminiAgentOptions): Promise<AgentSta
   const stats: AgentStats = { rounds: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, stopReason: null };
   const contents: Content[] = o.history.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] }));
   const functionDeclarations = geminiFunctionDeclarations(o.tools);
+  let sawText = false;
 
   try {
     for (;;) {
@@ -64,7 +65,10 @@ export async function runGeminiAgent(o: RunGeminiAgentOptions): Promise<AgentSta
         for (const part of candidate?.content?.parts ?? []) {
           modelParts.push(part);
           if (part.functionCall) calls.push(part.functionCall);
-          else if (part.text && !part.thought) o.emit({ type: "text", text: part.text });
+          else if (part.text && !part.thought) {
+            sawText = true;
+            o.emit({ type: "text", text: part.text });
+          }
         }
       }
       stats.inputTokens += usage?.promptTokenCount ?? 0;
@@ -77,7 +81,7 @@ export async function runGeminiAgent(o: RunGeminiAgentOptions): Promise<AgentSta
         return stats;
       }
       if (calls.length === 0) {
-        o.emit({ type: "done" });
+        finishAnswer(o.emit, { sawText, truncated: finish === FinishReason.MAX_TOKENS });
         return stats;
       }
 

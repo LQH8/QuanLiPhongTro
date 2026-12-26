@@ -20,7 +20,7 @@ export function DialogContent({
   description?: string;
   className?: string;
   children: React.ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
 }) {
   return (
     <D.Portal>
@@ -31,10 +31,11 @@ export function DialogContent({
           size === "sm" && "sm:max-w-md",
           size === "md" && "sm:max-w-lg",
           size === "lg" && "sm:max-w-2xl",
+          size === "xl" && "sm:max-w-4xl",
           className,
         )}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-4 sm:rounded-t-3xl">
+        <div className="sticky top-0 z-20 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-4 sm:rounded-t-3xl">
           <div>
             <D.Title className="font-display text-lg font-bold text-primary">{title}</D.Title>
             {description ? <D.Description className="mt-0.5 text-sm text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}

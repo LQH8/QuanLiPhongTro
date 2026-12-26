@@ -20,6 +20,7 @@ export const OWNER_NAV: NavItem[] = [
   { href: "/dashboard/tenants", label: "Khách thuê", icon: "Users", capability: "tenant.view", group: "Nhà & khách" },
   { href: "/dashboard/contracts", label: "Hợp đồng", icon: "FileSignature", capability: "contract.manage", group: "Nhà & khách" },
   { href: "/dashboard/maintenance", label: "Sửa chữa", icon: "Wrench", capability: "maintenance.view", primary: true, group: "Nhà & khách" },
+  { href: "/dashboard/vacancy", label: "Cho thuê phòng trống", icon: "CalendarCheck", capability: "property.manage", group: "Nhà & khách" },
   { href: "/dashboard/properties", label: "Khu nhà trọ", icon: "MapPinned", capability: "property.manage", group: "Quản lý" },
   { href: "/dashboard/buildings", label: "Tòa nhà", icon: "Building2", capability: "room.view", group: "Quản lý" },
   { href: "/dashboard/employees", label: "Nhân viên", icon: "UserCog", capability: "employee.manage", group: "Quản lý" },

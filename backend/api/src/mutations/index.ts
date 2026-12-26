@@ -10,6 +10,7 @@ import type {
   ActionResult,
   ContractTenant,
   MaintenanceStatus,
+  MeterHandover,
   RentalContract,
   Room,
   RoomService,
@@ -30,6 +31,7 @@ import {
   ownerVerificationSchema,
   propertyInputSchema,
   reviewVerificationSchema,
+  roomCreateSchema,
   roomInputSchema,
   roomQrCreateSchema,
   roomStatusUpdateSchema,
@@ -43,21 +45,30 @@ import {
   type EmployeeInviteInput,
   type MaintenanceRequestInput,
   type PropertyInput,
+  type RoomCreateInput,
   type RoomInput,
   type TenantInput,
+  type TerminateContractInput,
   type UtilityReadingInput,
 } from "@smarthost/schemas";
 import {
   addDays,
   addMonthsToPeriod,
   calcConsumption,
-  calcProratedRent,
+  calcProratedAmount,
+  calcRentSegments,
   calcServiceAmount,
   calcUtilityCost,
   type DraftInvoiceItem,
+  isMeterPhotoPath,
+  formatDate,
+  occupiedDays,
   UTILITY_LABEL,
 } from "@smarthost/shared";
-import { fail, fromPostgrestError, ok } from "../errors";
+import { fail, fromPostgrestError, isSchemaMissing, ok } from "../errors";
+import { DataSourceError, manyAll, manyAllIn } from "../supabase/query";
+import { meterSegmentsFor, segmentsFromReadings, type MeterSegment } from "./meter-split";
+import { bulkRoomsPayload, callCreateRoomsBulk } from "./room-batch";
 
 type Client = SupabaseClient;
 type Id = { id: string };
@@ -161,9 +172,18 @@ function roomRow(d: ReturnType<typeof roomInputSchema.parse>) {
   };
 }
 
-export async function createRoom(c: Client, ownerId: string, input: RoomInput): Promise<ActionResult<Id>> {
-  const p = parse(roomInputSchema, input);
+/**
+ * One room. With services or equipment attached it goes through create_rooms_bulk (one transaction: room + services +
+ * assets, or nothing); a bare room keeps the plain insert, so it also works before migration 20261224000100 is applied.
+ */
+export async function createRoom(c: Client, ownerId: string, input: RoomCreateInput): Promise<ActionResult<Id>> {
+  const p = parse(roomCreateSchema, input);
   if (!p.ok) return p.error;
+  if (p.data.services.length || p.data.assets.length) {
+    const { buildingId, services, ...room } = p.data;
+    const r = await callCreateRoomsBulk(c, bulkRoomsPayload(ownerId, buildingId, [room], services));
+    return r.ok ? ok({ id: r.data.ids[0] as string }) : r;
+  }
   const b = await run(c.from("buildings").select("id, property_id").eq("owner_id", ownerId).eq("id", p.data.buildingId).maybeSingle());
   if (!b.ok) return b.error;
   if (!b.data) return fail("NOT_FOUND", "Không tìm thấy tòa nhà.");
@@ -209,6 +229,9 @@ async function tenantRow(d: ReturnType<typeof tenantInputSchema.parse>, hashIdNu
     emergency_contact_phone: d.emergencyContactPhone ?? null,
     notes: d.notes,
   };
+  // null = the owner emptied the date; undefined = the form did not carry the field
+  if (d.residenceRegisteredOn !== undefined) row.residence_registered_on = d.residenceRegisteredOn;
+  if (d.residenceExpiresOn !== undefined) row.residence_expires_on = d.residenceExpiresOn;
   if (d.idNumber) {
     // the raw CCCD number never leaves this function
     row.id_number_hash = await hashIdNumber(d.idNumber);
@@ -262,6 +285,11 @@ export async function createContract(c: Client, ownerId: string, input: Contract
       p_billing_day: d.billingDay,
       p_payment_due_days: d.paymentDueDays,
       p_terms: d.terms,
+      // printed on the contract document (20261228000100); sent only when not the default, so a database without that
+      // migration keeps accepting the 10-argument call
+      ...(d.depositRefundDays !== 30 ? { p_deposit_refund_days: d.depositRefundDays } : {}),
+      ...(d.noticeDays !== 30 ? { p_notice_days: d.noticeDays } : {}),
+      ...(d.paymentMethod !== "bank_transfer" ? { p_payment_method: d.paymentMethod } : {}),
     }),
   );
 }
@@ -269,16 +297,21 @@ export async function createContract(c: Client, ownerId: string, input: Contract
 export async function terminateContract(
   c: Client,
   ownerId: string,
-  input: { contractId: string; terminatedOn: string; reason: string },
+  input: TerminateContractInput,
 ): Promise<ActionResult<Id>> {
   void ownerId;
   const p = parse(terminateContractSchema, input);
   if (!p.ok) return p.error;
+  const readings = p.data.finalReadings.map((r) => ({ utility_type: r.utilityType, value: r.value }));
+  const typed = p.data.terminationType !== "mutual";
   return idResult(
     c.rpc("terminate_rental_contract", {
       p_contract_id: p.data.contractId,
       p_terminated_on: p.data.terminatedOn,
       p_reason: p.data.reason,
+      // the short form keeps working on a database without 20261226000100 / 20261228000200
+      ...(readings.length > 0 || typed ? { p_final_readings: readings } : {}),
+      ...(typed ? { p_type: p.data.terminationType, p_ground: p.data.ground ?? null, p_notice_on: p.data.noticeOn ?? null } : {}),
     }),
   );
 }
@@ -324,6 +357,15 @@ export async function upsertUtilityReading(c: Client, ownerId: string, input: Ut
   const p = parse(utilityReadingInputSchema, input);
   if (!p.ok) return p.error;
   const d = p.data;
+  // a reading may only reference a photo of this owner, room and period (see @smarthost/shared meter-photo.ts)
+  if (d.photoPath && !isMeterPhotoPath(d.photoPath, ownerId, d.roomId, d.period)) {
+    return fail("VALIDATION_ERROR", "Ảnh đồng hồ không hợp lệ.", { photoPath: ["Ảnh không thuộc phòng này."] });
+  }
+  // "ocr" is a claim about a photo: without the photo it was read from it is not accepted, and a manual reading never
+  // carries an OCR confidence (the label is audit evidence, not decoration)
+  if (d.source === "ocr" && !d.photoPath) {
+    return fail("VALIDATION_ERROR", "Chỉ số đọc tự động phải kèm ảnh đồng hồ.", { photoPath: ["Thiếu ảnh đồng hồ."] });
+  }
   const userId = await currentUserId(c);
   if (!userId) return fail("UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn.");
 
@@ -355,7 +397,7 @@ export async function upsertUtilityReading(c: Client, ownerId: string, input: Ut
     meter_reset: d.meterReset,
     photo_path: d.photoPath ?? null,
     source: d.source,
-    ocr_confidence: d.ocrConfidence ?? null,
+    ocr_confidence: d.source === "ocr" ? (d.ocrConfidence ?? null) : null,
     recorded_by: userId,
     confirmed_by: userId,
     confirmed_at: new Date().toISOString(),
@@ -379,10 +421,14 @@ function pickRate(rates: UtilityRate[], propertyId: string, type: string, period
  * Exported for unit tests and invoice previews.
  */
 export function buildInvoiceDraftItems(args: {
-  contract: Pick<RentalContract, "rent_amount" | "start_date" | "end_date">;
+  contract: Pick<RentalContract, "rent_amount" | "start_date" | "end_date"> &
+    Partial<Pick<RentalContract, "next_rent_amount" | "next_rent_from" | "prev_rents">>;
   period: string;
   occupants: number;
+  /** the month's readings, used whole when `meters` is not given (one contract per room) */
   readings: UtilityReading[];
+  /** the part of each meter this contract pays for (mid-month changeover, see meter-split.ts) */
+  meters?: MeterSegment[];
   rates: UtilityRate[];
   propertyId: string;
   roomServices: RoomService[];
@@ -392,34 +438,44 @@ export function buildInvoiceDraftItems(args: {
   const monthEnd = addDays(addMonthsToPeriod(period, 1), -1);
   const from = contract.start_date > period ? contract.start_date : period;
   const to = contract.end_date < monthEnd ? contract.end_date : monthEnd;
-  const rent = calcProratedRent(Number(contract.rent_amount), period, from, to);
-  const items: DraftInvoiceItem[] = [
-    { item_type: "rent", description: "Tiền phòng", quantity: 1, unit_price_amount: rent, amount: rent },
-  ];
-  for (const reading of readings) {
-    const label = UTILITY_LABEL[reading.utility_type].label;
-    const rate = pickRate(rates, propertyId, reading.utility_type, period);
+  const { days, total } = occupiedDays(period, from, to);
+  const partial = days < total;
+  // an annex's new rent applies from next_rent_from — the month is split around that day (billing.ts)
+  const next =
+    contract.next_rent_amount != null && contract.next_rent_from ? { amount: Number(contract.next_rent_amount), from: contract.next_rent_from } : null;
+  const segments = calcRentSegments({ rentAmount: Number(contract.rent_amount), period, from, to, next, previous: contract.prev_rents ?? [] });
+  const items: DraftInvoiceItem[] = segments.map((seg, i) => {
+    const changed = segments.length > 1 && i > 0;
+    const label = changed ? `Tiền phòng giá mới từ ${formatDate(seg.from)}` : "Tiền phòng";
+    return {
+      item_type: "rent",
+      description: seg.days < seg.total ? `${label} (${seg.days}/${seg.total} ngày)` : label,
+      quantity: 1,
+      unit_price_amount: seg.amount,
+      amount: seg.amount,
+    };
+  });
+  for (const m of args.meters ?? segmentsFromReadings(readings)) {
+    const label = UTILITY_LABEL[m.utility_type].label;
+    const rate = pickRate(rates, propertyId, m.utility_type, period);
     // a recorded reading without a price must not silently disappear from the invoice
     if (!rate) throw new Error(`chưa có bảng giá ${label.toLowerCase()} áp dụng cho kỳ này`);
-    const used = calcConsumption({
-      previous_value: Number(reading.previous_value),
-      current_value: Number(reading.current_value),
-      meter_reset: reading.meter_reset,
-    });
+    const used = calcConsumption({ previous_value: m.start, current_value: m.end, meter_reset: m.meter_reset });
     const amount = calcUtilityCost(used, {
       pricing_model: rate.pricing_model,
       unit_price_amount: rate.unit_price_amount === null ? null : Number(rate.unit_price_amount),
       tiers: rate.tiers,
     });
     const tiered = rate.pricing_model === "tiered";
+    const notes = [tiered ? "giá bậc thang" : null, m.ends_at_move_out ? "chốt khi trả phòng" : null].filter(Boolean).join(", ");
     items.push({
-      item_type: reading.utility_type,
-      description: `Tiền ${label.toLowerCase()} (${Number(reading.previous_value)} → ${Number(reading.current_value)}${tiered ? ", giá bậc thang" : ""})`,
+      item_type: m.utility_type,
+      description: `Tiền ${label.toLowerCase()} (${m.start} → ${m.end}${notes ? `, ${notes}` : ""})`,
       quantity: used,
       // tiered: average price per unit (display only — the amount comes from the tier formula)
       unit_price_amount: tiered ? (used > 0 ? Math.round(amount / used) : 0) : Number(rate.unit_price_amount ?? 0),
       amount,
-      utility_reading_id: reading.id,
+      utility_reading_id: m.reading_id,
     });
   }
   const sMap = new Map(services.map((s) => [s.id, s]));
@@ -427,9 +483,18 @@ export function buildInvoiceDraftItems(args: {
     const svc = sMap.get(rs.service_id);
     if (!svc || !svc.is_active || !rs.is_active || svc.pricing_type === "metered") continue;
     const unit = Number(rs.unit_price_amount ?? svc.unit_price_amount);
-    const { quantity, amount } = calcServiceAmount(svc.pricing_type, unit, Number(rs.quantity), occupants);
+    const { quantity, amount: full } = calcServiceAmount(svc.pricing_type, unit, Number(rs.quantity), occupants);
+    // a partial month pays the days lived, like rent — a changeover never charges the room's services twice
+    const amount = partial ? calcProratedAmount(full, period, from, to) : full;
     if (amount === 0) continue;
-    items.push({ item_type: "service", description: svc.name, quantity, unit_price_amount: unit, amount, service_id: svc.id });
+    items.push({
+      item_type: "service",
+      description: partial ? `${svc.name} (${days}/${total} ngày)` : svc.name,
+      quantity,
+      unit_price_amount: unit,
+      amount,
+      service_id: svc.id,
+    });
   }
   return items;
 }
@@ -438,49 +503,88 @@ export function buildInvoiceDraftItems(args: {
 export async function generateInvoices(
   c: Client,
   ownerId: string,
-  input: { period: string; propertyId?: string },
-): Promise<ActionResult<{ created: number; skipped: number }>> {
+  input: { period: string; propertyId?: string; contractId?: string },
+): Promise<ActionResult<{ created: number; skipped: number; invoiceIds: string[] }>> {
   const p = parse(generateInvoicesSchema, input);
   if (!p.ok) return p.error;
-  const { period, propertyId } = p.data;
+  const { period, propertyId, contractId } = p.data;
   const monthEnd = addDays(addMonthsToPeriod(period, 1), -1);
+  const prevPeriod = addMonthsToPeriod(period, -1);
 
-  const [contractsR, roomsR, linksR, readingsR, ratesR, roomServicesR, servicesR] = await Promise.all([
-    // terminated contracts are still billed for the months they covered (final prorated month)
-    run(c.from("rental_contracts").select("*").eq("owner_id", ownerId).in("status", ["active", "terminated"])
-      .lte("start_date", monthEnd).gte("end_date", period)),
-    run(c.from("rooms").select("id, property_id").eq("owner_id", ownerId)),
-    run(c.from("contract_tenants").select("contract_id, left_at").eq("owner_id", ownerId)),
-    run(c.from("utility_readings").select("*").eq("owner_id", ownerId).eq("period", period)),
-    run(c.from("utility_rates").select("*").eq("owner_id", ownerId)),
-    run(c.from("room_services").select("*").eq("owner_id", ownerId)),
-    run(c.from("services").select("*").eq("owner_id", ownerId)),
-  ]);
-  for (const r of [contractsR, roomsR, linksR, readingsR, ratesR, roomServicesR, servicesR]) if (!r.ok) return r.error;
-
-  const rooms = new Map(((roomsR.ok && roomsR.data) as Pick<Room, "id" | "property_id">[]).map((r) => [r.id, r]));
-  const contracts = ((contractsR.ok && contractsR.data) as RentalContract[]).filter(
-    (ct) => !propertyId || rooms.get(ct.room_id)?.property_id === propertyId,
-  );
-  const links = (linksR.ok && linksR.data) as Pick<ContractTenant, "contract_id" | "left_at">[];
-  const readings = (readingsR.ok && readingsR.data) as UtilityReading[];
-  const rates = (ratesR.ok && ratesR.data) as UtilityRate[];
-  const roomServices = (roomServicesR.ok && roomServicesR.data) as RoomService[];
-  const services = (servicesR.ok && servicesR.data) as Service[];
+  // Every list is read in full (PostgREST caps a plain select at 1000 rows — a silent cut would drop service lines,
+  // readings or co-tenants from invoices). contract_tenants is read only for the contracts being billed.
+  let contracts: RentalContract[];
+  let roomContracts: RentalContract[];
+  let rooms: Map<string, Pick<Room, "id" | "property_id">>;
+  let links: Pick<ContractTenant, "contract_id" | "joined_at" | "left_at">[];
+  let readings: UtilityReading[];
+  let previousReadings: UtilityReading[];
+  let handovers: MeterHandover[];
+  let rates: UtilityRate[];
+  let roomServices: RoomService[];
+  let services: Service[];
+  try {
+    const [contractRows, roomRows, readingRows, prevRows, handoverRows, rateRows, roomServiceRows, serviceRows] = await Promise.all([
+      // terminated contracts are still billed for the months they covered (final prorated month)
+      manyAll<RentalContract>(
+        () => c.from("rental_contracts").select("*").eq("owner_id", ownerId).in("status", ["active", "terminated"])
+          .lte("start_date", monthEnd).gte("end_date", period).order("id"),
+        "hợp đồng",
+      ),
+      manyAll<Pick<Room, "id" | "property_id">>(() => c.from("rooms").select("id, property_id").eq("owner_id", ownerId).order("id"), "phòng"),
+      manyAll<UtilityReading>(() => c.from("utility_readings").select("*").eq("owner_id", ownerId).eq("period", period).order("id"), "chỉ số"),
+      manyAll<UtilityReading>(() => c.from("utility_readings").select("*").eq("owner_id", ownerId).eq("period", prevPeriod).order("id"), "chỉ số tháng trước"),
+      loadHandovers(c, ownerId, period, monthEnd),
+      manyAll<UtilityRate>(() => c.from("utility_rates").select("*").eq("owner_id", ownerId).order("id"), "đơn giá"),
+      manyAll<RoomService>(() => c.from("room_services").select("*").eq("owner_id", ownerId).order("id"), "dịch vụ phòng"),
+      manyAll<Service>(() => c.from("services").select("*").eq("owner_id", ownerId).order("id"), "dịch vụ"),
+    ]);
+    rooms = new Map(roomRows.map((r) => [r.id, r]));
+    // every contract of a room billed this month is needed to split its meter, even when only one is generated
+    roomContracts = contractRows.filter((ct) => !propertyId || rooms.get(ct.room_id)?.property_id === propertyId);
+    contracts = roomContracts.filter((ct) => !contractId || ct.id === contractId);
+    links = await manyAllIn<Pick<ContractTenant, "contract_id" | "joined_at" | "left_at">>(
+      contracts.map((ct) => ct.id),
+      (chunk) =>
+        c.from("contract_tenants").select("contract_id, joined_at, left_at").eq("owner_id", ownerId).in("contract_id", chunk)
+          .order("contract_id").order("tenant_id"),
+      "người ở",
+    );
+    [readings, previousReadings, handovers, rates, roomServices, services] = [readingRows, prevRows, handoverRows, rateRows, roomServiceRows, serviceRows];
+  } catch (e) {
+    if (e instanceof DataSourceError) return fromPostgrestError((e.cause ?? { code: e.code }) as { code?: string; message?: string });
+    throw e;
+  }
 
   let created = 0;
   let skipped = 0;
+  const invoiceIds: string[] = [];
   const failures: string[] = [];
   for (const contract of contracts) {
     const room = rooms.get(contract.room_id);
     if (!room) continue;
+    const roomReadings = readings.filter((r) => r.room_id === contract.room_id);
     let items: DraftInvoiceItem[];
     try {
       items = buildInvoiceDraftItems({
         contract,
         period,
-        occupants: Math.max(1, links.filter((l) => l.contract_id === contract.id && !l.left_at).length),
-        readings: readings.filter((r) => r.room_id === contract.room_id),
+        // people living there during the billed month: joined by its last day and still there, or left on/after its
+        // first day (a contract terminated mid-month sets left_at on everyone — its final invoice covers all of them)
+        occupants: Math.max(
+          1,
+          links.filter(
+            (l) => l.contract_id === contract.id && (!l.joined_at || l.joined_at <= monthEnd) && (!l.left_at || l.left_at >= period),
+          ).length,
+        ),
+        readings: roomReadings,
+        meters: meterSegmentsFor({
+          contract,
+          roomContracts: roomContracts.filter((ct) => ct.room_id === contract.room_id),
+          readings: roomReadings,
+          previousReadings: previousReadings.filter((r) => r.room_id === contract.room_id),
+          handovers: handovers.filter((h) => h.room_id === contract.room_id),
+        }),
         rates,
         propertyId: room.property_id,
         roomServices: roomServices.filter((rs) => rs.room_id === contract.room_id),
@@ -497,7 +601,9 @@ export async function generateInvoices(
       failures.push(`${contract.contract_no}: ${r.error.error.message}`);
       continue;
     }
-    if ((r.data as { created?: boolean } | null)?.created) created++;
+    const res = r.data as { created?: boolean; invoice_id?: string } | null;
+    if (res?.invoice_id) invoiceIds.push(res.invoice_id);
+    if (res?.created) created++;
     else skipped++;
   }
   if (failures.length > 0) {
@@ -506,7 +612,20 @@ export async function generateInvoices(
       `Đã tạo ${created} hóa đơn, bỏ qua ${skipped}; ${failures.length} hợp đồng lỗi: ${failures.slice(0, 3).join("; ")}`,
     );
   }
-  return ok({ created, skipped });
+  return ok({ created, skipped, invoiceIds });
+}
+
+/** Move-out values read during the month; an older database without meter_handovers simply has none. */
+async function loadHandovers(c: Client, ownerId: string, period: string, monthEnd: string): Promise<MeterHandover[]> {
+  try {
+    return await manyAll<MeterHandover>(
+      () => c.from("meter_handovers").select("*").eq("owner_id", ownerId).gte("read_on", period).lte("read_on", monthEnd).order("id"),
+      "chỉ số trả phòng",
+    );
+  } catch (e) {
+    if (e instanceof DataSourceError && isSchemaMissing((e.cause ?? { code: e.code }) as { code?: string })) return [];
+    throw e;
+  }
 }
 
 export async function issueInvoice(c: Client, ownerId: string, input: { invoiceId: string; dueDate: string }): Promise<ActionResult<Id>> {
@@ -674,3 +793,12 @@ export * from "./portal-admin";
 
 // owner operations (manual SePay matching, contract renewal, employee lock, first-run setup)
 export * from "./owner-ops";
+export * from "./room-batch";
+export * from "./room-lifecycle";
+export * from "./move-out";
+export * from "./handover";
+export * from "./contract-docs";
+export * from "./amendments";
+export * from "./privacy";
+export * from "./fire-safety";
+export * from "./vacancy";

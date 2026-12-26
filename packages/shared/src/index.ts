@@ -14,3 +14,8 @@ export * from "./platform-revenue";
 export * from "./payment-match";
 export * from "./banks";
 export * from "./contract-display";
+export * from "./room-batch";
+export * from "./deposit";
+export * from "./meter-photo";
+export * from "./legal";
+export * from "./contract-document";

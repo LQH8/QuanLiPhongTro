@@ -29,3 +29,6 @@ tests/load/results/*
 
 # Personal notes with credentials (never commit)
 *.local.md
+
+# brainstorm mockups (local only)
+.superpowers/

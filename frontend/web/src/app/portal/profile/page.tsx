@@ -1,10 +1,12 @@
-import { IdCard, Lock, Phone, ShieldCheck, UserRound } from "lucide-react";
+import { IdCard, Lock, Phone, ShieldCheck, UserRound, Scale } from "lucide-react";
 import { formatDate, formatDateTime } from "@smarthost/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { EmptyState } from "@/components/ui/states";
 import { HeroCard } from "@/components/ui/hero-card";
 import { Fact, PortalTitle } from "@/components/portal/portal-ui";
+import { PrivacyControls } from "@/components/portal/privacy-card";
+import { isDemoMode } from "@/lib/env";
 import { tenantContext } from "@/lib/page";
 import { initials } from "@/lib/utils";
 
@@ -75,6 +77,16 @@ export default async function PortalProfilePage() {
               <Fact label="Thường trú" value={t.permanent_address ?? "Chưa có"} className="sm:col-span-2" />
             </dl>
             <p className="text-[13px] text-muted-foreground-subtle">Homi chỉ lưu 4 số cuối CCCD; ảnh giấy tờ được cất ở kho riêng tư, không công khai.</p>
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>
+              <IconTile icon={Scale} tone="navy" size="sm" /> Quyền dữ liệu của bạn
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PrivacyControls consented={!!t.id_consent_at} demo={isDemoMode()} />
           </CardContent>
         </Card>
       </div>

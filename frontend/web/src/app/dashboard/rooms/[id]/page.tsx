@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, DoorOpen, FileSignature, Gauge, ReceiptText, User } from "lucide-react";
-import { calcConsumption, can, CONTRACT_STATUS, displayInvoiceStatus, formatDate, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { Archive, ChevronRight, DoorOpen, FileSignature, Gauge, ReceiptText, User } from "lucide-react";
+import { calcConsumption, can, CONTRACT_STATUS, currentRent, displayInvoiceStatus, formatDate, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -15,6 +15,8 @@ import { BackLink } from "@/components/owner/back-link";
 import { ContactButtons } from "@/components/owner/contact-buttons";
 import { InfoList } from "@/components/owner/info-list";
 import { RoomStatusBadge } from "@/components/owner/room-status-badge";
+import { RoomAssetsPanel } from "@/components/owner/room-assets-panel";
+import { RoomLifecycleButton } from "@/components/owner/room-lifecycle";
 import { SharedElement } from "@/components/motion/shared-element";
 import { ownerContext } from "@/lib/page";
 import { MeterIcon } from "@/components/forms/billing-forms";
@@ -29,11 +31,21 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
   const building = canManage ? (await ds.listBuildings(ownerId)).find((b) => b.id === room.building_id) : undefined;
   const c = room.activeContract;
   const signed = c && c.status === "active" && c.signed_at;
+  const archived = !!room.archived_at;
 
   return (
     <>
       <BackLink href="/dashboard/rooms">Phòng</BackLink>
-      {/* Same name as the room's map tile / list card: the tile morphs into this header on navigation. */}
+      {archived ? (
+        <Card className="mb-4 flex flex-wrap items-center gap-3 border-warning/40 bg-warning-soft/60 p-4">
+          <IconTile icon={Archive} tone="amber" size="sm" />
+          <p className="min-w-0 flex-1 text-[15px]">
+            <strong className="font-semibold">Phòng đã ngừng sử dụng từ {formatDate(room.archived_at!)}.</strong>{" "}
+            <span className="text-muted-foreground">Phòng không hiện trong danh sách, mô hình 3D và không tính vào gói. Lịch sử bên dưới vẫn giữ nguyên.</span>
+          </p>
+          {canManage ? <RoomLifecycleButton roomId={room.id} roomCode={room.code} archived /> : null}
+        </Card>
+      ) : null}
       {/* Same name as the room's map tile / list card: the tile morphs into this header on navigation. */}
       <SharedElement name={`room-${room.id}`}>
         <HeroCard className="mb-5">
@@ -71,7 +83,8 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
                     }}
                   />
                 ) : null}
-                <RoomQrButton roomId={room.id} roomCode={room.code} buildingName={room.buildingName} />
+                {archived ? null : <RoomQrButton roomId={room.id} roomCode={room.code} buildingName={room.buildingName} />}
+                {archived ? null : <RoomLifecycleButton roomId={room.id} roomCode={room.code} archived={false} variant="hero" />}
               </div>
             ) : null}
           </div>
@@ -125,7 +138,7 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
                 <InfoList
                   rows={[
                     { label: "Hợp đồng", value: c.contract_no },
-                    { label: "Tiền thuê", value: formatVND(c.rent_amount), strong: true },
+                    { label: "Tiền thuê", value: formatVND(currentRent(c)), strong: true },
                   ]}
                 />
                 <InfoList
@@ -141,16 +154,18 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
               icon={FileSignature}
               title="Phòng chưa có khách"
               action={
-                <Button asChild>
-                  <Link href="/dashboard/contracts">Tạo hợp đồng</Link>
-                </Button>
+                archived ? undefined : (
+                  <Button asChild>
+                    <Link href="/dashboard/contracts">Tạo hợp đồng</Link>
+                  </Button>
+                )
               }
             />
           )}
         </Card>
 
         {/* Room info */}
-        <Card className="lg:row-span-2 lg:self-start">
+        <Card className="lg:col-start-3 lg:row-span-3 lg:row-start-1 lg:self-start">
           <CardHeader>
             <CardTitle>
               <IconTile icon={DoorOpen} tone="sky" size="sm" /> Thông tin phòng
@@ -181,8 +196,20 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
                 <InfoList rows={room.services.map((s) => ({ label: s.service.name, value: `${formatVND(s.unitPriceAmount)}/${s.service.unit}` }))} />
               </div>
             ) : null}
-            {can(user.roles, "room.manage") ? <RoomStatusControl roomId={room.id} current={room.status} /> : null}
+            {can(user.roles, "room.manage") && !archived ? <RoomStatusControl roomId={room.id} current={room.status} /> : null}
           </div>
+        </Card>
+
+        {/* Handover equipment — the reference list for the move-out settlement */}
+        <Card className="lg:col-span-2" id="thiet-bi">
+          <RoomAssetsPanel
+            roomId={room.id}
+            roomCode={room.code}
+            initial={room.assets}
+            available={room.assetsAvailable}
+            canManage={canManage}
+            canInspect={canManage || user.roles.includes("STAFF")}
+          />
         </Card>
 
         {/* Recent invoices */}
@@ -225,9 +252,11 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
             <CardTitle>
               <IconTile icon={Gauge} tone="coral" size="sm" /> Chỉ số gần đây
             </CardTitle>
-            <Link href="/dashboard/utilities" className="inline-flex min-h-11 items-center text-sm font-semibold text-secondary hover:underline">
-              Ghi điện nước <ChevronRight className="size-4" aria-hidden />
-            </Link>
+            {archived ? null : (
+              <Link href="/dashboard/utilities" className="inline-flex min-h-11 items-center text-sm font-semibold text-secondary hover:underline">
+                Ghi điện nước <ChevronRight className="size-4" aria-hidden />
+              </Link>
+            )}
           </CardHeader>
           {room.recentReadings.length ? (
             <ul className="grid gap-2 px-5 pb-5 pt-2 sm:grid-cols-2 lg:grid-cols-3">

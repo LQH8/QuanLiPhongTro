@@ -217,7 +217,7 @@ export class DemoDataSource implements SmartHostDataSource {
 
   // ── owner side ───────────────────────────────────────────────────────────
   async getOwnerOverview(ownerId: string): Promise<OwnerOverview> {
-    const rooms = this.d.rooms.filter((r) => r.owner_id === ownerId);
+    const rooms = this.d.rooms.filter((r) => r.owner_id === ownerId && !r.archived_at);
     const occupied = rooms.filter((r) => r.status === "occupied").length;
     const revenue = this.revenueSeries(ownerId, 12);
     const cur = revenue.at(-1)?.collectedAmount ?? 0;
@@ -266,7 +266,7 @@ export class DemoDataSource implements SmartHostDataSource {
     return this.d.properties
       .filter((p) => p.owner_id === ownerId)
       .map((p) => {
-        const rooms = this.d.rooms.filter((r) => r.property_id === p.id);
+        const rooms = this.d.rooms.filter((r) => r.property_id === p.id && !r.archived_at);
         return {
           ...p,
           buildingCount: this.d.buildings.filter((b) => b.property_id === p.id).length,
@@ -280,7 +280,7 @@ export class DemoDataSource implements SmartHostDataSource {
     return this.d.buildings
       .filter((b) => b.owner_id === ownerId && (!filters?.propertyId || b.property_id === filters.propertyId))
       .map((b) => {
-        const rooms = this.d.rooms.filter((r) => r.building_id === b.id);
+        const rooms = this.d.rooms.filter((r) => r.building_id === b.id && !r.archived_at);
         return {
           ...b,
           propertyName: this.property(b.property_id)?.name ?? "",
@@ -299,7 +299,8 @@ export class DemoDataSource implements SmartHostDataSource {
           r.owner_id === ownerId &&
           (!filters?.propertyId || r.property_id === filters.propertyId) &&
           (!filters?.buildingId || r.building_id === filters.buildingId) &&
-          (!filters?.status || r.status === filters.status),
+          (!filters?.status || r.status === filters.status) &&
+          !r.archived_at === !filters?.archived,
       )
       .map((r) => this.toRoomItem(r.id))
       .filter((r) => !q || normalize(`${r.code} ${r.currentTenantName ?? ""} ${r.buildingName}`).includes(q));
@@ -321,6 +322,9 @@ export class DemoDataSource implements SmartHostDataSource {
       activeContract: contract ? this.toContractItem(contract.id) : null,
       recentInvoices: this.d.invoices.filter((i) => i.room_id === roomId).sort((a, b) => b.period.localeCompare(a.period)).slice(0, 6).map((i) => this.toInvoiceItem(i)),
       recentReadings: this.d.readings.filter((r) => r.room_id === roomId).sort((a, b) => b.period.localeCompare(a.period)).slice(0, 6),
+      // the demo dataset has no handover equipment (sample data is not extended); the panel shows its empty state
+      assets: [],
+      assetsAvailable: true,
     };
   }
 
@@ -349,6 +353,22 @@ export class DemoDataSource implements SmartHostDataSource {
       .filter((c) => c.owner_id === ownerId && (!filters?.status || c.status === filters.status))
       .map((c) => this.toContractItem(c.id))
       .sort((a, b) => a.daysUntilEnd - b.daysUntilEnd);
+  }
+
+  async listLatestReadingsBefore(ownerId: string, period: string, monthsBack = 12): Promise<UtilityReading[]> {
+    const from = addMonthsToPeriod(period, -monthsBack);
+    const best = new Map<string, UtilityReading>();
+    for (const r of this.d.readings) {
+      if (r.owner_id !== ownerId || r.period >= period || r.period < from) continue;
+      const k = `${r.room_id}:${r.utility_type}`;
+      const cur = best.get(k);
+      if (!cur || r.period > cur.period) best.set(k, r);
+    }
+    return [...best.values()];
+  }
+
+  async listReadingsBetween(ownerId: string, from: string, to: string): Promise<UtilityReading[]> {
+    return this.d.readings.filter((r) => r.owner_id === ownerId && r.period >= from && r.period <= to);
   }
 
   async listUtilityReadings(ownerId: string, filters: { period: string; utilityType?: UtilityType }): Promise<UtilityReadingListItem[]> {
@@ -421,7 +441,7 @@ export class DemoDataSource implements SmartHostDataSource {
       plan,
       usage: {
         properties: this.d.properties.filter((p) => p.owner_id === ownerId).length,
-        rooms: this.d.rooms.filter((r) => r.owner_id === ownerId).length,
+        rooms: this.d.rooms.filter((r) => r.owner_id === ownerId && !r.archived_at).length,
         employees: this.d.employees.filter((e) => e.owner_id === ownerId && e.status !== "disabled").length,
         aiRequests: 37,
       },

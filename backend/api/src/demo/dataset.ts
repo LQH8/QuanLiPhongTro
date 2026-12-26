@@ -144,7 +144,7 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   const created = ts(addMonthsToPeriod(currentPeriod, -14));
   const base = { owner_id: owner, created_at: created, updated_at: created };
 
-  const unlocked = { locked_at: null, locked_reason: null, locked_by: null } as const;
+  const unlocked = { locked_at: null, locked_reason: null, locked_by: null, address: null } as const;
   const profiles: Profile[] = [
     { id: owner, full_name: "Nguyễn Minh Khoa", email: "chunha.demo@homi.example", phone: "0912000001", avatar_url: null, created_at: created, updated_at: created, ...unlocked },
     { id: DEMO_IDS.admin, full_name: "Quản trị Homi", email: "admin.demo@homi.example", phone: null, avatar_url: null, created_at: created, updated_at: created, ...unlocked },
@@ -159,8 +159,8 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
   ];
 
   const properties: Property[] = [
-    { ...base, id: id("prop"), name: "Nhà trọ Cầu Giấy", address: "18 ngõ 165 Xuân Thủy", ward: "Phường Dịch Vọng Hậu", district: "Quận Cầu Giấy", province: "Hà Nội", description: "Khu trọ gần ĐH Quốc gia, phù hợp sinh viên và người đi làm.", status: "active" },
-    { ...base, id: id("prop"), name: "Nhà trọ Thủ Đức", address: "42 đường số 8, Linh Trung", ward: "Phường Linh Trung", district: "TP. Thủ Đức", province: "TP. Hồ Chí Minh", description: "Căn hộ dịch vụ khép kín cạnh Làng Đại học.", status: "active" },
+    { ...base, id: id("prop"), name: "Nhà trọ Cầu Giấy", address: "18 ngõ 165 Xuân Thủy", ward: "Phường Dịch Vọng Hậu", district: "Quận Cầu Giấy", province: "Hà Nội", description: "Khu trọ gần ĐH Quốc gia, phù hợp sinh viên và người đi làm.", status: "active", fire_safety_checklist: {} },
+    { ...base, id: id("prop"), name: "Nhà trọ Thủ Đức", address: "42 đường số 8, Linh Trung", ward: "Phường Linh Trung", district: "TP. Thủ Đức", province: "TP. Hồ Chí Minh", description: "Căn hộ dịch vụ khép kín cạnh Làng Đại học.", status: "active", fire_safety_checklist: {} },
   ];
   const [pCG, pTD] = properties as [Property, Property];
 
@@ -272,6 +272,9 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
         emergency_contact_phone: `09${String(Math.floor(r() * 1e8)).padStart(8, "0")}`,
         status: "active",
         notes: null,
+        // column defaults of 20261228000300
+        residence_registered_on: null,
+        residence_expires_on: null,
         created_at: ts(startDate),
       };
       tenants.push(t);
@@ -292,9 +295,20 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
       payment_due_days: 5,
       status: "active",
       terms: "Thanh toán trước ngày 10 hằng tháng. Báo trước 30 ngày khi trả phòng.",
+      // column defaults of 20261228000100 (the sample content itself is unchanged)
+      deposit_refund_days: 30,
+      notice_days: 30,
+      payment_method: "bank_transfer",
       signed_at: ts(startDate),
       terminated_at: null,
       termination_reason: null,
+      // column defaults of 20261228000200
+      termination_type: null,
+      termination_ground: null,
+      termination_notice_on: null,
+      next_rent_amount: null,
+      next_rent_from: null,
+      prev_rents: [],
       created_at: ts(startDate),
     };
     contracts.push(contract);
@@ -412,6 +426,8 @@ export function buildDemoDataset(now: Date = new Date()): DemoDataset {
     emergency_contact_phone: null,
     status: "active",
     notes: "Hẹn chuyển vào đầu tháng sau.",
+    residence_registered_on: null,
+    residence_expires_on: null,
     created_at: ts(today),
     updated_at: ts(today),
   });

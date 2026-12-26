@@ -19,7 +19,7 @@ vi.mock("@/lib/env", () => ({ isDemoMode: () => state.demo }));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => fakeClient }));
 
 const { matchWebhookEventAction, dismissWebhookEventAction } = await import("./payment-match-actions");
-const { renewContractAction, setEmployeeLockedAction, respondContractRequestAction } = await import("./lifecycle-actions");
+const { setEmployeeLockedAction, respondContractRequestAction } = await import("./lifecycle-actions");
 const { saveUtilityRatesAction, saveServicesAction, saveBankAccountAction } = await import("./setup-actions");
 
 const OWNER_ID = "11111111-1111-4111-8111-111111111111";
@@ -29,9 +29,8 @@ const staff: SessionUser = { id: "44444444-4444-4444-8444-444444444444", email: 
 const tenant: SessionUser = { id: "77777777-7777-4777-8777-777777777777", email: null, fullName: "Thuê", roles: ["TENANT"], ownerId: null };
 
 const match = { eventId: ID, invoiceId: "55555555-5555-4555-8555-555555555555" };
-const renew = { contractId: ID, newEndDate: "2027-12-31" };
 const lock = { employeeId: ID, locked: true, reason: "Nghỉ việc" };
-const rates = { effectiveFrom: "2026-12-01", electricity: { pricingModel: "flat", unitPriceAmount: 3500 }, water: { pricingModel: "flat", unitPriceAmount: 20000 } };
+const rates = { ackAboveCap: true, effectiveFrom: "2026-12-01", electricity: { pricingModel: "flat", unitPriceAmount: 3500 }, water: { pricingModel: "flat", unitPriceAmount: 20000 } };
 const services = { services: [{ code: "wifi", name: "Wi-Fi", unit: "phòng", pricingType: "fixed", unitPriceAmount: 100000, enabled: true }] };
 const bank = { bankBin: "970436", bankCode: "VCB", bankName: "Vietcombank", accountNumber: "0123456789", accountName: "NGUYEN VAN A", isDefault: true };
 
@@ -77,16 +76,7 @@ describe("manual matching actions", () => {
   });
 });
 
-describe("contract renewal + employee lock actions", () => {
-  it("renew: owner ok, staff forbidden, invalid date rejected", async () => {
-    expect(await renewContractAction(renew)).toEqual({ ok: true, data: { id: ID } });
-    state.user = staff;
-    expect(await renewContractAction(renew)).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
-    state.user = owner;
-    expect(await renewContractAction({ ...renew, newEndDate: "31/12/2027" })).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
-    expect(rpc).toHaveBeenCalledTimes(1);
-  });
-
+describe("employee lock actions", () => {
   it("lock: owner only (manager forbidden), reason required, demo read-only", async () => {
     state.rpcData = "disabled";
     expect(await setEmployeeLockedAction(lock)).toEqual({ ok: true, data: { status: "disabled" } });

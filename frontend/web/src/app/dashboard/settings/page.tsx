@@ -11,6 +11,17 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { ownerContext } from "@/lib/page";
 import { MotionPreferenceControl } from "./motion-preference";
+import { OwnerProfileDialog, type OwnerProfileValues } from "@/components/owner/owner-profile-form";
+import { isDemoMode } from "@/lib/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+/** The landlord's printed details (profiles.address is new in 20261228000100). Demo: from the session only. */
+async function ownerProfile(userId: string, fullName: string): Promise<OwnerProfileValues> {
+  if (isDemoMode()) return { fullName, phone: null, address: null };
+  const supabase = await createSupabaseServerClient();
+  const { data } = supabase ? await supabase.from("profiles").select("full_name, phone, address").eq("id", userId).maybeSingle() : { data: null };
+  return { fullName: (data?.full_name as string | undefined) ?? fullName, phone: (data?.phone as string | null) ?? null, address: (data?.address as string | null) ?? null };
+}
 
 export const metadata = { title: "Cài đặt" };
 
@@ -96,10 +107,11 @@ function VerificationCard({ ownerId, latest }: { ownerId: string; latest: OwnerV
 export default async function SettingsPage() {
   const { user, ds, ownerId } = await ownerContext("settings.manage");
   const isOwner = user.roles.includes("OWNER");
-  const [accounts, services, verifications] = await Promise.all([
+  const [accounts, services, verifications, profile] = await Promise.all([
     ds.listBankAccounts(ownerId),
     ds.listServices(ownerId),
     isOwner ? ds.listOwnerVerifications() : Promise.resolve([]),
+    isOwner ? ownerProfile(user.id, user.fullName) : Promise.resolve(null),
   ]);
   // RLS already limits an owner to their own rows; the filter also keeps the demo (all owners) correct
   const latestVerification = verifications
@@ -124,6 +136,17 @@ export default async function SettingsPage() {
               </span>
             </div>
           </div>
+          {profile ? (
+            <div className="grid gap-2 border-t border-border px-5 py-4 text-[14px]">
+              <p className="font-semibold">Thông tin in trên hợp đồng</p>
+              <p className="text-muted-foreground-subtle">
+                {profile.phone ?? "Chưa có số điện thoại"} · {profile.address ?? "Chưa có địa chỉ thường trú: cần có trước khi lập văn bản hợp đồng"}
+              </p>
+              <div>
+                <OwnerProfileDialog profile={profile} />
+              </div>
+            </div>
+          ) : null}
           <ul className="space-y-2 border-t border-border px-5 py-4 text-[14px] text-muted-foreground-subtle">
             <li className="flex items-start gap-2">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-strong" aria-hidden />

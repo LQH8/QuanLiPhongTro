@@ -12,6 +12,13 @@ describe("DemoDataSource", () => {
     expect(o.revenueSeries).toHaveLength(6);
     expect(o.outstandingAmount).toBeGreaterThan(0);
   });
+  it("lists readings of a period range, both ends included, for one owner only", async () => {
+    const rows = await ds.listReadingsBetween(DEMO_IDS.owner, "2026-09-01", "2026-11-01");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.period >= "2026-09-01" && r.period <= "2026-11-01" && r.owner_id === DEMO_IDS.owner)).toBe(true);
+    expect(new Set(rows.map((r) => r.period))).toEqual(new Set(["2026-09-01", "2026-10-01", "2026-11-01"]));
+    expect(await ds.listReadingsBetween("00000000-0000-4000-8000-00000000dead", "2026-01-01", "2026-12-01")).toEqual([]);
+  });
   it("scopes data by owner", async () => {
     expect(await ds.listRooms("00000000-0000-4000-8000-00000000dead")).toEqual([]);
   });

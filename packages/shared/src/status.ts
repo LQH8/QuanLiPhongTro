@@ -11,6 +11,7 @@ import type {
   InvoiceStatus,
   MaintenancePriority,
   MaintenanceStatus,
+  ViewingStatus,
   RoomStatus,
   SubscriptionStatus,
   VerificationStatus,
@@ -51,6 +52,13 @@ export const CONTRACT_STATUS: Record<ContractStatus, StatusMeta> = {
   active: { label: "Đang hiệu lực", tone: "success" },
   expired: { label: "Hết hạn", tone: "warning" },
   terminated: { label: "Đã thanh lý", tone: "neutral" },
+};
+
+export const VIEWING_STATUS: Record<ViewingStatus, StatusMeta> = {
+  new: { label: "Mới", tone: "info" },
+  confirmed: { label: "Đã chốt giờ", tone: "success" },
+  done: { label: "Đã xem", tone: "neutral" },
+  cancelled: { label: "Đã hủy", tone: "neutral" },
 };
 
 export const MAINTENANCE_STATUS: Record<MaintenanceStatus, StatusMeta> = {
@@ -119,6 +127,7 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   bank_transfer: "Chuyển khoản",
   cash: "Tiền mặt",
   other: "Khác",
+  deposit: "Trừ tiền cọc",
 };
 
 export const UTILITY_LABEL: Record<UtilityType, { label: string; unit: string }> = {

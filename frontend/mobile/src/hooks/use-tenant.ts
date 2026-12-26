@@ -1,4 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InvoiceStatus } from "@smarthost/types";
+import { isDemoMode } from "@/lib/env";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/providers/auth-provider";
 import { useDataSource } from "@/providers/data-provider";
 
@@ -27,14 +31,40 @@ export function useTenantInvoices() {
   return useQuery({ queryKey: ["tenant", userId, "invoices"], queryFn: () => ds.listTenantInvoices(userId) });
 }
 
+/** Statuses a payment can still change; paid / void / draft never move from the renter's side. */
+const PAYABLE: ReadonlySet<InvoiceStatus> = new Set(["issued", "partially_paid", "overdue"]);
+/** Fallback poll while the pay screen is open (Realtime is the fast path; this covers a dropped socket). */
+const PAY_POLL_MS = 15_000;
+
+/**
+ * One invoice, kept live while it is payable: a Realtime UPDATE on this invoice (RLS applies to the renter) refetches
+ * it, and a 15 s poll runs as a fallback. The status only changes server-side (SePay webhook → apply_payment()).
+ */
 export function useTenantInvoice(invoiceId: string) {
   const ds = useDataSource();
   const userId = useUserId();
-  return useQuery({
+  const qc = useQueryClient();
+  const query = useQuery({
     queryKey: ["tenant", userId, "invoice", invoiceId],
     queryFn: () => ds.getTenantInvoice(userId, invoiceId),
     enabled: !!invoiceId,
+    refetchInterval: (q) => (!isDemoMode && q.state.data && PAYABLE.has(q.state.data.status) ? PAY_POLL_MS : false),
   });
+  const payable = Boolean(query.data && PAYABLE.has(query.data.status));
+  useEffect(() => {
+    if (!payable || isDemoMode || !supabase || !invoiceId) return;
+    const client = supabase;
+    const channel = client
+      .channel(`invoice-status:${invoiceId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "invoices", filter: `id=eq.${invoiceId}` }, () => {
+        void qc.invalidateQueries({ queryKey: ["tenant", userId] });
+      })
+      .subscribe();
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [payable, invoiceId, userId, qc]);
+  return query;
 }
 
 export function useTenantPayments() {

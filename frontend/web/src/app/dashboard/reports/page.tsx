@@ -1,6 +1,6 @@
-import { ArrowDownRight, ArrowUpRight, BarChart3, DoorOpen, ReceiptText, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BarChart3, DoorOpen, Landmark, ReceiptText, TrendingUp, Wallet } from "lucide-react";
 import type { ContractListItem } from "@smarthost/types";
-import { addDays, addMonthsToPeriod, formatPeriod, formatVND, periodOf } from "@smarthost/shared";
+import { addDays, addMonthsToPeriod, formatPeriod, formatVND, LEGAL_RULES, periodOf, rentalTaxEstimate } from "@smarthost/shared";
 import { OccupancyChart, RevenueChart } from "@/components/charts/charts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -42,15 +42,20 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   const { ds, ownerId } = await ownerContext("report.view");
   const params = await searchParams;
   const range: Range = sp(params, "range") === "6" ? 6 : 12;
-  const [raw, overview, contracts, rooms, properties] = await Promise.all([
-    ds.getRevenueReport(ownerId, { months: range }),
+  const [year, overview, contracts, rooms, properties] = await Promise.all([
+    ds.getRevenueReport(ownerId, { months: 12 }), // 12 months always: the tax card needs the calendar year
     ds.getOwnerOverview(ownerId),
     ds.listContracts(ownerId),
     ds.listRooms(ownerId),
     ds.listProperties(ownerId),
   ]);
-  const series = trimLeadingEmpty(raw);
-  const occupancy = occupancyFor(series.map((p) => p.period), contracts, rooms.length, overview.occupancyRate);
+  const series = trimLeadingEmpty(year.slice(-range));
+  const thisYear = periodOf().slice(0, 4);
+  const yearCollected = year.filter((p) => p.period.startsWith(thisYear)).reduce((s, p) => s + p.collectedAmount, 0);
+  const tax = rentalTaxEstimate(yearCollected);
+  // archived rooms leave both sides of the ratio (their old contracts would push past months towards 100%)
+  const inUseIds = new Set(rooms.map((r) => r.id));
+  const occupancy = occupancyFor(series.map((p) => p.period), contracts.filter((c) => inUseIds.has(c.room_id)), rooms.length, overview.occupancyRate);
   const rangeLabel = `${range} tháng`;
   const rangeSwitch = (
     <Segmented
@@ -214,6 +219,43 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           />
         </Card>
       </div>
+
+      <Card className="mt-5">
+        <CardHeader>
+          <CardTitle>
+            <IconTile icon={Landmark} tone="navy" size="sm" /> Thuế cho thuê nhà năm {thisYear} (ước tính)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-[13px] text-muted-foreground-subtle">Đã thu từ đầu năm</dt>
+              <dd className="text-[19px] font-bold tabular-nums">{formatVND(yearCollected)}</dd>
+            </div>
+            {tax.taxable ? (
+              <>
+                <div>
+                  <dt className="text-[13px] text-muted-foreground-subtle">Thuế GTGT 5% trên toàn bộ doanh thu</dt>
+                  <dd className="text-[19px] font-bold tabular-nums">{formatVND(tax.vat)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-muted-foreground-subtle">Thuế TNCN 5% trên phần vượt {formatVND(LEGAL_RULES.taxFreeAnnualRevenue)}</dt>
+                  <dd className="text-[19px] font-bold tabular-nums">{formatVND(tax.pit)}</dd>
+                </div>
+              </>
+            ) : (
+              <div className="sm:col-span-2">
+                <dt className="text-[13px] text-muted-foreground-subtle">Còn cách ngưỡng chịu thuế {formatVND(LEGAL_RULES.taxFreeAnnualRevenue)}/năm</dt>
+                <dd className="text-[19px] font-bold tabular-nums text-success-strong">{formatVND(tax.remaining)}</dd>
+              </div>
+            )}
+          </dl>
+          <p className="text-[13px] text-muted-foreground-subtle">
+            Chỉ để tham khảo, áp dụng cho cá nhân cho thuê theo Nghị định 68/2026 và 141/2026. Số đã thu gồm cả điện, nước, dịch vụ và chưa tính doanh thu
+            ngoài Homi. Dưới ngưỡng bạn vẫn phải thông báo doanh thu năm cho cơ quan thuế, thường trước 31/01 năm sau.
+          </p>
+        </CardContent>
+      </Card>
 
       {exportPanel}
     </>

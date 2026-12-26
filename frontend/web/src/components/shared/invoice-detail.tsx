@@ -1,6 +1,6 @@
 import type { InvoiceDetail, InvoiceItemType } from "@smarthost/types";
 import { displayInvoiceStatus, formatDate, formatDateTime, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
-import { BadgePercent, Banknote, Droplets, History, Home, Landmark, Layers, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { BadgePercent, Banknote, Droplets, History, Home, Landmark, Layers, PiggyBank, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { HeroCard } from "@/components/ui/hero-card";
 import { Receipt, ReceiptDivider } from "@/components/ui/receipt";
 import { CopyValue } from "@/components/ui/copy-value";
@@ -130,8 +130,8 @@ export async function InvoiceDetailView({ invoice, actions }: { invoice: Invoice
               {invoice.payments.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-[15px]">
                   <span className="flex min-w-0 items-center gap-3">
-                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", p.method === "bank_transfer" ? "bg-info-soft text-info-strong" : "bg-success-soft text-success-strong")} aria-hidden>
-                      {p.method === "bank_transfer" ? <Landmark className="size-5" /> : <Banknote className="size-5" />}
+                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", p.method === "bank_transfer" ? "bg-info-soft text-info-strong" : p.method === "deposit" ? "bg-warning-soft text-warning-strong" : "bg-success-soft text-success-strong")} aria-hidden>
+                      {p.method === "bank_transfer" ? <Landmark className="size-5" /> : p.method === "deposit" ? <PiggyBank className="size-5" /> : <Banknote className="size-5" />}
                     </span>
                     <span className="min-w-0">
                       <span className="block font-semibold">{PAYMENT_METHOD_LABEL[p.method]}</span>

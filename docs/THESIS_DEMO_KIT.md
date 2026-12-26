@@ -131,7 +131,7 @@ sequenceDiagram
   actor CN as Chủ nhà
   participant DB as Postgres
   CN->>DB: create_rental_contract (phòng trống, không chồng thời gian) → phòng "Đang ở"
-  CN->>DB: renew_rental_contract(ngày kết thúc mới = extendEndDate(end, n)) · audit · báo người thuê
+  CN->>DB: propose_contract_amendment(ngày kết thúc mới, giá mới?) → người thuê đồng ý trong cổng hoặc chủ ghi nhận bản giấy · audit
   CN->>DB: terminate_rental_contract(ngày trả phòng) → end_date = ngày trả, phòng "Trống"
   CN->>DB: lập hóa đơn tháng cuối (tiền phòng theo ngày + chỉ số cuối) — hợp đồng đã thanh lý vẫn lập được
 ```

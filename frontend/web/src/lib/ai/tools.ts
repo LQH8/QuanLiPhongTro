@@ -5,6 +5,7 @@ import type { SmartHostDataSource } from "@smarthost/types";
 import { INVOICE_STATUSES, ROOM_STATUSES } from "@smarthost/types";
 import {
   CONTRACT_STATUS, MAINTENANCE_PRIORITY, MAINTENANCE_STATUS, ROOM_STATUS, calcConsumption, displayInvoiceStatus, periodOf, todayVN,
+  currentRent,
 } from "@smarthost/shared";
 
 /**
@@ -168,7 +169,7 @@ export const OWNER_TOOLS = [
           start: c.start_date,
           end: c.end_date,
           daysUntilEnd: c.daysUntilEnd,
-          rentVND: c.rent_amount,
+          rentVND: currentRent(c),
           status: CONTRACT_STATUS[c.status].label,
         })),
       };

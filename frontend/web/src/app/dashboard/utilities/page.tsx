@@ -1,7 +1,19 @@
 import Link from "next/link";
-import { CircleCheck, Droplets, Gauge, LayoutList, Layers, Table2, TriangleAlert, Zap } from "lucide-react";
+import { CircleCheck, Droplets, Gauge, LayoutList, Layers, QrCode, Table2, TriangleAlert, Zap } from "lucide-react";
 import type { UtilityReadingListItem } from "@smarthost/types";
-import { addMonthsToPeriod, can, detectUsageAnomaly, formatNumber, formatPeriod, periodOf, UTILITY_LABEL } from "@smarthost/shared";
+import {
+  addMonthsToPeriod,
+  BASELINE_MONTHS,
+  can,
+  detectUsageAnomaly,
+  formatNumber,
+  formatPeriod,
+  meterKey,
+  periodAnomalies,
+  periodOf,
+  usageBaselines,
+  UTILITY_LABEL,
+} from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
@@ -18,6 +30,8 @@ import { MeterList, MeterRow } from "./meter-rows";
 import { MeterTable, type MeterTableRow } from "./meter-table";
 import { PendingToggle } from "./pending-toggle";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
+import { ocrAvailable } from "@/lib/ocr/engine";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Điện nước" };
@@ -37,22 +51,36 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   const buildingId = sp(params, "building");
   const floor = sp(params, "floor");
   const onlyPending = sp(params, "pending") === "1";
+  const onlyAnomaly = sp(params, "anomaly") === "1";
+  // opened from a meter sticker QR: /dashboard/utilities?scan=<roomId>&meter=electricity|water
+  const scanRoom = sp(params, "scan");
+  const scanMeter = sp(params, "meter");
+  const scanInitial =
+    scanRoom && /^[0-9a-f-]{36}$/i.test(scanRoom) ? { roomId: scanRoom, type: scanMeter === "water" ? ("water" as const) : ("electricity" as const) } : null;
 
-  const [periodReadings, prevReadings, allRooms, properties] = await Promise.all([
+  const [periodReadings, prevReadings, baselines, allRooms, properties, history] = await Promise.all([
     // Always both meters: the electricity / water progress bars stay true when the list is filtered to one type.
     ds.listUtilityReadings(ownerId, { period }),
     ds.listUtilityReadings(ownerId, { period: addMonthsToPeriod(period, -1) }),
+    // the old value = the latest earlier reading, even when the room had none last month (vacant) — never a silent 0
+    ds.listLatestReadingsBefore(ownerId, period),
     ds.listRooms(ownerId),
     canInvoice ? ds.listProperties(ownerId) : Promise.resolve([]),
+    // usage of the 6 periods before → each meter's usual level (anomaly reference)
+    ds.listReadingsBetween(ownerId, addMonthsToPeriod(period, -BASELINE_MONTHS), addMonthsToPeriod(period, -1)),
   ]);
   const readings = utilityType ? periodReadings.filter((r) => r.utility_type === utilityType) : periodReadings;
   const rooms = allRooms.filter((r) => r.status === "occupied");
   const roomById = new Map(allRooms.map((r) => [r.id, r]));
   const prevOf = (roomId: string, t: UType) => prevReadings.find((r) => r.room_id === roomId && r.utility_type === t);
-  const last = (roomId: string, t: UType) => prevOf(roomId, t)?.current_value;
+  const last = (roomId: string, t: UType) => baselines.find((r) => r.room_id === roomId && r.utility_type === t)?.current_value;
   const saved = (roomId: string, t: UType) => periodReadings.find((r) => r.room_id === roomId && r.utility_type === t);
   const periods = Array.from({ length: 6 }, (_, i) => addMonthsToPeriod(current, -i));
   const types: UType[] = utilityType ? [utilityType] : ["electricity", "water"];
+  const usual = usageBaselines(history, period);
+  const usualOf = (roomId: string, t: UType) => usual.get(meterKey(roomId, t));
+  const anomalies = periodAnomalies({ readings: periodReadings, history, period, occupiedRoomIds: new Set(rooms.map((r) => r.id)) });
+  const hasAnomaly = (id: string) => types.some((t) => anomalies.has(meterKey(id, t)));
 
   // Occupied rooms first, then any room that already has a reading this period but is no longer occupied.
   const rows = [
@@ -66,10 +94,11 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   ];
   const isPending = (id: string) => types.some((t) => !saved(id, t));
   // Building / floor / "chưa ghi" filters apply to both views; progress above always counts every occupied room.
-  const shownRows = rows.filter(
-    (r) => (!buildingId || r.buildingId === buildingId) && (!floor || (r.floor ?? "Chưa xếp tầng") === floor) && (!onlyPending || isPending(r.id)),
-  );
-  const pendingCount = rows.filter((r) => (!buildingId || r.buildingId === buildingId) && (!floor || (r.floor ?? "Chưa xếp tầng") === floor) && isPending(r.id)).length;
+  const inPlace = (r: (typeof rows)[number]) => (!buildingId || r.buildingId === buildingId) && (!floor || (r.floor ?? "Chưa xếp tầng") === floor);
+  const shownRows = rows.filter((r) => inPlace(r) && (!onlyPending || isPending(r.id)) && (!onlyAnomaly || hasAnomaly(r.id)));
+  const pendingCount = rows.filter((r) => inPlace(r) && isPending(r.id)).length;
+  // counted in meters, like the dashboard's "N đồng hồ dùng bất thường" that links here
+  const anomalyCount = rows.filter(inPlace).reduce((n, r) => n + types.filter((t) => anomalies.has(meterKey(r.id, t))).length, 0);
   const buildingOptions = [...new Map(rows.map((r) => [r.buildingId, roomById.get(r.id)])).entries()]
     .filter(([id]) => id)
     .map(([id, room]) => ({ value: id, label: room ? `${room.buildingName} · ${room.propertyName}` : id }));
@@ -88,8 +117,9 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
         return [
           t,
           {
-            previousValue: s ? s.previous_value : (last(r.id, t) ?? 0),
+            previousValue: s ? s.previous_value : (last(r.id, t) ?? null),
             previousUsage: prevOf(r.id, t)?.consumption,
+            baselineUsage: usualOf(r.id, t),
             saved: s ? { value: s.current_value, previousValue: s.previous_value, usage: s.consumption, confirmed: Boolean(s.confirmed_at), meterReset: s.meter_reset } : undefined,
           },
         ];
@@ -117,24 +147,31 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
         lastWater: last(r.id, "water"),
         usageElectricity: prevOf(r.id, "electricity")?.consumption,
         usageWater: prevOf(r.id, "water")?.consumption,
+        usualElectricity: usualOf(r.id, "electricity"),
+        usualWater: usualOf(r.id, "water"),
       }))}
+      options={{ ownerId, canOcr: can(user.roles, "ai.use"), ocrReady: ocrAvailable(), initial: scanInitial }}
     />
   );
+  const stickersHref = `/print/meter-stickers${buildingId ? `?building=${encodeURIComponent(buildingId)}` : ""}`;
   const doneOf = (t: UType) => rooms.filter((r) => saved(r.id, t)).length;
   const genBtn = canInvoice ? <GenerateInvoicesDialog period={period} properties={properties.map((p) => ({ id: p.id, name: p.name }))} /> : null;
   const qs = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const all = { period, type: utilityType, view: view === "cards" ? "cards" : undefined, building: buildingId, floor, pending: onlyPending ? "1" : undefined, ...over };
+    const all = { period, type: utilityType, view: view === "cards" ? "cards" : undefined, building: buildingId, floor, pending: onlyPending ? "1" : undefined, anomaly: onlyAnomaly ? "1" : undefined, ...over };
     for (const [k, v] of Object.entries(all)) if (v) p.set(k, v);
     return `/dashboard/utilities?${p.toString()}`;
   };
   const href = (t?: UType) => qs({ type: t });
-  const filtered = Boolean(buildingId || floor || onlyPending);
+  const filtered = Boolean(buildingId || floor || onlyPending || onlyAnomaly);
 
   return (
     <>
       <PageHeader title="Điện nước" eyebrow={formatPeriod(period)} actions={rooms.length ? (
           <>
+            <Link href={stickersHref} className={buttonVariants({ variant: "outline" })}>
+              <QrCode aria-hidden /> In tem QR
+            </Link>
             {scanBtn}
             {recordBtn}
           </>
@@ -216,11 +253,20 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
                 {utilityType ? <input type="hidden" name="type" value={utilityType} /> : null}
                 {view === "cards" ? <input type="hidden" name="view" value="cards" /> : null}
                 {onlyPending ? <input type="hidden" name="pending" value="1" /> : null}
+                {onlyAnomaly ? <input type="hidden" name="anomaly" value="1" /> : null}
               </>
             }
           />
         </div>
-        <PendingToggle checked={onlyPending} href={qs({ pending: onlyPending ? undefined : "1" })} count={pendingCount} />
+        <div className="flex flex-wrap gap-2">
+          <PendingToggle checked={onlyPending} href={qs({ pending: onlyPending ? undefined : "1" })} count={pendingCount} />
+          <PendingToggle
+            checked={onlyAnomaly}
+            href={qs({ anomaly: onlyAnomaly ? undefined : "1" })}
+            count={anomalyCount}
+            label="Chỉ hiện đồng hồ bất thường"
+          />
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -230,11 +276,17 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
       ) : shownRows.length === 0 ? (
         <Card>
           <EmptyState
-            icon={onlyPending ? CircleCheck : Gauge}
-            title={onlyPending ? "Các phòng đã ghi đủ chỉ số" : "Không có phòng khớp bộ lọc"}
+            icon={onlyPending || onlyAnomaly ? CircleCheck : Gauge}
+            title={
+              onlyPending && !onlyAnomaly
+                ? "Các phòng đã ghi đủ chỉ số"
+                : onlyAnomaly && !onlyPending
+                  ? "Không có đồng hồ nào dùng bất thường"
+                  : "Không có phòng khớp bộ lọc"
+            }
             action={
               filtered ? (
-                <Link href={qs({ building: undefined, floor: undefined, pending: undefined })} className="font-semibold text-secondary hover:underline">
+                <Link href={qs({ building: undefined, floor: undefined, pending: undefined, anomaly: undefined })} className="font-semibold text-secondary hover:underline">
                   Xem tất cả phòng
                 </Link>
               ) : null
@@ -261,7 +313,7 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
                   {types.map((t) => {
                     const r = saved(room.id, t);
                     return r ? (
-                      <SavedReading key={t} reading={r} previousUsage={prevOf(room.id, t)?.consumption} occupied={room.occupied} />
+                      <SavedReading key={t} reading={r} previousUsage={prevOf(room.id, t)?.consumption} baselineUsage={usualOf(room.id, t)} occupied={room.occupied} />
                     ) : (
                       <QuickReadingForm
                         key={t}
@@ -269,8 +321,9 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
                         roomCode={room.code}
                         utilityType={t}
                         period={period}
-                        previousValue={last(room.id, t) ?? 0}
+                        previousValue={last(room.id, t)}
                         previousUsage={prevOf(room.id, t)?.consumption}
+                        baselineUsage={usualOf(room.id, t)}
                       />
                     );
                   })}
@@ -285,13 +338,24 @@ export default async function UtilitiesPage({ searchParams }: { searchParams: Se
   );
 }
 
-function SavedReading({ reading: r, previousUsage, occupied }: { reading: UtilityReadingListItem; previousUsage?: number; occupied: boolean }) {
+function SavedReading({
+  reading: r,
+  previousUsage,
+  baselineUsage,
+  occupied,
+}: {
+  reading: UtilityReadingListItem;
+  previousUsage?: number;
+  baselineUsage?: number;
+  occupied: boolean;
+}) {
   const meta = UTILITY_LABEL[r.utility_type];
   const anomaly = detectUsageAnomaly({
     utilityType: r.utility_type,
     previousValue: r.previous_value,
     currentValue: r.current_value,
     previousUsage,
+    baselineUsage,
     occupied,
     meterReset: r.meter_reset,
   });

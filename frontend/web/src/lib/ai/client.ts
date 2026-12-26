@@ -7,10 +7,12 @@ import { aiProviderOf, serverEnv, type AiProvider } from "@/lib/env";
  * Default assistant model per provider; override with AI_MODEL_DEFAULT (server env, must match the provider).
  * Gemini: flash-lite — measured 2026-12-13 on the demo question set at 1–4 s per answer with correct figures and
  * refusals; gemini-3.8-flash took 9–20 s per round on the same key, too slow for a chat.
+ * Claude: Sonnet 5.5 ($2/$10 per MTok, half of Opus 5.5) — the assistant only reads figures through tools and answers
+ * short questions at effort "low"; set AI_MODEL_DEFAULT=claude-opus-5-5 to go back to Opus.
  */
 export const DEFAULT_AI_MODEL: Record<AiProvider, string> = {
   gemini: "gemini-3.5-flash-lite",
-  anthropic: "claude-opus-5-5",
+  anthropic: "claude-sonnet-5-5",
 };
 
 /** Models that accept the server-side refusal fallback (`fallbacks: "default"`). Claude only. */

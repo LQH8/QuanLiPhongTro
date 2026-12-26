@@ -10,6 +10,7 @@ import {
   cashPaymentSchema,
   contractInputSchema,
   employeeInviteSchema,
+  fireSafetySchema,
   generateInvoicesSchema,
   issueInvoiceSchema,
   maintenanceUpdateSchema,
@@ -17,7 +18,7 @@ import {
   propertyInputSchema,
   propertyUpdateSchema,
   reversePaymentSchema,
-  roomInputSchema,
+  roomCreateSchema,
   roomQrCreateSchema,
   roomStatusUpdateSchema,
   roomUpdateSchema,
@@ -60,6 +61,12 @@ export async function updatePropertyAction(input: unknown): Promise<ActionResult
   );
 }
 
+export async function saveFireSafetyAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "property.manage", schema: fireSafetySchema, input }, ({ user, supabase }, raw) =>
+    mutations.saveFireSafetyChecklist(supabase, requireOwnerId(user), raw).then(done(["/dashboard/properties"])),
+  );
+}
+
 export async function archivePropertyAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "property.manage", schema: z.object({ propertyId: z.string().uuid() }), input }, ({ user, supabase }, raw) =>
     mutations.archiveProperty(supabase, requireOwnerId(user), raw.propertyId).then(done(["/dashboard/properties"])),
@@ -73,8 +80,8 @@ export async function createBuildingAction(input: unknown): Promise<ActionResult
 }
 
 export async function createRoomAction(input: unknown): Promise<ActionResult<Id>> {
-  return guardedAction({ capability: "room.manage", schema: roomInputSchema, input }, ({ user, supabase }, raw) =>
-    mutations.createRoom(supabase, requireOwnerId(user), raw).then(done(["/dashboard/rooms"])),
+  return guardedAction({ capability: "room.manage", schema: roomCreateSchema, input }, ({ user, supabase }, raw) =>
+    mutations.createRoom(supabase, requireOwnerId(user), raw).then(done(["/dashboard/rooms", "/dashboard"])),
   );
 }
 

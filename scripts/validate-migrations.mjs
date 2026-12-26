@@ -20,6 +20,16 @@ import { SHIM, createDb, migrationFiles, migrationsDir, readSql, seedFile, sessi
 import { runPortalAdminChecks } from "./lib/portal-admin-checks.mjs";
 import { runOwnerOpsChecks } from "./lib/owner-ops-checks.mjs";
 import { runBillingIntegrityChecks } from "./lib/billing-integrity-checks.mjs";
+import { runRoomBatchChecks } from "./lib/room-batch-checks.mjs";
+import { runRoomLifecycleChecks } from "./lib/room-lifecycle-checks.mjs";
+import { runAuditFixChecks } from "./lib/audit-fix-checks.mjs";
+import { runBatch2Checks } from "./lib/batch2-checks.mjs";
+import { runAiUsageChecks } from "./lib/ai-usage-checks.mjs";
+import { runHandoverChecks } from "./lib/handover-checks.mjs";
+import { runContractLegalChecks } from "./lib/contract-legal-checks.mjs";
+import { runContractAmendmentChecks } from "./lib/contract-amendment-checks.mjs";
+import { runConsentResidenceChecks } from "./lib/consent-residence-checks.mjs";
+import { runVacancyListingChecks } from "./lib/vacancy-listing-checks.mjs";
 
 
 const db = createDb();
@@ -168,11 +178,8 @@ await check("owner inserts property, building+floors, rooms, tenant, bank accoun
     `insert into public.tenants (owner_id, full_name, phone) values ($1, 'Lê Văn Nam', '0987000202') returning id`,
     [U.ownerA],
   );
-  await db.query(
-    `insert into public.bank_accounts (owner_id, bank_bin, bank_code, bank_name, account_number, account_name, is_default)
-     values ($1, '970436', 'VCB', 'Vietcombank', '0011001234567', 'CHU A', true)`,
-    [U.ownerA],
-  );
+  // the app writes bank accounts only through save_bank_account() (direct writes revoked in 20261225000200)
+  await db.query(`select public.save_bank_account($1, '970436', 'VCB', 'Vietcombank', '0011001234567', 'CHU A', true)`, [U.ownerA]);
 });
 await check("room must belong to the building's property (composite FK)", async () => {
   await expectError(
@@ -496,6 +503,18 @@ await runOwnerOpsChecks({ db, log, one, check, assertEq, expectError, asUser, as
 
 // billing integrity fixes (final month after termination, reversal → queue, overpaid excess, 0 đ invoices, bank routing)
 await runBillingIntegrityChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+
+// bulk room creation + handover equipment (room_assets)
+await runRoomBatchChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+await runRoomLifecycleChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+await runAuditFixChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runBatch2Checks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runAiUsageChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runHandoverChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runContractLegalChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runContractAmendmentChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runConsentResidenceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runVacancyListingChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

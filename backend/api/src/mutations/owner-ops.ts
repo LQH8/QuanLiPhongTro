@@ -12,10 +12,10 @@ import {
   dismissWebhookEventSchema,
   employeeLockSchema,
   matchWebhookEventSchema,
-  renewContractSchema,
   setupRatesSchema,
   setupServicesSchema,
 } from "@smarthost/schemas";
+import { electricityCapPerKwh, electricityRateAboveCap, formatNumber } from "@smarthost/shared";
 import { fail, fromPostgrestError, ok } from "../errors";
 
 type Client = SupabaseClient;
@@ -65,22 +65,6 @@ export async function dismissWebhookEvent(c: Client, ownerId: string, input: unk
   return r.data ? ok({ id: r.data }) : fail("NOT_FOUND", "Không tìm thấy giao dịch.");
 }
 
-// ── contract renewal ───────────────────────────────────────────────────────
-export async function renewContract(c: Client, ownerId: string, input: unknown): Promise<ActionResult<Id>> {
-  void ownerId;
-  const p = parse(renewContractSchema, input);
-  if (!p.ok) return p.error;
-  const r = await rpc<string | null>(c, "renew_rental_contract", {
-    p_contract_id: p.data.contractId,
-    p_new_end_date: p.data.newEndDate,
-    p_rent_amount: p.data.rentAmount ?? null,
-    p_deposit_amount: p.data.depositAmount ?? null,
-    p_note: p.data.note,
-  });
-  if (!r.ok) return r.error;
-  return r.data ? ok({ id: r.data }) : fail("NOT_FOUND", "Không tìm thấy hợp đồng.");
-}
-
 // ── employee lock ──────────────────────────────────────────────────────────
 export async function setEmployeeLocked(c: Client, ownerId: string, input: unknown): Promise<ActionResult<{ status: string }>> {
   void ownerId;
@@ -100,6 +84,12 @@ export async function setEmployeeLocked(c: Client, ownerId: string, input: unkno
 export async function saveUtilityRates(c: Client, ownerId: string, input: unknown): Promise<ActionResult<{ ids: string[] }>> {
   const p = parse(setupRatesSchema, input);
   if (!p.ok) return p.error;
+  const e = p.data.electricity;
+  const elecRate = { pricing_model: e.pricingModel, unit_price_amount: e.unitPriceAmount ?? null, tiers: e.tiers ?? null };
+  if (!p.data.ackAboveCap && electricityRateAboveCap(elecRate)) {
+    const msg = `Giá điện cao hơn ${formatNumber(electricityCapPerKwh())} đ/kWh (bậc 3 giá bán lẻ điện sinh hoạt gồm VAT). Xác nhận nếu vẫn giữ giá này.`;
+    return fail("VALIDATION_ERROR", msg, { ackAboveCap: [msg] });
+  }
   const ids: string[] = [];
   // two calls, each atomic; re-running is safe (same scope + same start date updates in place)
   for (const type of ["electricity", "water"] as const) {

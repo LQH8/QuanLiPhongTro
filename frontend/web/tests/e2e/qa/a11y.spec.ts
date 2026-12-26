@@ -10,7 +10,10 @@ const PAGES: Array<{ role: DemoRole | null; path: string }> = [
   { role: null, path: "/" },
   { role: null, path: "/login" },
   { role: null, path: "/register" },
+  { role: null, path: "/xem-phong/demo" },
   { role: "OWNER", path: "/dashboard" },
+  { role: "OWNER", path: "/dashboard/vacancy" },
+  { role: "OWNER", path: "/dashboard/properties" },
   { role: "OWNER", path: "/dashboard/rooms" },
   { role: "OWNER", path: "/dashboard/invoices" },
   { role: "OWNER", path: "/dashboard/utilities" },
@@ -22,6 +25,7 @@ const PAGES: Array<{ role: DemoRole | null; path: string }> = [
   { role: "TENANT", path: "/portal" },
   { role: "TENANT", path: "/portal/invoices" },
   { role: "TENANT", path: "/portal/maintenance" },
+  { role: "TENANT", path: "/portal/profile" },
   { role: "SUPER_ADMIN", path: "/admin" },
   { role: "SUPER_ADMIN", path: "/admin/verifications" },
 ];

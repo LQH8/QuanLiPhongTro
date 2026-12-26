@@ -2,18 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { mutations } from "@smarthost/api-client";
-import { contractRequestResponseSchema, employeeLockSchema, renewContractSchema } from "@smarthost/schemas";
+import { contractRequestResponseSchema, employeeLockSchema } from "@smarthost/schemas";
 import type { ActionResult } from "@smarthost/types";
 import { guardedAction, requireOwnerId } from "./action";
-
-/** Gia hạn hợp đồng in place (renew_rental_contract: OWNER/MANAGER, active contracts only, audited). */
-export async function renewContractAction(input: unknown): Promise<ActionResult<{ id: string }>> {
-  return guardedAction({ capability: "contract.manage", schema: renewContractSchema, input }, async ({ user, supabase }, raw) => {
-    const r = await mutations.renewContract(supabase, requireOwnerId(user), raw);
-    if (r.ok) for (const p of ["/dashboard/contracts", "/dashboard/rooms", "/dashboard/tenants", "/dashboard"]) revalidatePath(p);
-    return r;
-  });
-}
 
 /**
  * Khóa / mở khóa tài khoản nhân viên — OWNER only (capability employee.manage; set_employee_locked re-checks OWNER).

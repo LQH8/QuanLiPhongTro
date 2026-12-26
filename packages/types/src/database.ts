@@ -8,12 +8,17 @@
  * - money: bigint VND stored, surfaced as `number` (safe below 2^53) — suffix `_amount`
  * - `owner_id` = isolation key (the OWNER's profile id). Never trust it from the client.
  */
+import type { ContractDocumentContent } from "./contract-document";
 import type {
   AiMessageRole,
   AppRole,
+  ContractDocumentKind,
   ContractRequestStatus,
   ContractRequestType,
   ContractStatus,
+  DepositRefundMethod,
+  HandoverKind,
+  HandoverStatus,
   CronRunStatus,
   EmployeeRole,
   EmployeeStatus,
@@ -30,8 +35,16 @@ import type {
   PropertyStatus,
   QrPurpose,
   ReadingSource,
+  RoomAssetCategory,
+  RoomAssetCondition,
   RoomStatus,
+  RentPaymentMethod,
+  TerminationType,
+  ViewingStatus,
+  AmendmentStatus,
   ServicePricingType,
+  SignatureMethod,
+  SignatureParty,
   SubscriptionStatus,
   TenantStatus,
   UtilityPricingModel,
@@ -61,6 +74,8 @@ export interface Profile extends Timestamps {
   email: string | null;
   phone: string | null;
   avatar_url: string | null;
+  /** Địa chỉ của chủ nhà — in trên hợp đồng (Luật Nhà ở 2023 Đ.163 k1). 20261228000100 */
+  address: string | null;
   /** Set by a platform admin (admin_set_owner_lock): the owner and their employees lose access; renters keep theirs. */
   locked_at: ISODateTime | null;
   locked_reason: string | null;
@@ -83,7 +98,11 @@ export interface Property extends OwnedRow {
   province: string;
   description: string | null;
   status: PropertyStatus;
+  /** PCCC checklist of the property (20261228000300): item key → done, plus `checkedOn` (YYYY-MM-DD). */
+  fire_safety_checklist: FireSafetyChecklist;
 }
+
+export type FireSafetyChecklist = Partial<Record<string, boolean | string>>;
 
 /** Tòa nhà */
 export interface Building extends OwnedRow {
@@ -113,6 +132,11 @@ export interface Room extends OwnedRow {
   status: RoomStatus;
   amenities: string[];
   description: string | null;
+  /**
+   * "Ngừng sử dụng" (20261225000100): null = đang dùng. Chỉ đổi qua archive_room()/restore_room().
+   * Optional because rows read before that migration is applied simply lack the column — treat missing as null.
+   */
+  archived_at?: ISODateTime | null;
 }
 
 export interface RoomQrCode extends OwnedRow {
@@ -143,6 +167,24 @@ export interface Tenant extends OwnedRow {
   emergency_contact_phone: string | null;
   status: TenantStatus;
   notes: string | null;
+  /** Đăng ký tạm trú (Luật Cư trú Đ.27–28, 20261228000300) */
+  residence_registered_on: ISODate | null;
+  residence_expires_on: ISODate | null;
+}
+
+/** Bằng chứng đồng ý xử lý dữ liệu CCCD (Luật 91/2025 Đ.9, 20261228000300). Rút lại = `withdrawn_at`. */
+export interface ConsentRecord {
+  id: UUID;
+  owner_id: UUID;
+  tenant_id: UUID;
+  purpose: "identity_contract";
+  content_version: string;
+  channel: "portal" | "paper";
+  granted_at: ISODateTime;
+  collected_by: UUID | null;
+  withdrawn_at: ISODateTime | null;
+  withdrawn_by: UUID | null;
+  created_at: ISODateTime;
 }
 
 export interface RentalContract extends OwnedRow {
@@ -159,9 +201,77 @@ export interface RentalContract extends OwnedRow {
   payment_due_days: number;
   status: ContractStatus;
   terms: string | null;
+  /** Số ngày hoàn cọc sau khi trả phòng và quyết toán (20261228000100). */
+  deposit_refund_days: number;
+  /** Số ngày báo trước khi đơn phương chấm dứt (Luật Nhà ở 2023 Đ.172 k4: ít nhất 30 trừ khi thỏa thuận khác). */
+  notice_days: number;
+  payment_method: RentPaymentMethod;
+  /** Set only when the owner and the primary renter have signed the contract document (no longer at creation). */
   signed_at: ISODateTime | null;
   terminated_at: ISODateTime | null;
   termination_reason: string | null;
+  /** 20261228000200 — null on contracts ended before typed termination */
+  termination_type: TerminationType | null;
+  /** căn cứ đơn phương chấm dứt (OWNER_TERMINATION_GROUNDS / TENANT_TERMINATION_GROUNDS) */
+  termination_ground: string | null;
+  /** ngày đã báo cho bên kia (đơn phương) */
+  termination_notice_on: ISODate | null;
+  /** giá thuê mới theo phụ lục, áp dụng từ next_rent_from (hóa đơn chia tháng quanh mốc) */
+  next_rent_amount: number | null;
+  next_rent_from: ISODate | null;
+  /** các mức giá trước đó, cũ nhất trước; until = ngày đầu của mức giá kế tiếp */
+  prev_rents: Array<{ amount: number; until: ISODate }>;
+}
+
+/** Phụ lục gia hạn / đổi giá thuê (20261228000200): người thuê chính đồng ý trong cổng, hoặc chủ xác nhận bản giấy. */
+export interface ContractAmendment {
+  id: UUID;
+  owner_id: UUID;
+  contract_id: UUID;
+  kind: "renewal";
+  old_end_date: ISODate;
+  new_end_date: ISODate;
+  old_rent_amount: number;
+  /** null = giá thuê không đổi */
+  new_rent_amount: number | null;
+  rent_from: ISODate | null;
+  note: string | null;
+  status: AmendmentStatus;
+  accepted_method: "portal" | "paper" | null;
+  proposed_by: UUID | null;
+  responded_by: UUID | null;
+  responded_at: ISODateTime | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+/** Link công khai giới thiệu phòng trống của một khu trọ (20261229000100). Tắt cho tới khi chủ bật. */
+export interface PropertyListing {
+  id: UUID;
+  owner_id: UUID;
+  property_id: UUID;
+  slug: string;
+  is_active: boolean;
+  contact_phone: string;
+  intro: string | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+/** Lịch hẹn xem phòng của khách vãng lai; dữ liệu cá nhân, tự xóa sau 180 ngày, không ghi audit log. */
+export interface ViewingRequest {
+  id: UUID;
+  owner_id: UUID;
+  listing_id: UUID;
+  room_id: UUID;
+  visitor_name: string;
+  visitor_phone: string;
+  preferred_at: ISODateTime;
+  note: string | null;
+  status: ViewingStatus;
+  consent_at: ISODateTime;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
 }
 
 /** Invitation for a renter to link their own account to a tenants row (accepted by the renter — SEC-002). */
@@ -222,6 +332,113 @@ export interface UtilityReading extends OwnedRow {
   confirmed_at: ISODateTime | null;
 }
 
+/**
+ * Meter value read on a contract's move-out day (written only by terminate_rental_contract). Splits the month's single
+ * reading between the leaving renter (start → reading_value) and the next one (reading_value → month-end reading).
+ */
+export interface MeterHandover {
+  id: UUID;
+  owner_id: UUID;
+  contract_id: UUID;
+  room_id: UUID;
+  utility_type: UtilityType;
+  reading_value: number;
+  read_on: ISODate;
+  recorded_by: UUID | null;
+  created_at: ISODateTime;
+}
+
+/** Văn bản hợp đồng / phụ lục / thông báo — bất biến, có phiên bản và mã băm (20261228000100). */
+export interface ContractDocument {
+  id: UUID;
+  owner_id: UUID;
+  contract_id: UUID;
+  version: number;
+  kind: ContractDocumentKind;
+  content: ContractDocumentContent;
+  /** sha256 hex of content::text, computed by the database */
+  content_hash: string;
+  created_by: UUID | null;
+  created_at: ISODateTime;
+}
+
+/** Bằng chứng ký một văn bản: bên ký, phương thức, mã băm văn bản tại thời điểm ký (20261228000100). */
+export interface ContractSignature {
+  id: UUID;
+  owner_id: UUID;
+  contract_id: UUID;
+  document_id: UUID;
+  party: SignatureParty;
+  tenant_id: UUID | null;
+  method: SignatureMethod;
+  signer_user_id: UUID | null;
+  signer_name: string;
+  document_hash: string;
+  /** contract-files/{owner_id}/{contract_id}/{uuid}.{jpg|png|pdf} — scan of the signed paper copy (paper method only) */
+  evidence_path: string | null;
+  signed_at: ISODateTime;
+}
+
+/** Biên bản nhận / trả phòng (20261227000100). Nháp sửa được; ký xong (`completed`) thì khóa. */
+export interface HandoverReport {
+  id: UUID;
+  owner_id: UUID;
+  contract_id: UUID;
+  room_id: UUID;
+  kind: HandoverKind;
+  status: HandoverStatus;
+  note: string | null;
+  tenant_signed_name: string | null;
+  /** handover-files/{owner_id}/{report_id}/{uuid}.png */
+  tenant_signature_path: string | null;
+  owner_signature_path: string | null;
+  created_by: UUID | null;
+  completed_by: UUID | null;
+  completed_at: ISODateTime | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+/** Một thiết bị trong biên bản bàn giao. */
+export interface HandoverItem {
+  id: UUID;
+  owner_id: UUID;
+  report_id: UUID;
+  asset_id: UUID | null;
+  name: string;
+  quantity: number;
+  condition: RoomAssetCondition;
+  /** giá đền bù mỗi cái, chụp lại lúc lập biên bản */
+  unit_compensation_amount: number;
+  damaged_quantity: number;
+  /** tiền đền bù trừ vào cọc (chỉ biên bản trả phòng) */
+  charge_amount: number;
+  note: string | null;
+  photo_paths: string[];
+  sort_order: number;
+  created_at: ISODateTime;
+}
+
+/** Quyết toán cọc: cọc = trừ nợ + trừ đền bù + hoàn lại. Mỗi hợp đồng một lần, không sửa/xóa. */
+export interface DepositSettlement {
+  id: UUID;
+  owner_id: UUID;
+  contract_id: UUID;
+  room_id: UUID;
+  move_out_report_id: UUID;
+  deposit_amount: number;
+  debt_offset_amount: number;
+  damage_amount: number;
+  damage_covered_amount: number;
+  refund_amount: number;
+  /** đền bù vượt quá cọc — khách còn nợ, thu ngoài app */
+  damage_unpaid_amount: number;
+  refund_method: DepositRefundMethod | null;
+  note: string | null;
+  settled_by: UUID | null;
+  settled_at: ISODateTime;
+}
+
 /** Wi-Fi, rác, gửi xe, ... (điện/nước dùng utility_rates) */
 export interface Service extends OwnedRow {
   name: string;
@@ -238,6 +455,18 @@ export interface RoomService extends OwnedRow {
   unit_price_amount: number | null; // override
   quantity: number;
   is_active: boolean;
+}
+
+/** Thiết bị bàn giao của phòng. `compensation_amount` = giá trị đền bù cho MỖI cái (tổng = quantity × compensation_amount). */
+export interface RoomAsset extends OwnedRow {
+  room_id: UUID;
+  name: string;
+  category: RoomAssetCategory;
+  quantity: number;
+  condition: RoomAssetCondition;
+  compensation_amount: number;
+  note: string | null;
+  sort_order: number;
 }
 
 export interface BankAccount extends OwnedRow {
@@ -527,8 +756,19 @@ export interface Tables {
   tenant_invitations: TenantInvitation;
   utility_rates: UtilityRate;
   utility_readings: UtilityReading;
+  meter_handovers: MeterHandover;
+  handover_reports: HandoverReport;
+  contract_documents: ContractDocument;
+  contract_signatures: ContractSignature;
+  contract_amendments: ContractAmendment;
+  property_listings: PropertyListing;
+  viewing_requests: ViewingRequest;
+  consent_records: ConsentRecord;
+  handover_items: HandoverItem;
+  deposit_settlements: DepositSettlement;
   services: Service;
   room_services: RoomService;
+  room_assets: RoomAsset;
   bank_accounts: BankAccount;
   invoices: Invoice;
   invoice_items: InvoiceItem;

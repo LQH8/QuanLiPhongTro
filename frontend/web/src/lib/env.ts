@@ -22,6 +22,10 @@ export const serverEnvSchema = z.object({
   ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   /** Model id for the assistant (gemini-… or claude-…, must match the provider). Unset: the provider default. */
   AI_MODEL_DEFAULT: z.preprocess(emptyToUndefined, z.string().regex(/^(claude|gemini)-[a-z0-9.-]+$/).optional()),
+  /** Meter OCR: "ai" (default — the AI_PROVIDER vision model), "fake" (deterministic, tests/E2E), "off". */
+  OCR_ENGINE: z.preprocess(emptyToUndefined, z.enum(["ai", "fake", "off"]).default("ai")),
+  /** Canonical public URL (https://…) baked into printed QR stickers. Unset: the request host (dev / previews). */
+  SITE_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
@@ -38,6 +42,10 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
       "DATA_MODE=demo bị từ chối khi NODE_ENV=production (không có xác thực). Đặt DATA_MODE=supabase, " +
         "hoặc ALLOW_DEMO_IN_PRODUCTION=1 nếu đây là trang demo công khai có chủ đích.",
     );
+  }
+  // the fake OCR engine invents a confident reading (previous + n) — one tap from a billed number, so never in production
+  if (result.data.OCR_ENGINE === "fake" && source.NODE_ENV === "production") {
+    throw new Error("OCR_ENGINE=fake bị từ chối khi NODE_ENV=production. Đặt OCR_ENGINE=ai hoặc off.");
   }
   if (result.data.DATA_MODE === "demo" && source.NODE_ENV === "production") {
     console.warn(JSON.stringify({ level: "warn", msg: "env.demo_mode_in_production_allowed_explicitly" }));

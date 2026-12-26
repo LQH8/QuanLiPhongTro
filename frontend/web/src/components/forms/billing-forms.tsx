@@ -41,14 +41,17 @@ function ReadingForm({ rooms, period, onDone }: { rooms: Array<{ id: string; lab
   const { form, onSubmit, pending, errorOf } = useActionForm<UtilityReadingInput, { id: string }>(utilityReadingInputSchema, recordUtilityReadingAction, {
     successMessage: "Đã lưu chỉ số",
     onSuccess: onDone,
-    defaultValues: { roomId: first?.id ?? "", utilityType: "electricity", period, previousValue: first?.lastElectricity ?? 0, meterReset: false, source: "manual" },
+    // no earlier reading → the old value stays empty and must be typed (never a silent 0 that bills the whole meter)
+    defaultValues: { roomId: first?.id ?? "", utilityType: "electricity", period, previousValue: first?.lastElectricity, meterReset: false, source: "manual" },
   });
   const r = form.register;
   const [roomId, type, prev, cur] = useWatch({ control: form.control, name: ["roomId", "utilityType", "previousValue", "currentValue"] });
   const syncPrev = (id: string, t: string) => {
     const room = rooms.find((x) => x.id === id);
-    form.setValue("previousValue", (t === "water" ? room?.lastWater : room?.lastElectricity) ?? 0);
+    form.setValue("previousValue", (t === "water" ? room?.lastWater : room?.lastElectricity) as number);
   };
+  const selected = rooms.find((x) => x.id === roomId);
+  const hasBaseline = (type === "water" ? selected?.lastWater : selected?.lastElectricity) !== undefined;
   const usage = typeof cur === "number" && typeof prev === "number" && !Number.isNaN(cur) ? cur - prev : null;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
@@ -67,7 +70,13 @@ function ReadingForm({ rooms, period, onDone }: { rooms: Array<{ id: string; lab
           <option value="water">Nước (m³)</option>
         </Select>
       </FormField>
-      <FormField id="u-prev" label="Chỉ số cũ" required error={errorOf("previousValue")}>
+      <FormField
+        id="u-prev"
+        label="Chỉ số cũ"
+        required
+        error={errorOf("previousValue")}
+        hint={hasBaseline ? "Lấy từ lần ghi gần nhất" : "Chưa có lần ghi nào trước đó: nhập số trên đồng hồ khi bắt đầu tính"}
+      >
         <Input type="number" step="0.01" inputMode="decimal" {...r("previousValue", numberValue)} />
       </FormField>
       <FormField id="u-cur" label="Chỉ số mới" required error={errorOf("currentValue")}>
@@ -224,9 +233,15 @@ function focusNextMeter(from: HTMLInputElement) {
 }
 
 /** Shared anomaly rules (@smarthost/shared detectUsageAnomaly): flagged with a short note, never blocked. */
-function anomalyOf(usage: number | null, previousValue: number, previousUsage: number | undefined, utilityType: "electricity" | "water") {
+function anomalyOf(
+  usage: number | null,
+  previousValue: number,
+  previousUsage: number | undefined,
+  utilityType: "electricity" | "water",
+  baselineUsage?: number,
+) {
   if (usage === null || usage < 0) return null;
-  return detectUsageAnomaly({ utilityType, previousValue, currentValue: previousValue + usage, previousUsage, occupied: true });
+  return detectUsageAnomaly({ utilityType, previousValue, currentValue: previousValue + usage, previousUsage, baselineUsage, occupied: true });
 }
 
 /**
@@ -245,14 +260,90 @@ export function QuickReadingForm({
   period,
   previousValue,
   previousUsage,
+  baselineUsage,
+}: {
+  roomId: string;
+  roomCode: string;
+  utilityType: "electricity" | "water";
+  period: string;
+  /** the latest earlier reading; undefined = none on record → the old value is typed here too */
+  previousValue?: number;
+  /** last period's consumption for this meter, when a reading exists */
+  previousUsage?: number;
+  /** the meter's usual usage (preferred anomaly reference) */
+  baselineUsage?: number;
+}) {
+  if (previousValue === undefined) return <FirstReadingForm roomId={roomId} roomCode={roomCode} utilityType={utilityType} period={period} />;
+  return <QuickReadingFields roomId={roomId} roomCode={roomCode} utilityType={utilityType} period={period} previousValue={previousValue} previousUsage={previousUsage} baselineUsage={baselineUsage} />;
+}
+
+/** A meter with no earlier reading: both values are typed; nothing is assumed. */
+function FirstReadingForm({ roomId, roomCode, utilityType, period }: { roomId: string; roomCode: string; utilityType: "electricity" | "water"; period: string }) {
+  const { form, onSubmit, pending, errorOf } = useActionForm<UtilityReadingInput, { id: string }>(utilityReadingInputSchema, recordUtilityReadingAction, {
+    successMessage: `Đã lưu chỉ số phòng ${roomCode}`,
+    defaultValues: { roomId, utilityType, period, meterReset: false, source: "manual" },
+  });
+  const id = `q-${roomId}-${utilityType}`;
+  const label = UTILITY_LABEL[utilityType].label;
+  return (
+    <form onSubmit={onSubmit} noValidate className="min-w-0">
+      <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+        <MeterIcon type={utilityType} />
+        {label} <span className="font-normal text-muted-foreground-subtle">· chưa có số cũ</span>
+      </p>
+      <div className="mt-1.5 grid grid-cols-[1fr_1fr_auto] gap-2">
+        <Input
+          type="number"
+          inputMode="numeric"
+          step="any"
+          min={0}
+          placeholder="Số cũ"
+          aria-label={`Chỉ số ${label.toLowerCase()} cũ phòng ${roomCode}`}
+          aria-invalid={errorOf("previousValue") ? true : undefined}
+          className="h-12 text-[18px] tabular-nums"
+          {...form.register("previousValue", numberValue)}
+        />
+        <Input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          step="any"
+          min={0}
+          placeholder="Số mới"
+          data-meter-input=""
+          data-utility={utilityType}
+          aria-label={`Chỉ số ${label.toLowerCase()} mới phòng ${roomCode}`}
+          aria-invalid={errorOf("currentValue") ? true : undefined}
+          className="h-12 text-[18px] tabular-nums"
+          {...form.register("currentValue", numberValue)}
+        />
+        <Button type="submit" loading={pending} className="h-12 sm:h-12">
+          Lưu
+        </Button>
+      </div>
+      <p aria-live="polite" className="mt-1 min-h-5 text-[13px] text-danger-strong">
+        {errorOf("previousValue") ?? errorOf("currentValue") ?? ""}
+      </p>
+    </form>
+  );
+}
+
+function QuickReadingFields({
+  roomId,
+  roomCode,
+  utilityType,
+  period,
+  previousValue,
+  previousUsage,
+  baselineUsage,
 }: {
   roomId: string;
   roomCode: string;
   utilityType: "electricity" | "water";
   period: string;
   previousValue: number;
-  /** last period's consumption for this meter, when a reading exists */
   previousUsage?: number;
+  baselineUsage?: number;
 }) {
   const { form, onSubmit, pending, errorOf } = useActionForm<UtilityReadingInput, { id: string }>(utilityReadingInputSchema, recordUtilityReadingAction, {
     successMessage: `Đã lưu chỉ số phòng ${roomCode}`,
@@ -261,7 +352,7 @@ export function QuickReadingForm({
   const cur = useWatch({ control: form.control, name: "currentValue" });
   const unit = UTILITY_LABEL[utilityType].unit;
   const usage = typeof cur === "number" && !Number.isNaN(cur) ? cur - previousValue : null;
-  const anomaly = anomalyOf(usage, previousValue, previousUsage, utilityType);
+  const anomaly = anomalyOf(usage, previousValue, previousUsage, utilityType, baselineUsage);
   const abnormal = anomaly !== null;
   const [shake, setShake] = useState(false);
   const id = `q-${roomId}-${utilityType}`;
@@ -299,7 +390,7 @@ export function QuickReadingForm({
             )}
             {...field}
             onChange={(e) => {
-              if (anomalyOf(usageOf(e.target.value), previousValue, previousUsage, utilityType) && !abnormal) setShake(true);
+              if (anomalyOf(usageOf(e.target.value), previousValue, previousUsage, utilityType, baselineUsage) && !abnormal) setShake(true);
               return field.onChange(e);
             }}
             onKeyDown={(e) => {

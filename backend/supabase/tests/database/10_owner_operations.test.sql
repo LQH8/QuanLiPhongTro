@@ -49,20 +49,20 @@ select throws_ok(
   format('update public.payment_webhook_events set match_status = %L', 'matched'),
   '42501', null, 'events are not client-writable');
 
--- ── contract renewal ───────────────────────────────────────────────────────
+-- ── contract renewal (annex, 20261228000200) ─────────────────────────────────
 select throws_ok(
-  format('select public.renew_rental_contract(%L, (select end_date from public.rental_contracts))', (select contract_id from fx)),
+  format('select public.propose_contract_amendment(%L, (select end_date from public.rental_contracts), null, null, null)', (select contract_id from fx)),
   'P0001', 'RENEWAL_END_DATE_INVALID', 'new end date must be after the current one');
 select lives_ok(
-  format('select public.renew_rental_contract(%L, current_date + 700, 3200000, null, %L)', (select contract_id from fx), 'Gia hạn'),
-  'owner renews the contract in place');
+  format('select public.confirm_paper_amendment(public.propose_contract_amendment(%L, current_date + 700, null, null, %L))', (select contract_id from fx), 'Gia hạn'),
+  'owner records a signed paper annex');
 select is((select end_date from public.rental_contracts), current_date + 700, 'end date extended');
-select is((select rent_amount from public.rental_contracts), 3200000::bigint, 'new rent stored');
-select is((select count(*) from public.audit_logs where action = 'rental_contracts.renew'), 1::bigint, 'renewal audited');
+select is((select status from public.contract_amendments), 'accepted', 'annex accepted');
+select is((select count(*) from public.audit_logs where action = 'rental_contracts.amend'), 1::bigint, 'renewal audited');
 
 select pg_temp.login('b0000000-0000-4000-8000-00000000000b');
 select throws_ok(
-  format('select public.renew_rental_contract(%L, current_date + 900)', (select contract_id from fx)),
+  format('select public.propose_contract_amendment(%L, current_date + 900, null, null, null)', (select contract_id from fx)),
   '42501', 'FORBIDDEN', 'owner B cannot renew owner A''s contract');
 
 -- ── employee lock ──────────────────────────────────────────────────────────

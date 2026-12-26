@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RoomService, Service, UtilityRate, UtilityReading } from "@smarthost/types";
 import { FakeDb } from "../testing/fake-supabase";
-import { fromPostgrestError } from "../errors";
-import { buildInvoiceDraftItems, createProperty, createRoomQrCode, createTenant, recordCashPayment, reversePayment } from "./index";
+import { fromPostgrestError, isSchemaMissing } from "../errors";
+import { buildInvoiceDraftItems, createProperty, createRoomQrCode, createTenant, recordCashPayment, reversePayment, updateTenant, upsertUtilityReading } from "./index";
 
 const uuid = "8b3c1c56-8f4e-4f0e-9d3e-1a2b3c4d5e6f";
 
@@ -19,6 +19,13 @@ describe("fromPostgrestError", () => {
   });
 });
 
+describe("isSchemaMissing", () => {
+  it("covers a missing column (Postgres 42703, PostgREST PGRST204)", () => {
+    for (const code of ["42703", "PGRST204", "PGRST205"]) expect(isSchemaMissing({ code })).toBe(true);
+    expect(isSchemaMissing({ code: "23505" })).toBe(false);
+  });
+});
+
 describe("mutations", () => {
   it("validates before touching the database", async () => {
     const db = new FakeDb();
@@ -29,6 +36,31 @@ describe("mutations", () => {
       expect(r.error.fieldErrors?.name?.[0]).toMatch(/không được để trống/);
     }
     expect(db.rows("properties")).toHaveLength(0);
+  });
+
+  it("keeps a meter photo inside the session owner's folder of that room", async () => {
+    const db = new FakeDb();
+    const room = "11111111-1111-4111-8111-111111111111";
+    const input = { roomId: room, utilityType: "electricity" as const, period: "2026-12-01", previousValue: 100, currentValue: 150, meterReset: false, source: "ocr" as const, ocrConfidence: 0.9 };
+    for (const photoPath of ["owner-b/meter/x/2026-12-01/a.jpg", `owner-a/meter/${"2".repeat(8)}/2026-12-01/a.jpg`, "owner-a/../owner-b/a.jpg"]) {
+      const r = await upsertUtilityReading(db.client(), "owner-a", { ...input, photoPath });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.code).toBe("VALIDATION_ERROR");
+    }
+    expect(db.rows("utility_readings")).toHaveLength(0);
+  });
+
+  it("an OCR label needs the photo it was read from; a manual reading carries no OCR confidence", async () => {
+    const db = new FakeDb();
+    const room = "11111111-1111-4111-8111-111111111111";
+    const base = { roomId: room, utilityType: "electricity" as const, period: "2026-12-01", previousValue: 100, currentValue: 150, meterReset: false };
+    const noPhoto = await upsertUtilityReading(db.client(), "owner-a", { ...base, source: "ocr", ocrConfidence: 0.99 });
+    expect(noPhoto.ok).toBe(false);
+    if (!noPhoto.ok) expect(noPhoto.error.code).toBe("VALIDATION_ERROR");
+    expect(db.rows("utility_readings")).toHaveLength(0);
+    const manual = await upsertUtilityReading(db.client(), "owner-a", { ...base, source: "manual", ocrConfidence: 0.99 });
+    expect(manual.ok).toBe(true);
+    expect(db.rows("utility_readings")[0]).toMatchObject({ source: "manual", ocr_confidence: null });
   });
 
   it("forces owner_id from the session, not from input", async () => {
@@ -60,6 +92,19 @@ describe("mutations", () => {
       invoiceId: uuid, amount: 100000, paidAt: "2026-12-07T10:00:00+07:00", idempotencyKey: uuid,
     });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("updateTenant: residence dates", () => {
+  it("an emptied date is cleared; a form without the fields leaves them alone", async () => {
+    const db = new FakeDb();
+    db.tables.tenants = [{ id: uuid, owner_id: "owner-a", residence_registered_on: "2026-01-01", residence_expires_on: "2027-01-01" }];
+    const data = { fullName: "Lê Văn A", phone: "0912345678" };
+    const hash = { hashIdNumber: async () => "h" };
+    expect((await updateTenant(db.client(), "owner-a", uuid, data, hash)).ok).toBe(true);
+    expect(db.rows("tenants")[0]).toMatchObject({ residence_registered_on: "2026-01-01" });
+    expect((await updateTenant(db.client(), "owner-a", uuid, { ...data, residenceRegisteredOn: "", residenceExpiresOn: "" }, hash)).ok).toBe(true);
+    expect(db.rows("tenants")[0]).toMatchObject({ residence_registered_on: null, residence_expires_on: null });
   });
 });
 
@@ -125,7 +170,8 @@ describe("buildInvoiceDraftItems", () => {
     });
     expect(items.find((i) => i.item_type === "rent")?.amount).toBe(1_500_000);
     expect(items.find((i) => i.item_type === "electricity")?.amount).toBe(120 * 3800);
-    expect(items.find((i) => i.service_id === "trash")).toMatchObject({ quantity: 2, amount: 60000 });
+    // moved in on 16/11: services pay the 15 days lived, like rent
+    expect(items.find((i) => i.service_id === "trash")).toMatchObject({ quantity: 2, amount: 30000 });
     for (const i of items) expect(Number.isInteger(i.amount)).toBe(true);
   });
 
@@ -148,6 +194,34 @@ describe("buildInvoiceDraftItems", () => {
   it("bills the prorated final month of a contract that ends mid-month (terminated on move-out)", () => {
     const items = buildInvoiceDraftItems(args({ contract: { rent_amount: 3_000_000, start_date: "2026-01-01", end_date: "2026-11-15" } }));
     expect(items.find((i) => i.item_type === "rent")?.amount).toBe(1_500_000);
+  });
+
+  it("an annex's new rent from mid-month: two rent lines, old rent before the day, new rent from it", () => {
+    const items = buildInvoiceDraftItems(
+      args({ contract: { rent_amount: 3_000_000, start_date: "2026-01-01", end_date: "2027-12-31", next_rent_amount: 3_600_000, next_rent_from: "2026-11-16" } }),
+    );
+    const rent = items.filter((i) => i.item_type === "rent");
+    expect(rent.map((i) => i.amount)).toEqual([1_500_000, 1_800_000]);
+    expect(rent[1]!.description).toContain("giá mới từ 16/11/2026");
+  });
+
+  it("a new rent that started before the month bills the whole month at it, in one line", () => {
+    const items = buildInvoiceDraftItems(
+      args({ contract: { rent_amount: 3_000_000, start_date: "2026-01-01", end_date: "2027-12-31", next_rent_amount: 3_600_000, next_rent_from: "2026-10-01" } }),
+    );
+    expect(items.filter((i) => i.item_type === "rent").map((i) => [i.amount, i.description])).toEqual([[3_600_000, "Tiền phòng"]]);
+  });
+
+  it("a second annex keeps the first change: the month is billed at each rent in force", () => {
+    const items = buildInvoiceDraftItems(
+      args({
+        contract: {
+          rent_amount: 3_300_000, start_date: "2026-01-01", end_date: "2027-12-31", next_rent_amount: 3_600_000, next_rent_from: "2026-11-21",
+          prev_rents: [{ amount: 3_000_000, until: "2026-11-11" }],
+        },
+      }),
+    );
+    expect(items.filter((i) => i.item_type === "rent").map((i) => i.amount)).toEqual([1_000_000, 1_100_000, 1_200_000]);
   });
 
   it("stores an average unit price for tiered electricity so quantity × price ≈ amount", () => {
