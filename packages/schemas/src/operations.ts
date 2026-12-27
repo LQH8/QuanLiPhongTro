@@ -35,6 +35,8 @@ export const employeeInviteSchema = employeeFields.extend({ email: emailSchema }
 export const employeeUpdateSchema = employeeFields.extend({ employeeId: uuidSchema }).refine(staffNeedsProperty, NEEDS_PROPERTY);
 export type EmployeeUpdateInput = z.input<typeof employeeUpdateSchema>;
 export const employeeIdSchema = z.object({ employeeId: uuidSchema });
+export const invitedEmailSchema = z.object({ employeeId: uuidSchema, email: emailSchema });
+export type InvitedEmailInput = z.input<typeof invitedEmailSchema>;
 export type EmployeeInviteInput = z.input<typeof employeeInviteSchema>;
 
 export const ownerVerificationSchema = z.object({

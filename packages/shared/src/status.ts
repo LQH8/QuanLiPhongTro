@@ -24,6 +24,7 @@ import type {
   PropertyStatus,
   UtilityType,
 } from "@smarthost/types";
+import { formatNumber } from "./money";
 
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
 export interface StatusMeta {
@@ -142,6 +143,11 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   tax: "Thuế, phí",
   other: "Khác",
 };
+
+/** "Điện 120 kWh · Nước 35 m³" */
+export function meterValuesText(values: ReadonlyArray<{ utility_type: UtilityType; value: number }>): string {
+  return values.map((v) => `${UTILITY_LABEL[v.utility_type].label} ${formatNumber(Number(v.value))} ${UTILITY_LABEL[v.utility_type].unit}`).join(" · ");
+}
 
 export const UTILITY_LABEL: Record<UtilityType, { label: string; unit: string }> = {
   electricity: { label: "Điện", unit: "kWh" },

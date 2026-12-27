@@ -66,3 +66,20 @@ export function matchPreview(amount: number, outstanding: number): { applied: nu
   const applied = Math.max(0, Math.min(amount, outstanding));
   return { applied, remaining: outstanding - applied, excess: Math.max(0, amount - outstanding) };
 }
+
+/**
+ * Money a renter transferred beyond what their invoice asked: bank events that still have an unapplied rest and either
+ * already paid one of the renter's invoices or carry one of their payment codes. Suggestion only; the landlord confirms.
+ */
+export function renterCredits<T extends { amount: number; content: string; appliedInvoiceIds: readonly string[] }>(
+  queue: readonly T[],
+  renterInvoices: ReadonlyArray<{ id: string; paymentCode: string }>,
+): T[] {
+  const ids = new Set(renterInvoices.map((i) => i.id));
+  const codes = new Set(renterInvoices.map((i) => i.paymentCode.toUpperCase()));
+  return queue.filter((e) => {
+    if (e.appliedInvoiceIds.length) return e.appliedInvoiceIds.some((id) => ids.has(id));
+    const code = extractPaymentCode(e.content);
+    return code !== null && codes.has(code);
+  });
+}

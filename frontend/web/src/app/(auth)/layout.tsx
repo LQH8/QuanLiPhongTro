@@ -34,7 +34,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </ul>
         </div>
-        <p className="text-[13px] text-hero-muted">Web · iOS · Android — dùng chung một tài khoản.</p>
+        <p className="text-[13px] text-hero-muted">Dùng ngay trên trình duyệt điện thoại và máy tính, chung một tài khoản.</p>
       </aside>
       {/* desktop: the card's top edge lines up with the brand panel's (both 1rem from the top) and the login card fits a 900px-tall screen */}
       <div className="flex min-h-dvh flex-col items-center px-4 py-8 sm:py-12 lg:py-4">

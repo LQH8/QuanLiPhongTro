@@ -27,6 +27,7 @@ import {
   cashPaymentSchema,
   contractInputSchema,
   employeeInviteSchema,
+  invitedEmailSchema,
   confirmReadingsSchema,
   draftInvoiceEditSchema,
   expoPushTokenSchema,
@@ -55,6 +56,7 @@ import {
   type ContractInput,
   type DraftInvoiceEditInput,
   type EmployeeInviteInput,
+  type InvitedEmailInput,
   type MaintenanceRequestInput,
   type PropertyInput,
   type PushDeviceInput,
@@ -293,6 +295,20 @@ export async function createTenant(
 ): Promise<ActionResult<Id>> {
   const p = parse(tenantInputSchema, input);
   if (!p.ok) return p.error;
+  if (!p.data.allowSamePhone) {
+    const phone = p.data.phone;
+    // numbers saved before phones were normalized may still start with +84
+    const same = await run(
+      c.from("tenants").select("full_name").eq("owner_id", ownerId).in("phone", [phone, `+84${phone.slice(1)}`]).limit(1),
+    );
+    if (!same.ok) return same.error;
+    const found = (same.data as Array<{ full_name: string }> | null)?.[0];
+    if (found) {
+      return fail("CONFLICT", `Số ${phone} đã có ở người thuê ${found.full_name}.`, {
+        allowSamePhone: [`Người thuê ${found.full_name} đã dùng số này. Nếu đúng là hai người dùng chung số, tích ô này rồi lưu lại.`],
+      });
+    }
+  }
   const row = await tenantRow(p.data, opts.hashIdNumber);
   return idResult(c.from("tenants").insert({ owner_id: ownerId, ...row }).select("id").single());
 }
@@ -925,6 +941,29 @@ export async function acceptEmployeeInvite(c: Client, employeeId: string): Promi
   const r = await run(c.rpc("accept_employee_invite", { p_employee_id: employeeId }));
   if (!r.ok) return r.error;
   return ok({ ownerId: String(r.data) });
+}
+
+export interface InvitationPreview {
+  ownerName: string;
+  role: "MANAGER" | "STAFF";
+  fullName: string;
+  email: string;
+  propertyNames: string[];
+}
+
+/** What the personal invitation link shows before signing in; null = accepted, cancelled or never existed. */
+export async function invitationPreview(c: Client, employeeId: string): Promise<ActionResult<InvitationPreview | null>> {
+  const r = await run(c.rpc("invitation_preview", { p_invitation_id: employeeId }));
+  if (!r.ok) return r.error;
+  const x = ((r.data ?? []) as Array<{ owner_name: string; role: "MANAGER" | "STAFF"; full_name: string; email: string; property_names: string[] | null }>)[0];
+  return ok(x ? { ownerName: x.owner_name, role: x.role, fullName: x.full_name, email: x.email, propertyNames: x.property_names ?? [] } : null);
+}
+
+/** The landlord corrects a mistyped email while the invitation is still open (the link stays the same). */
+export async function updateInvitedEmail(c: Client, input: InvitedEmailInput): Promise<ActionResult<Id>> {
+  const p = parse(invitedEmailSchema, input);
+  if (!p.ok) return p.error;
+  return idResult(c.rpc("update_invited_email", { p_employee_id: p.data.employeeId, p_email: p.data.email }));
 }
 
 export async function markNotificationRead(c: Client, notificationId: string): Promise<ActionResult<Id>> {

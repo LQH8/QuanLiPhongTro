@@ -17,7 +17,8 @@ test("owner opens the move-in report of an active contract; saving in demo write
   await open.click();
   const dialog = page.getByRole("dialog", { name: /Biên bản nhận phòng/ });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("list", { name: "Các bước" })).toContainText("Kiểm tra thiết bị");
+  await expect(dialog.getByRole("list", { name: "Các bước" })).toContainText("Đồng hồ và thiết bị");
+  await dialog.getByLabel(/^Điện/).fill("120");
   await expect(dialog.getByRole("button", { name: "Thêm thiết bị khác" })).toBeVisible();
   await dialog.getByRole("button", { name: "Lưu nháp" }).click();
   await expect(page.getByText(/Bản demo chỉ để xem/).first()).toBeVisible();

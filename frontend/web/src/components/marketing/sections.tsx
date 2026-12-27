@@ -453,7 +453,7 @@ export function MarketingFooter() {
           <Logo inverted />
           <p className="mt-3 max-w-xs text-[15px]">Nền tảng quản lý nhà trọ cho chủ nhà Việt: điện nước, hóa đơn, thu tiền VietQR, sửa chữa.</p>
           <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-sidebar-hover px-3 py-1.5 text-[13px] font-semibold text-sidebar-strong">
-            <Building2 className="size-4 text-sidebar-pill" aria-hidden /> Web · iOS · Android
+            <Building2 className="size-4 text-sidebar-pill" aria-hidden /> Dùng trên điện thoại và máy tính
           </p>
         </div>
         <nav aria-label="Liên kết cuối trang" className="grid grid-cols-2 gap-8 sm:grid-cols-3">

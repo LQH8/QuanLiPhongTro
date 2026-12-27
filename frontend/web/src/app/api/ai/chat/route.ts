@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { aiChatRequestSchema } from "@smarthost/schemas";
 import { errorResponse } from "@/lib/server/http";
-import { aiKeyName, isAiConfigured } from "@/lib/env";
+import { isAiConfigured } from "@/lib/env";
 import { logger } from "@/lib/observability/logger";
 import { RATE_LIMITS, rateLimitAll } from "@/lib/observability/rate-limit";
 import { clientIpFrom } from "@/lib/observability/request-context";
@@ -24,7 +24,7 @@ import { ownerUsageMeter, quotaExceededMessage } from "@/lib/ai/usage";
 const MAX_BODY_BYTES = 64 * 1024;
 
 export async function POST(request: NextRequest) {
-  if (!isAiConfigured()) return errorResponse(503, "NOT_CONFIGURED", `Trợ lý AI chưa được bật trên máy chủ (thiếu ${aiKeyName()}).`);
+  if (!isAiConfigured()) return errorResponse(503, "NOT_CONFIGURED", "Trợ lý AI đang tạm tắt. Các phần khác vẫn dùng bình thường.");
 
   const raw = await request.text();
   if (Buffer.byteLength(raw) > MAX_BODY_BYTES) return errorResponse(413, "VALIDATION_ERROR", "Nội dung quá dài.");

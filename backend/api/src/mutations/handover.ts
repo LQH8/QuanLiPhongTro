@@ -8,7 +8,7 @@
  * `ownerId` always comes from the server session; every write is one SECURITY DEFINER function that re-checks access.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ActionResult, DepositSettlement, HandoverItem, HandoverReport, RoomAsset } from "@smarthost/types";
+import type { ActionResult, DepositSettlement, HandoverItem, HandoverReport, RoomAsset, UtilityType } from "@smarthost/types";
 import {
   completeHandoverSchema,
   saveHandoverSchema,
@@ -18,6 +18,7 @@ import {
   type SettleDepositInput,
 } from "@smarthost/schemas";
 import { fail, fromPostgrestError, isSchemaMissing, ok } from "../errors";
+import { roomMeters } from "./move-out";
 
 type Client = SupabaseClient;
 type Id = { id: string };
@@ -38,7 +39,12 @@ export interface HandoverBundle {
     status: string;
     depositAmount: number;
     primaryTenantName: string;
+    startDate: string;
+    /** the renter changed rooms: the deposit is on this contract now, nothing to settle here */
+    transferredTo: { contractId: string; contractNo: string } | null;
   };
+  /** what the room's meters should show when the renter moves in; missing = never recorded */
+  roomMeters: Partial<Record<UtilityType, number>>;
   assets: RoomAsset[];
   moveIn: HandoverReportView | null;
   moveOut: HandoverReportView | null;
@@ -57,7 +63,7 @@ const validationFail = (issues: ReadonlyArray<{ path: PropertyKey[]; message: st
   return fail("VALIDATION_ERROR", "Vui lòng kiểm tra lại thông tin.", fieldErrors);
 };
 
-type OwnedContract = { id: string; contract_no: string; room_id: string; status: string; deposit_amount: number; primary_tenant_id: string };
+type OwnedContract = { id: string; contract_no: string; room_id: string; start_date: string; status: string; deposit_amount: number; primary_tenant_id: string };
 
 async function ownedContract(c: Client, ownerId: string, contractId: string): Promise<ActionResult<OwnedContract>> {
   const r = await c.from("rental_contracts").select("*").eq("owner_id", ownerId).eq("id", contractId).maybeSingle();
@@ -73,11 +79,14 @@ export async function getHandoverBundle(c: Client, ownerId: string, input: { con
   if (!owned.ok) return owned;
   const ct = owned.data;
 
-  const [room, tenant, assets, invoices] = await Promise.all([
+  const [room, tenant, assets, invoices, next, meters] = await Promise.all([
     c.from("rooms").select("id, code").eq("owner_id", ownerId).eq("id", ct.room_id).maybeSingle(),
     c.from("tenants").select("id, full_name").eq("owner_id", ownerId).eq("id", ct.primary_tenant_id).maybeSingle(),
     c.from("room_assets").select("*").eq("owner_id", ownerId).eq("room_id", ct.room_id).order("sort_order"),
     c.from("invoices").select("id, invoice_no, status, due_date, period, total_amount, paid_amount").eq("owner_id", ownerId).eq("contract_id", id),
+    // column from 20270105000100: an older database has no room changes
+    c.from("rental_contracts").select("id, contract_no").eq("owner_id", ownerId).eq("transferred_from", id).maybeSingle(),
+    roomMeters(c, ownerId, { roomId: ct.room_id, movedInOn: ct.start_date }),
   ]);
   for (const r of [room, tenant, invoices]) if (r.error) return fromPostgrestError(r.error);
   // room_assets comes from 20261224000100 — an older database simply has no equipment list
@@ -124,7 +133,12 @@ export async function getHandoverBundle(c: Client, ownerId: string, input: { con
       status: ct.status,
       depositAmount: Number(ct.deposit_amount),
       primaryTenantName: (tenant.data as { full_name?: string } | null)?.full_name ?? "Người thuê",
+      startDate: ct.start_date,
+      transferredTo: next.data
+        ? { contractId: (next.data as { id: string }).id, contractNo: (next.data as { contract_no: string }).contract_no }
+        : null,
     },
+    roomMeters: meters.ok ? meters.data : {},
     assets: assets.error ? [] : ((assets.data ?? []) as RoomAsset[]),
     moveIn: view("move_in"),
     moveOut: view("move_out"),
@@ -155,6 +169,10 @@ export async function saveHandoverReport(c: Client, ownerId: string, input: Save
       note: i.note,
       photo_paths: i.photoPaths,
     })),
+    // sent only when used, so saving a report keeps working on a database without 20270105000100
+    ...(p.data.kind === "move_in" && p.data.meters
+      ? { p_meters: p.data.meters.map((m) => ({ utility_type: m.utilityType, value: m.value })) }
+      : {}),
   });
   if (error) return fromPostgrestError(error);
   return ok({ id: String(data) });
@@ -192,6 +210,25 @@ export async function settleDeposit(c: Client, ownerId: string, input: SettleDep
   });
   if (error) return fromPostgrestError(error);
   return ok(data as DepositSettlement);
+}
+
+export interface LandlordContact {
+  contractId: string;
+  ownerName: string;
+  phone: string | null;
+}
+
+/** Renter side: name and phone of the landlord of the renter's own contracts (my_landlord_contacts, 20270105000200). */
+export async function landlordContacts(c: Client): Promise<ActionResult<LandlordContact[]>> {
+  const r = await c.rpc("my_landlord_contacts");
+  if (r.error) return isSchemaMissing(r.error) ? ok([]) : fromPostgrestError(r.error);
+  return ok(
+    ((r.data ?? []) as Array<{ contract_id: string; owner_name: string; phone: string | null }>).map((x) => ({
+      contractId: x.contract_id,
+      ownerName: x.owner_name,
+      phone: x.phone,
+    })),
+  );
 }
 
 export interface TenantHandover {

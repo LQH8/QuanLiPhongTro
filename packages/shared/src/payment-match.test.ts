@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankHolderName, foldVietnamese, matchPreview, rankMatchCandidates, scoreCandidate, serviceCodeOf, VN_BANKS, type MatchCandidate } from "./index";
+import { bankHolderName, foldVietnamese, matchPreview, meterValuesText, rankMatchCandidates, renterCredits, scoreCandidate, serviceCodeOf, VN_BANKS, type MatchCandidate } from "./index";
 
 const base: MatchCandidate = {
   id: "a",
@@ -67,4 +67,24 @@ describe("setup helpers", () => {
     expect(serviceCodeOf("???")).toBe("dich_vu");
     expect(serviceCodeOf("a".repeat(40))).toHaveLength(30);
   });
+});
+
+describe("money a renter paid too much", () => {
+  const mine = [{ id: "i1", paymentCode: "SH7K2Q9MXA" }];
+  const event = (content: string, appliedInvoiceIds: string[] = []) => ({ amount: 100_000, content, appliedInvoiceIds });
+
+  it("belongs to the renter whose invoice took the first part", () => {
+    expect(renterCredits([event("chuyen tien", ["i1"]), event("chuyen tien", ["other"])], mine)).toHaveLength(1);
+    // another renter's invoice took it: the code in the text no longer decides
+    expect(renterCredits([event("SH7K2Q9MXA", ["other"])], mine)).toHaveLength(0);
+  });
+
+  it("or whose payment code is in the transfer; anything else is nobody's", () => {
+    expect(renterCredits([event("CK sh7k2q9mxa thang 12")], mine)).toHaveLength(1);
+    expect(renterCredits([event("tien phong 101")], mine)).toHaveLength(0);
+  });
+});
+
+it("meter values read as one line", () => {
+  expect(meterValuesText([{ utility_type: "electricity", value: 1250 }, { utility_type: "water", value: 35 }])).toBe("Điện 1.250 kWh · Nước 35 m³");
 });

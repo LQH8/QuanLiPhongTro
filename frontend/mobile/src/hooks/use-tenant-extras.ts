@@ -37,6 +37,21 @@ export function useContractRequests() {
   return useQuery({ queryKey: ["tenant", user?.id, "contract-requests"], enabled: !!user, queryFn: () => ds.listTenantContractRequests(user!.id) });
 }
 
+/** Name and phone of the landlord of each of the renter's contracts. None in the sample data. */
+export function useLandlordContacts() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["tenant", user?.id, "landlord"],
+    enabled: !!user,
+    queryFn: async () => {
+      if (isDemoMode || !supabase) return [];
+      const r = await mutations.landlordContacts(supabase);
+      if (!r.ok) throw new Error(r.error.code);
+      return r.data;
+    },
+  });
+}
+
 /** Handover reports + deposit settlement of the renter's contracts (RLS). None in the sample data. */
 export function useHandovers() {
   const { user } = useAuth();

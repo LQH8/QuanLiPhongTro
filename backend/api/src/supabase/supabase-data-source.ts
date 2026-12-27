@@ -772,8 +772,23 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       );
       const latest = latestPerMeter(rows.map(normReading));
       // a renter who moved out after the last reading left the meter higher: the next one starts from there
-      const handovers = await loadHandovers(db, ownerId, addMonthsToPeriod(period, -monthsBack), addDays(period, -1));
-      return latest.map((r) => ({ ...r, current_value: baselineAfterMoveOut(r, handovers) }));
+      const handovers = await loadHandovers(db, ownerId, addMonthsToPeriod(period, -monthsBack), addDays(addMonthsToPeriod(period, 1), -1));
+      const before = handovers.filter((h) => h.read_on < period);
+      const out = latest.map((r) => ({ ...r, current_value: baselineAfterMoveOut(r, before) }));
+      // a meter never read before starts from the first value on a move-in / move-out report, this month's included
+      const known = new Set(latest.map((r) => `${r.room_id}:${r.utility_type}`));
+      for (const h of [...handovers].sort((a, b) => a.read_on.localeCompare(b.read_on) || a.created_at.localeCompare(b.created_at))) {
+        const key = `${h.room_id}:${h.utility_type}`;
+        if (known.has(key)) continue;
+        known.add(key);
+        const value = Number(h.reading_value);
+        out.push({
+          id: h.id, owner_id: h.owner_id, room_id: h.room_id, utility_type: h.utility_type, period: addMonthsToPeriod(period, -1),
+          previous_value: value, current_value: value, meter_reset: false, photo_path: null, source: "manual", ocr_confidence: null,
+          recorded_by: h.recorded_by, confirmed_by: h.recorded_by, confirmed_at: h.created_at, created_at: h.created_at, updated_at: h.created_at,
+        });
+      }
+      return out;
     },
 
     async listReadingsBetween(ownerId, from, to) {
@@ -1205,9 +1220,9 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         "giao dịch ngân hàng",
       );
       // unapplied = bank amount − confirmed payments of the transfer (same rule as match_webhook_event, 20261218000100)
-      const applied = await manyAllIn<Pick<Payment, "webhook_event_id" | "amount">>(
+      const applied = await manyAllIn<Pick<Payment, "webhook_event_id" | "invoice_id" | "amount">>(
         events.map((e) => e.id),
-        (chunk) => db.from("payments").select("webhook_event_id, amount").eq("owner_id", ownerId).eq("status", "confirmed").in("webhook_event_id", chunk).order("id"),
+        (chunk) => db.from("payments").select("webhook_event_id, invoice_id, amount").eq("owner_id", ownerId).eq("status", "confirmed").in("webhook_event_id", chunk).order("id"),
         "khoản thu",
       );
       const appliedBy = new Map<string, number>();
@@ -1226,6 +1241,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
           matchStatus: e.match_status,
           reason: e.error,
           accountLast4: e.account_number.slice(-4),
+          appliedInvoiceIds: applied.filter((p) => p.webhook_event_id === e.id).map((p) => p.invoice_id),
         }));
     },
 

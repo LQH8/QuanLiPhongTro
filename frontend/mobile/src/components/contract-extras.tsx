@@ -1,9 +1,9 @@
 import { router } from "expo-router";
-import { CalendarPlus, DoorOpen } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
-import { CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, formatDate, formatRelative } from "@smarthost/shared";
+import { CalendarPlus, DoorOpen, Phone } from "lucide-react-native";
+import { Linking, StyleSheet, View } from "react-native";
+import { CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, formatDate, formatRelative, meterValuesText } from "@smarthost/shared";
 import type { ContractRequestType } from "@smarthost/types";
-import { useContractRequests, useHandovers } from "@/hooks/use-tenant-extras";
+import { useContractRequests, useHandovers, useLandlordContacts } from "@/hooks/use-tenant-extras";
 import { useTheme } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
@@ -52,6 +52,24 @@ export function ContractRequestsSection({ contractId, living }: { contractId: st
   );
 }
 
+/** Who to call about this room. Hidden when the landlord has not saved a phone number. */
+export function LandlordSection({ contractId }: { contractId: string }) {
+  const { colors } = useTheme();
+  const who = useLandlordContacts().data?.find((x) => x.contractId === contractId);
+  const phone = who?.phone;
+  if (!who || !phone) return null;
+  return (
+    <>
+      <SectionHeader title="Chủ nhà" />
+      <Plate style={styles.report}>
+        <InfoRow label="Họ tên" value={who.ownerName} />
+        <InfoRow label="Điện thoại" value={phone} divider selectable />
+      </Plate>
+      <Button title="Gọi chủ nhà" variant="secondary" fullWidth icon={<Phone size={18} strokeWidth={2} color={colors.brandStrong} />} onPress={() => void Linking.openURL(`tel:${phone.replace(/[^0-9+]/g, "")}`)} />
+    </>
+  );
+}
+
 /** Handover reports and the deposit settlement (read-only). Hidden until the landlord makes one. */
 export function HandoverSection({ contractId }: { contractId: string }) {
   const h = useHandovers().data?.find((x) => x.contractId === contractId);
@@ -67,6 +85,7 @@ export function HandoverSection({ contractId }: { contractId: string }) {
             <AppText variant="caption" tone="muted">
               {r.completed_at ? `Đã ký ${formatDate(r.completed_at)}` : "Chưa ký"}
             </AppText>
+            {r.kind === "move_in" && r.meter_values?.length ? <AppText variant="body">Số đồng hồ: {meterValuesText(r.meter_values)}</AppText> : null}
             {r.items.map((it, i) => (
               <InfoRow key={it.id} label={it.name} value={it.damaged_quantity ? `${it.quantity} cái, hỏng ${it.damaged_quantity}` : `${it.quantity} cái`} divider={i > 0} />
             ))}

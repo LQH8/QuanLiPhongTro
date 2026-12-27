@@ -362,6 +362,8 @@ export interface PaymentMatchQueueItem {
   reason: string | null;
   /** Last 4 digits of the receiving account (never the full number to the client). */
   accountLast4: string;
+  /** invoices that already took part of this transfer (an overpaid one): whose money the rest is */
+  appliedInvoiceIds: UUID[];
 }
 
 /** What an anonymous visitor sees on a vacancy link (get_public_listing). */

@@ -95,7 +95,7 @@ test("verification documents open only through the explicit view step", async ({
 
 test("invitations: public explanation, then confirm before accepting", async ({ page }) => {
   await page.goto("/invitations");
-  await expect(page.getByRole("link", { name: /Đăng nhập/ })).toHaveAttribute("href", /\/login\?next=%2Finvitations|\/login\?next=\/invitations/);
+  await expect(page.getByRole("link", { name: "Đã có tài khoản, đăng nhập" })).toHaveAttribute("href", /\/login\?next=%2Finvitations|\/login\?next=\/invitations/);
 
   await asRole(page, "TENANT");
   await page.goto("/invitations");

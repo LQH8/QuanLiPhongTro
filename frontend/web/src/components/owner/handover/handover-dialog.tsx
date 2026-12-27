@@ -16,7 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, ClipboardCheck, FileText, ImagePlus, PenLine, PiggyBank, Plus, Printer, Trash2, TriangleAlert, X } from "lucide-react";
 import { ROOM_ASSET_CONDITIONS, type HandoverKind, type RoomAssetCondition } from "@smarthost/types";
-import { formatDateTime, formatVND, previewSettlement, ROOM_ASSET_CONDITION } from "@smarthost/shared";
+import { formatDate, formatDateTime, formatVND, meterValuesText, previewSettlement, ROOM_ASSET_CONDITION, UTILITY_LABEL } from "@smarthost/shared";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -227,10 +227,16 @@ function Flow({
 }) {
   const report = kind === "move_in" ? bundle.moveIn : bundle.moveOut;
   const locked = report?.status === "completed";
-  const initial: Step = !locked ? "check" : kind === "move_out" && !bundle.settlement ? "settle" : "done";
+  const initial: Step = !locked ? "check" : kind === "move_out" && !bundle.settlement && !bundle.contract.transferredTo ? "settle" : "done";
   const [step, setStep] = React.useState<Step>(initial);
   const [rows, setRows] = React.useState<Row[]>(() => rowsFrom(bundle, kind));
   const [note, setNote] = React.useState(report?.note ?? "");
+  // starting meter values: the draft's, otherwise what the room last showed
+  const [meters, setMeters] = React.useState<Meters>(() => {
+    const saved = (m: keyof Meters) => report?.meter_values?.find((x) => x.utility_type === m)?.value;
+    const first = (m: keyof Meters) => String((report ? saved(m) : bundle.roomMeters[m]) ?? "");
+    return { electricity: first("electricity"), water: first("water") };
+  });
   const [reportId, setReportId] = React.useState<string | null>(report?.id ?? null);
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -249,7 +255,18 @@ function Flow({
   }
 
   const save = async (next: Row[] = rows): Promise<string | null> => {
-    const r = await saveHandoverAction({ contractId: bundle.contract.id, kind, items: toItems(next), note: note.trim() || undefined });
+    const typed = (["electricity", "water"] as const).filter((m) => meters[m].trim() !== "").map((m) => ({ utilityType: m, value: Number(meters[m].replace(",", ".")) }));
+    if (kind === "move_in" && typed.some((m) => !Number.isFinite(m.value) || m.value < 0)) {
+      toastResult({ ok: false, error: { code: "VALIDATION_ERROR", message: "Số điện nước phải là số không âm." } }, "");
+      return null;
+    }
+    const r = await saveHandoverAction({
+      contractId: bundle.contract.id,
+      kind,
+      items: toItems(next),
+      note: note.trim() || undefined,
+      ...(kind === "move_in" ? { meters: typed } : {}),
+    });
     if (!r.ok) {
       toastResult(r, "");
       return null;
@@ -289,7 +306,7 @@ function Flow({
 
   return (
     <>
-      <Steps kind={kind} step={step} />
+      <Steps kind={kind} step={step} settles={!bundle.contract.transferredTo} />
       {step === "check" ? (
         <CheckStep
           kind={kind}
@@ -297,6 +314,9 @@ function Flow({
           setRows={setRows}
           note={note}
           setNote={setNote}
+          meters={meters}
+          setMeters={setMeters}
+          bundle={bundle}
           urls={urls}
           beforeOf={beforeOf}
           busy={busy}
@@ -333,6 +353,8 @@ function Flow({
   );
 }
 
+type Meters = Record<"electricity" | "water", string>;
+
 function Notice({ children }: { children: React.ReactNode }) {
   return (
     <p className="flex gap-2 rounded-xl bg-warning-soft/70 p-3 text-[14px]">
@@ -342,11 +364,11 @@ function Notice({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Steps({ kind, step }: { kind: HandoverKind; step: Step }) {
+function Steps({ kind, step, settles }: { kind: HandoverKind; step: Step; settles: boolean }) {
   const all: Array<{ id: Step; label: string }> = [
-    { id: "check", label: "Kiểm tra thiết bị" },
+    { id: "check", label: kind === "move_in" ? "Đồng hồ và thiết bị" : "Kiểm tra thiết bị" },
     { id: "sign", label: "Ký biên bản" },
-    ...(kind === "move_out" ? [{ id: "settle" as Step, label: "Quyết toán cọc" }] : []),
+    ...(kind === "move_out" && settles ? [{ id: "settle" as Step, label: "Quyết toán cọc" }] : []),
     { id: "done", label: "Xong" },
   ];
   const at = all.findIndex((s) => s.id === step);
@@ -395,6 +417,9 @@ function CheckStep({
   setRows,
   note,
   setNote,
+  meters,
+  setMeters,
+  bundle,
   urls,
   beforeOf,
   busy,
@@ -407,6 +432,9 @@ function CheckStep({
   setRows: React.Dispatch<React.SetStateAction<Row[]>>;
   note: string;
   setNote: (v: string) => void;
+  meters: Meters;
+  setMeters: React.Dispatch<React.SetStateAction<Meters>>;
+  bundle: HandoverBundle;
   urls: Record<string, string>;
   beforeOf: (r: Row) => HandoverReportView["items"][number] | null;
   busy: string | null;
@@ -427,6 +455,22 @@ function CheckStep({
 
   return (
     <div className="grid gap-4">
+      {kind === "move_in" ? (
+        <fieldset className="grid gap-3 rounded-2xl border border-border p-3 sm:grid-cols-2">
+          <legend className="px-1 font-semibold">Số đồng hồ lúc nhận phòng ({formatDate(bundle.contract.startDate)})</legend>
+          {(["electricity", "water"] as const).map((m) => (
+            <FormField
+              key={m}
+              id={`mi-${m}`}
+              label={`${UTILITY_LABEL[m].label} (${UTILITY_LABEL[m].unit})`}
+              hint={bundle.roomMeters[m] === undefined ? "Phòng chưa có số nào" : `Số đang lưu: ${bundle.roomMeters[m]}`}
+            >
+              <Input type="number" inputMode="decimal" min={0} step="0.01" value={meters[m]} onChange={(e) => setMeters((v) => ({ ...v, [m]: e.target.value }))} />
+            </FormField>
+          ))}
+          <p className="text-[14px] text-muted-foreground sm:col-span-2">Hóa đơn đầu tiên của khách tính điện nước từ hai số này, sau khi hai bên ký. Phòng không có đồng hồ thì để trống.</p>
+        </fieldset>
+      ) : null}
       {rows.length === 0 ? (
         <p className="rounded-2xl bg-surface-muted p-4 text-muted-foreground">
           Phòng chưa có danh sách thiết bị. Thêm từng món bên dưới, hoặc bỏ trống nếu phòng không có thiết bị bàn giao.
@@ -547,7 +591,7 @@ function CheckStep({
       </FormField>
       {kind === "move_out" ? (
         <p className="rounded-2xl bg-surface-muted p-3 font-semibold">
-          Tổng đền bù trừ vào cọc: <span className="tabular-nums">{formatVND(total)}</span>
+          {bundle.contract.transferredTo ? "Tổng đền bù khách phải trả" : "Tổng đền bù trừ vào cọc"}: <span className="tabular-nums">{formatVND(total)}</span>
         </p>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
@@ -731,6 +775,13 @@ function DoneStep({
           <FileText className="size-5" aria-hidden /> {KIND_TITLE[kind]} đã ký {report.completed_at ? `lúc ${formatDateTime(report.completed_at)}` : ""} bởi{" "}
           {report.tenant_signed_name}
         </p>
+      ) : null}
+      {kind === "move_in" && report?.meter_values?.length ? <p>Số đồng hồ lúc nhận: {meterValuesText(report.meter_values)}</p> : null}
+      {kind === "move_out" && bundle.contract.transferredTo ? (
+        <Notice>
+          Khách đã chuyển phòng, tiền cọc nằm ở hợp đồng {bundle.contract.transferredTo.contractNo} và quyết toán khi hợp đồng đó kết thúc.
+          {report?.items.some((i) => i.charge_amount) ? " Tiền đền bù ở đây chưa trừ vào cọc, bạn thu trực tiếp hoặc thêm vào hóa đơn." : ""}
+        </Notice>
       ) : null}
       <ul className="grid gap-2">
         {(report?.items ?? []).map((i) => (

@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { IconTile } from "@/components/ui/icon-tile";
-import { CancelInviteButton, EditEmployeeDialog, InviteEmployeeDialog } from "@/components/forms/people-forms";
+import { CancelInviteButton, EditEmployeeDialog, InviteEmployeeDialog, InviteLinkDialog } from "@/components/forms/employee-forms";
 import { EmployeeLockButton } from "@/components/forms/employee-lock-button";
 import { Stagger } from "@/components/motion/stagger";
 import { ownerContext } from "@/lib/page";
@@ -139,6 +139,9 @@ export default async function EmployeesPage() {
                           {e.joined_at ? `Tham gia ${formatDate(e.joined_at)}` : "Chưa nhận lời mời"}
                         </p>
                         <span className="flex flex-wrap justify-end gap-1">
+                          {e.status === "invited" && e.user_id === null ? (
+                            <InviteLinkDialog target={{ employeeId: e.id, fullName: e.full_name, email: e.email, role: e.role === "MANAGER" ? "MANAGER" : "STAFF" }} />
+                          ) : null}
                           <EditEmployeeDialog
                             properties={properties.map((p) => ({ id: p.id, name: p.name }))}
                             employee={{ employeeId: e.id, fullName: e.full_name, phone: e.phone, role: e.role === "MANAGER" ? "MANAGER" : "STAFF", propertyIds: [...new Set(e.assignments.map((a) => a.propertyId))] }}

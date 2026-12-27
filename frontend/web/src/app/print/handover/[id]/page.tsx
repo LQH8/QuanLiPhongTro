@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { mutations } from "@smarthost/api-client";
-import { can, formatDateTime, formatVND, ROOM_ASSET_CONDITION } from "@smarthost/shared";
+import { can, formatDateTime, formatVND, meterValuesText, ROOM_ASSET_CONDITION } from "@smarthost/shared";
 import type { DepositSettlement, HandoverKind } from "@smarthost/types";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,6 +104,7 @@ async function PrintBody({ params }: { params: Promise<{ id: string }> }) {
             {KIND_TITLE[r.kind]}
             {r.status === "draft" ? <span className="ml-2 text-[14px] font-semibold text-warning-strong">(nháp, chưa ký)</span> : null}
           </h2>
+          {r.kind === "move_in" && r.meter_values?.length ? <p className="text-[14px]">Số đồng hồ lúc nhận phòng: {meterValuesText(r.meter_values)}</p> : null}
           <table className="w-full border-collapse">
             <thead>
               <tr>

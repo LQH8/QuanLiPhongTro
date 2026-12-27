@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 export type UType = "electricity" | "water";
 
 export interface MeterCell {
-  /** the latest earlier reading = this period's old value; null = none on record (enter it in "Ghi chỉ số") */
+  /** the latest earlier reading = this period's old value; null = none on record (typed next to the new one) */
   previousValue: number | null;
   /** last period's consumption (anomaly fallback reference) */
   previousUsage?: number;
@@ -74,6 +74,8 @@ function subscribe(l: () => void) {
 }
 
 const keyOf = (roomId: string, t: UType) => `${roomId}:${t}`;
+/** the old value typed for a meter never read before */
+const oldKeyOf = (roomId: string, t: UType) => `${roomId}:${t}:old`;
 
 /** "2.815", "2815", "12,5" → number; "" → null; anything else → NaN. */
 export function parseReading(raw: string): number | null {
@@ -97,12 +99,16 @@ interface CellCheck {
 function checkDraft(raw: string | undefined, cell: MeterCell, t: UType, occupied: boolean): CellCheck {
   const value = raw === undefined ? null : parseReading(raw);
   if (value === null) return { value: null, error: null, usage: null, anomaly: null };
-  if (cell.previousValue === null) return { value: null, error: "Chưa có số cũ", usage: null, anomaly: null };
+  if (cell.previousValue === null) return { value: null, error: "Nhập thêm số cũ", usage: null, anomaly: null };
+  if (Number.isNaN(cell.previousValue)) return { value: null, error: "Số cũ không hợp lệ", usage: null, anomaly: null };
   if (Number.isNaN(value)) return { value: null, error: "Số không hợp lệ", usage: null, anomaly: null };
   if (value < cell.previousValue) return { value, error: `Nhỏ hơn số cũ ${fmt(cell.previousValue)}`, usage: null, anomaly: null };
   const anomaly = detectUsageAnomaly({ utilityType: t, previousValue: cell.previousValue, currentValue: value, previousUsage: cell.previousUsage, baselineUsage: cell.baselineUsage, occupied });
   return { value, error: null, usage: value - cell.previousValue, anomaly };
 }
+
+/** A meter never read before takes the old value typed in the same cell. */
+const withOld = (cell: MeterCell, old: string | undefined): MeterCell => (cell.previousValue === null ? { ...cell, previousValue: parseReading(old ?? "") } : cell);
 
 /**
  * Spreadsheet-style meter entry for many rooms. Enter / ↓ → same meter, next room; Shift+Enter / ↑ → previous;
@@ -125,11 +131,12 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
 
   // Drafts that still point at an unsaved meter of a known room (a meter saved elsewhere drops its draft).
   const pending = Object.entries(drafts).flatMap(([k, raw]) => {
-    const [roomId, t] = k.split(":") as [string, UType];
+    const [roomId, t, old] = k.split(":") as [string, UType, string | undefined];
     const row = byId.get(roomId);
-    const cell = row?.meters[t];
-    if (!row || !cell || cell.saved || cell.previousValue === null || raw.trim() === "") return [];
-    return [{ key: k, row, t, cell, previousValue: cell.previousValue, check: checkDraft(raw, cell, t, row.occupied) }];
+    const stored = row?.meters[t];
+    if (old || !row || !stored || stored.saved || raw.trim() === "") return [];
+    const cell = withOld(stored, drafts[oldKeyOf(roomId, t)]);
+    return [{ key: k, row, t, previousValue: cell.previousValue, check: checkDraft(raw, cell, t, row.occupied) }];
   });
   const valid = pending.filter((p) => p.check.value !== null && !p.check.error);
   const invalid = pending.length - valid.length;
@@ -185,7 +192,10 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
       }
       if (done.length) {
         const next = { ...readDrafts(storeKey) };
-        for (const k of done) delete next[k];
+        for (const k of done) {
+          delete next[k];
+          delete next[`${k}:old`];
+        }
         writeDrafts(storeKey, next);
       }
       if (failed.length) toast.error(`Đã lưu ${done.length}/${valid.length} chỉ số. Chưa lưu: ${failed.slice(0, 3).join("; ")}${failed.length > 3 ? "…" : ""}`);
@@ -196,7 +206,7 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
     const cells = types.map((t) => row.meters[t]).filter((c): c is MeterCell => Boolean(c));
     if (cells.length && cells.every((c) => c.saved?.confirmed)) return { tone: "success" as const, icon: CircleCheck, label: "Đã xác nhận" };
     if (cells.length && cells.every((c) => c.saved)) return { tone: "info" as const, icon: Clock, label: "Chờ duyệt" };
-    if (types.some((t) => drafts[keyOf(row.id, t)])) return { tone: "warning" as const, icon: PenLine, label: "Đang nhập" };
+    if (types.some((t) => drafts[keyOf(row.id, t)] || (row.meters[t]?.previousValue === null && drafts[oldKeyOf(row.id, t)]))) return { tone: "warning" as const, icon: PenLine, label: "Đang nhập" };
     return { tone: "neutral" as const, icon: CircleDashed, label: "Chưa ghi" };
   };
 
@@ -244,9 +254,16 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
                         {cell.saved ? (
                           <SavedCell cell={cell} t={t} occupied={row.occupied} />
                         ) : cell.previousValue === null ? (
-                          <p className="min-w-24 text-[13px] leading-snug text-muted-foreground-subtle sm:min-w-28">
-                            Chưa có số cũ. Ghi bằng nút <strong className="font-semibold text-foreground">Ghi chỉ số</strong>.
-                          </p>
+                          <FirstCell
+                            row={row}
+                            t={t}
+                            cell={cell}
+                            old={drafts[oldKeyOf(row.id, t)] ?? ""}
+                            raw={drafts[keyOf(row.id, t)] ?? ""}
+                            onOld={(v) => setDraft(oldKeyOf(row.id, t), v)}
+                            onChange={(v) => setDraft(keyOf(row.id, t), v)}
+                            onMove={move}
+                          />
                         ) : (
                           <DraftCell
                             row={row}
@@ -360,32 +377,15 @@ function DraftCell({
   const label = UTILITY_LABEL[t];
   return (
     <div className="min-w-24 sm:min-w-28">
-      <input
+      <MeterInput
         id={id}
-        data-col={t}
-        type="text"
-        inputMode="decimal"
-        autoComplete="off"
+        col={t}
         value={raw}
         placeholder={fmt(cell.previousValue)}
-        aria-label={`Chỉ số ${label.label.toLowerCase()} mới phòng ${row.code}`}
-        aria-invalid={c.error ? true : undefined}
-        aria-describedby={`${id}-note`}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            onMove(e.currentTarget, e.key === "ArrowUp" || (e.key === "Enter" && e.shiftKey) ? -1 : 1);
-          }
-        }}
-        className={cn(
-          // editable = a bordered field; in dark mode a recessed well (bg-background) with a lighter edge, so it never melts into the row
-          "h-10 w-full rounded-lg border border-border-strong bg-surface px-2.5 text-[17px] font-semibold tabular-nums text-foreground outline-none transition-colors dark:border-muted-foreground/60 dark:bg-background",
-          "placeholder:font-normal placeholder:text-muted-foreground/50 focus-visible:border-secondary focus-visible:ring-2 focus-visible:ring-ring/40",
-          c.error && "border-danger bg-danger-soft",
-          !c.error && c.anomaly && "border-warning bg-warning-soft",
-        )}
+        label={`Chỉ số ${label.label.toLowerCase()} mới phòng ${row.code}`}
+        tone={c.error ? "error" : c.anomaly ? "warning" : undefined}
+        onChange={onChange}
+        onMove={onMove}
       />
       <span id={`${id}-note`} className="block">
         <Note anomaly={c.anomaly} error={c.error}>
@@ -399,6 +399,100 @@ function DraftCell({
             </>
           ) : null}
         </Note>
+      </span>
+    </div>
+  );
+}
+
+function MeterInput({
+  id,
+  col,
+  value,
+  placeholder,
+  label,
+  tone,
+  className,
+  onChange,
+  onMove,
+}: {
+  id: string;
+  /** inputs with the same `col` are one column for Enter / arrow keys */
+  col: string;
+  value: string;
+  placeholder: string;
+  label: string;
+  tone?: "error" | "warning";
+  className?: string;
+  onChange: (v: string) => void;
+  onMove: (from: HTMLInputElement, step: 1 | -1) => void;
+}) {
+  return (
+    <input
+      id={id}
+      data-col={col}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      value={value}
+      placeholder={placeholder}
+      aria-label={label}
+      aria-invalid={tone === "error" ? true : undefined}
+      aria-describedby={`${id}-note`}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          onMove(e.currentTarget, e.key === "ArrowUp" || (e.key === "Enter" && e.shiftKey) ? -1 : 1);
+        }
+      }}
+      className={cn(
+        // editable = a bordered field; in dark mode a recessed well (bg-background) with a lighter edge, so it never melts into the row
+        "h-10 w-full rounded-lg border border-border-strong bg-surface px-2.5 text-[17px] font-semibold tabular-nums text-foreground outline-none transition-colors dark:border-muted-foreground/60 dark:bg-background",
+        "placeholder:font-normal placeholder:text-muted-foreground/50 focus-visible:border-secondary focus-visible:ring-2 focus-visible:ring-ring/40",
+        tone === "error" && "border-danger bg-danger-soft",
+        tone === "warning" && "border-warning bg-warning-soft",
+        className,
+      )}
+    />
+  );
+}
+
+/** First reading ever of a meter: the old and the new value are both typed here, so a new building is one pass down the table. */
+function FirstCell({
+  row,
+  t,
+  cell,
+  old,
+  raw,
+  onOld,
+  onChange,
+  onMove,
+}: {
+  row: MeterTableRow;
+  t: UType;
+  cell: MeterCell;
+  old: string;
+  raw: string;
+  onOld: (v: string) => void;
+  onChange: (v: string) => void;
+  onMove: (from: HTMLInputElement, step: 1 | -1) => void;
+}) {
+  const c = checkDraft(raw, withOld(cell, old), t, row.occupied);
+  const id = `mt-${row.id}-${t}`;
+  const { label, unit } = UTILITY_LABEL[t];
+  const name = label.toLowerCase();
+  const badOld = Number.isNaN(parseReading(old)) || (raw.trim() !== "" && old.trim() === "");
+  return (
+    <div className="grid min-w-24 gap-1.5 sm:min-w-28">
+      <MeterInput id={`${id}-old`} col={`${t}-old`} value={old} placeholder="Số cũ" label={`Chỉ số ${name} cũ phòng ${row.code}`} tone={badOld ? "error" : undefined} onChange={onOld} onMove={onMove} />
+      <MeterInput id={id} col={t} value={raw} placeholder="Số mới" label={`Chỉ số ${name} mới phòng ${row.code}`} tone={c.error && !badOld ? "error" : undefined} onChange={onChange} onMove={onMove} />
+      <span id={`${id}-note`} className="-mt-1 block">
+        <span id={`${id}-old-note`}>
+          <Note anomaly={c.anomaly} error={c.error}>
+            {c.usage === null ? "Lần đầu ghi" : <>Dùng <strong className="font-semibold tabular-nums text-foreground">{fmt(c.usage)}</strong> {unit}</>}
+          </Note>
+        </span>
       </span>
     </div>
   );

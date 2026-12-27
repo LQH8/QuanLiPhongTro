@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { DEPOSIT_REFUND_METHODS, HANDOVER_KINDS, ROOM_ASSET_CONDITIONS } from "@smarthost/types";
 import { amountSchema, nonEmpty, optionalText, uuidSchema } from "./common";
+import { meterValuesSchema } from "./tenant";
 
 /** handover-files/{owner_id}/{report_id}/{uuid}.{ext} — the DB checks the owner and report segments too. */
 export const handoverPathSchema = z
@@ -31,6 +32,8 @@ export const saveHandoverSchema = z.object({
   kind: z.enum(HANDOVER_KINDS),
   items: z.array(handoverItemSchema).max(200, "Tối đa 200 thiết bị"),
   note: optionalText(2000),
+  /** starting meter values (move-in only); left out = keep what the draft has */
+  meters: meterValuesSchema.optional(),
 });
 export type SaveHandoverInput = z.input<typeof saveHandoverSchema>;
 

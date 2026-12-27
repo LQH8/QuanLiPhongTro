@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { VerifiedBadge } from "@/components/ui/seal";
 import { CreateContractDialog, CreateTenantDialog, InviteTenantDialog } from "@/components/forms/people-forms";
 import { CoTenantsButton, MoveOutButton, MoveOutProvider } from "@/components/owner/move-out";
+import { TransferButton, TransferProvider } from "@/components/owner/transfer-room";
 import { HandoverButton } from "@/components/owner/handover/handover-dialog";
 import { RenewContractDialog } from "@/components/forms/contract-renew-form";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -63,9 +64,12 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
   const freeTenants = tenants.filter((t) => !t.activeContractId);
   const canCreate = rooms.length > 0 && freeTenants.length > 0;
   // Keep the action discoverable: when preconditions are missing show it disabled with the reason (QA BUG-001).
+  const roomOptions = rooms.map((r) => ({ id: r.id, label: `${r.code} · ${r.buildingName}`, rent: r.base_rent_amount, deposit: r.deposit_amount }));
+  // old contract → the one its renter moved to (the deposit is there now)
+  const movedTo = new Map(stored.flatMap((c) => (c.transferred_from ? [[c.transferred_from, c] as const] : [])));
   const createBtn = canCreate ? (
     <CreateContractDialog
-      rooms={rooms.map((r) => ({ id: r.id, label: `${r.code} · ${r.buildingName}`, rent: r.base_rent_amount, deposit: r.deposit_amount }))}
+      rooms={roomOptions}
       tenants={freeTenants.map((t) => ({ id: t.id, name: t.full_name, phone: t.phone }))}
     />
   ) : (
@@ -74,6 +78,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
     </Button>
   );
   return (
+    <TransferProvider ownerId={ownerId} rooms={roomOptions}>
     <MoveOutProvider ownerId={ownerId}>
       <PageHeader title="Hợp đồng" actions={
           <>
@@ -238,7 +243,13 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                           />
                         ) : null}
                         {canManage ? <HandoverButton contractId={c.id} ownerId={ownerId} kind="move_in" label="Nhận phòng" /> : null}
+                        {canManage ? <TransferButton contractId={c.id} contractNo={c.contract_no} roomCode={c.roomCode} /> : null}
                         {canManage ? <MoveOutButton contractId={c.id} contractNo={c.contract_no} roomCode={c.roomCode} /> : null}
+                      </span>
+                    ) : movedTo.has(c.id) ? (
+                      <span className="flex flex-wrap items-center gap-2 text-[14px] text-muted-foreground-subtle">
+                        Đã chuyển sang phòng {movedTo.get(c.id)!.roomCode}, cọc chuyển theo
+                        <HandoverButton contractId={c.id} ownerId={ownerId} kind="move_out" label="Biên bản trả phòng" />
                       </span>
                     ) : c.status === "terminated" && canManage ? (
                       <HandoverButton contractId={c.id} ownerId={ownerId} kind="move_out" variant="soft" />
@@ -251,5 +262,6 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
         </Stagger>
       )}
     </MoveOutProvider>
+    </TransferProvider>
   );
 }

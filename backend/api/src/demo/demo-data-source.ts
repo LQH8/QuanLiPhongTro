@@ -755,6 +755,7 @@ export class DemoDataSource implements SmartHostDataSource {
         matchStatus: e.match_status,
         reason: e.error,
         accountLast4: e.account_number.slice(-4),
+        appliedInvoiceIds: this.d.payments.filter((p) => p.status === "confirmed" && p.webhook_event_id === e.id).map((p) => p.invoice_id),
       }));
   }
 

@@ -29,7 +29,7 @@ export async function moveOutExtraUsage(
   const contract = ct.data as RentalContract;
   try {
     const inMonth = (await loadHandovers(c, ownerId, period, addDays(addMonthsToPeriod(period, 1), -1))).filter((h) => h.room_id === contract.room_id);
-    const own = inMonth.filter((h) => h.contract_id === contractId);
+    const own = inMonth.filter((h) => h.contract_id === contractId && h.kind !== "move_in");
     if (own.length === 0) return ok([]);
 
     const invoices = (
@@ -69,8 +69,8 @@ export async function moveOutExtraUsage(
         usedBefore = Number(line.quantity);
       } else {
         // the month was invoiced without this meter: everything since the renter's starting value
-        const inbound = inMonth
-          .filter((x) => x.utility_type === type && x.contract_id !== contractId && x.read_on <= contract.start_date)
+        const inbound = inMonth.find((x) => x.utility_type === type && x.contract_id === contractId && x.kind === "move_in") ?? inMonth
+          .filter((x) => x.utility_type === type && x.kind !== "move_in" && x.contract_id !== contractId && x.read_on <= contract.start_date)
           .sort((a, b) => b.read_on.localeCompare(a.read_on))[0];
         const prev = readings.find((r) => r.utility_type === type && r.period !== period);
         const start = inbound?.reading_value ?? reading?.previous_value ?? prev?.current_value;

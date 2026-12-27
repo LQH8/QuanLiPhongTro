@@ -81,10 +81,10 @@ test("managers do not see the owner verification section", async ({ page }) => {
 test("signed-out invitation page links to register/login and comes back to /invitations", async ({ page }) => {
   await page.goto("/invitations");
   await expect(page.getByRole("heading", { name: /Bạn được mời dùng Homi/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Tạo tài khoản người thuê/ })).toHaveAttribute("href", "/register?as=TENANT&next=/invitations");
-  await expect(page.getByRole("link", { name: /Tạo tài khoản nhân viên/ })).toHaveAttribute("href", "/register?as=EMPLOYEE&next=/invitations");
+  await expect(page.getByRole("link", { name: /^Tôi là người thuê/ })).toHaveAttribute("href", "/register?as=TENANT&next=/invitations");
+  await expect(page.getByRole("link", { name: /^Tôi là nhân viên, quản lý/ })).toHaveAttribute("href", "/register?as=EMPLOYEE&next=/invitations");
 
-  await page.getByRole("link", { name: /Tạo tài khoản người thuê/ }).click();
+  await page.getByRole("link", { name: /^Tôi là người thuê/ }).click();
   await expect(page).toHaveURL(/\/register\?as=TENANT/);
   await expect(page.getByRole("radio", { name: /Người thuê/ })).toBeChecked();
   await expect(page.getByText(/tạo tài khoản để nhận lời mời/)).toBeVisible();

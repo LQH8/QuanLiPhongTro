@@ -64,6 +64,17 @@ export async function signInAction(input: unknown): Promise<ActionResult<{ redir
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error || !data.user) {
     await recordAuthEvent("login_failure", { email: parsed.data.email, metadata: { reason: error?.code ?? "invalid_credentials" } });
+    // Supabase answers this only after the password was right, so it tells a stranger nothing about the account.
+    if (error?.code === "email_not_confirmed") {
+      const { error: resendError } = await supabase.auth.resend({ type: "signup", email: parsed.data.email });
+      if (resendError) logger.warn("auth.confirmation_resend_failed", { code: resendError.code ?? resendError.name });
+      return fail(
+        "UNAUTHENTICATED",
+        resendError
+          ? "Email này chưa được xác nhận. Mở thư Homi đã gửi khi đăng ký (xem cả mục Spam) và bấm liên kết, hoặc thử lại sau vài phút."
+          : "Email này chưa được xác nhận. Homi vừa gửi lại thư xác nhận: mở hộp thư (xem cả mục Spam), bấm liên kết rồi đăng nhập lại.",
+      );
+    }
     return fail("UNAUTHENTICATED", "Email hoặc mật khẩu không đúng.");
   }
   await recordAuthEvent("login_success", { userId: data.user.id, email: parsed.data.email });

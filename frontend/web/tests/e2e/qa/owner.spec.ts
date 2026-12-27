@@ -104,6 +104,9 @@ test.describe("OWNER journey", () => {
     await expect(page.getByRole("button", { name: "Tạo hợp đồng" }).first()).toBeEnabled();
     await page.getByRole("button", { name: "Tạo hợp đồng" }).first().click();
     const dialog = page.getByRole("dialog");
+    // nothing is preselected: a wrong room or renter would be saved by one careless click
+    await expect(dialog.locator("#c-room")).toHaveValue("");
+    await dialog.locator("#c-room").selectOption({ index: 1 });
     await dialog.getByLabel("Ngày bắt đầu").fill("2026-12-10");
     await dialog.getByLabel("Ngày kết thúc").fill("2026-11-10");
     await dialog.getByRole("button", { name: "Tạo hợp đồng" }).click();

@@ -45,7 +45,7 @@ test("OWNER: edit an employee, withdraw an invitation, invite a manager without 
   await dialog.getByRole("checkbox", { checked: true }).uncheck();
   await dialog.getByRole("button", { name: "Lưu" }).click();
   await expect(dialog.getByText("Chọn ít nhất một khu trọ")).toBeVisible();
-  await dialog.getByLabel("Vai trò").selectOption("MANAGER");
+  await dialog.getByRole("radio", { name: "Quản lý" }).check();
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Lưu" }).click();
   await expect(page.getByText(DEMO_REFUSAL).last()).toBeVisible();

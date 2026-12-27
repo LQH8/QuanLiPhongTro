@@ -17,6 +17,8 @@ import { PortalShortcut, SeeAll } from "@/components/portal/portal-ui";
 import { CategoryTile } from "@/components/portal/category-tile";
 import { tenantContext } from "@/lib/page";
 import { getMyInvitations } from "@/lib/invitations";
+import { LandlordCard } from "@/components/portal/landlord-card";
+import { landlordContactsAction } from "@/lib/server/handover-actions";
 import { InvitationList } from "@/components/shared/invitation-list";
 import { isAiConfigured } from "@/lib/env";
 import type { InvoiceStatus } from "@smarthost/types";
@@ -35,11 +37,12 @@ function mostUrgentInvoice<T extends { status: InvoiceStatus; due_date: string |
 
 export default async function PortalHome() {
   const { user, ds } = await tenantContext();
-  const [home, payments, repairs, invoices] = await Promise.all([
+  const [home, payments, repairs, invoices, contacts] = await Promise.all([
     ds.getTenantHome(user.id),
     ds.listTenantPayments(user.id),
     ds.listTenantMaintenance(user.id),
     ds.listTenantInvoices(user.id),
+    landlordContactsAction(),
   ]);
   if (!home) {
     // Signed up as a renter but not linked yet: the owner's invitation (to this confirmed email) links the account.
@@ -186,6 +189,8 @@ export default async function PortalHome() {
           </Stagger>
         </nav>
       </div>
+
+      <LandlordCard contact={contacts.ok ? contacts.data.find((x) => x.contractId === home.contract?.id) : undefined} />
 
       {/* Assistant: a compact row below the shortcuts, and only when the assistant is actually configured. */}
       {aiOn ? (

@@ -3,7 +3,7 @@ import { CalendarClock, FileText, PiggyBank } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { CONTRACT_STATUS, currentRent, formatDate } from "@smarthost/shared";
-import { AppText, ChoiceChips, ContractPapersSection, ContractRequestsSection, EmptyState, HandoverSection, IconTile, InfoRow, MoneyText, Plate, ProgressFill, QueryView, Screen, SectionHeader, StatusBadge, VerifiedBadge } from "@/components";
+import { AppText, ChoiceChips, ContractPapersSection, ContractRequestsSection, EmptyState, HandoverSection, IconTile, InfoRow, LandlordSection, MoneyText, Plate, ProgressFill, QueryView, Screen, SectionHeader, StatusBadge, VerifiedBadge } from "@/components";
 import type { TenantContract } from "@smarthost/types";
 import { useContractPapers } from "@/hooks/use-contract-documents";
 import { useTenantContracts } from "@/hooks/use-tenant";
@@ -107,6 +107,8 @@ export default function ContractScreen() {
                   ) : null}
                 </Plate>
               ) : null}
+
+              <LandlordSection contractId={c.id} />
 
               <ContractRequestsSection contractId={c.id} living={living} />
 

@@ -142,7 +142,7 @@ type SignUpInput = z.input<typeof signUpSchema>;
  * final "Đăng nhập" step returns to the invitations so the person can accept. An invited employee signs up WITHOUT a
  * role (account type EMPLOYEE): MANAGER/STAFF is granted only by accepting the owner's invitation.
  */
-export function SignUpForm() {
+export function SignUpForm({ prefill }: { prefill?: { fullName: string; email: string } }) {
   const params = useSearchParams();
   const invited = invitedAs(params);
   const next = safeNextPath(params.get("next"));
@@ -151,7 +151,7 @@ export function SignUpForm() {
   const { form, onSubmit, pending, errorOf } = useActionForm<SignUpInput, { needsConfirmation: boolean }>(signUpSchema, signUpAction, {
     successMessage: "Đã tạo tài khoản",
     onSuccess: setDone,
-    defaultValues: { accountType: invited ?? "OWNER" },
+    defaultValues: { accountType: invited ?? "OWNER", ...prefill },
   });
   if (done) {
     const after = invited ? "rồi quay lại đăng nhập để nhận lời mời." : "rồi quay lại đăng nhập.";
@@ -209,6 +209,14 @@ export function SignUpForm() {
               </label>
             ))}
           </div>
+          {invited ? null : (
+            <p className="mt-2 text-[14px] text-muted-foreground-subtle">
+              Được chủ nhà mời làm nhân viên hoặc quản lý?{" "}
+              <Link href="/register?as=EMPLOYEE&next=/invitations" className="inline-flex min-h-11 items-center font-bold text-secondary hover:underline">
+                Đăng ký tại đây
+              </Link>
+            </p>
+          )}
         </fieldset>
       )}
       <FormField id="su-name" label="Họ và tên" required error={errorOf("fullName")}>

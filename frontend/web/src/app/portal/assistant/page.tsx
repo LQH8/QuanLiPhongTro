@@ -25,7 +25,7 @@ export default async function PortalAssistantPage() {
         <AiChat audience="tenant" suggestions={SUGGESTIONS} />
       ) : (
         <Card>
-          <EmptyState icon={Sparkles} title="Trợ lý chưa được bật" description="Chủ nhà hoặc quản trị viên cần cấu hình trợ lý. Bạn quay lại sau nhé." />
+          <EmptyState icon={Sparkles} title="Trợ lý chưa được bật" description="Bạn cần hỏi gì thì nhắn chủ nhà ở mục Tin nhắn nhé." />
         </Card>
       )}
     </>

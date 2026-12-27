@@ -212,6 +212,8 @@ export interface RentalContract extends OwnedRow {
   payment_method: RentPaymentMethod;
   /** Set only when the owner and the primary renter have signed the contract document (no longer at creation). */
   signed_at: ISODateTime | null;
+  /** the contract this one continues after a room change; its deposit moved here (20270105000100) */
+  transferred_from?: UUID | null;
   terminated_at: ISODateTime | null;
   termination_reason: string | null;
   /** 20261228000200 — null on contracts ended before typed termination */
@@ -346,6 +348,8 @@ export interface MeterHandover {
   contract_id: UUID;
   room_id: UUID;
   utility_type: UtilityType;
+  /** 'move_in' = the value the renter starts from (20270105000100); absent on an older database = 'move_out' */
+  kind?: HandoverKind;
   reading_value: number;
   read_on: ISODate;
   recorded_by: UUID | null;
@@ -396,6 +400,8 @@ export interface HandoverReport {
   /** handover-files/{owner_id}/{report_id}/{uuid}.png */
   tenant_signature_path: string | null;
   owner_signature_path: string | null;
+  /** starting meter values of a move-in report; written to meter_handovers when it is signed (20270105000100) */
+  meter_values?: Array<{ utility_type: UtilityType; value: number }>;
   created_by: UUID | null;
   completed_by: UUID | null;
   completed_at: ISODateTime | null;

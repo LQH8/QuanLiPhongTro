@@ -21,6 +21,7 @@ import { guardedAction, requireOwnerId } from "./action";
 export type HandoverBundle = mutations.HandoverBundle;
 export type HandoverReportView = mutations.HandoverReportView;
 export type TenantHandover = mutations.TenantHandover;
+export type LandlordContact = mutations.LandlordContact;
 
 const PATHS = ["/dashboard/contracts", "/dashboard/invoices", "/dashboard/payments", "/dashboard/rooms", "/dashboard"];
 const revalidate = <T,>(r: ActionResult<T>): ActionResult<T> => {
@@ -58,7 +59,10 @@ export async function handoverBundleAction(input: unknown): Promise<ActionResult
         status: contract.status,
         depositAmount: contract.deposit_amount,
         primaryTenantName: contract.primaryTenantName,
+        startDate: contract.start_date,
+        transferredTo: null,
       },
+      roomMeters: {},
       assets: room?.assets ?? [],
       moveIn: null,
       moveOut: null,
@@ -111,6 +115,17 @@ export async function handoverFileUrlsAction(input: unknown): Promise<ActionResu
   const out: Record<string, string> = {};
   for (const s of signed.data ?? []) if (s.path && s.signedUrl && !s.error) out[s.path] = s.signedUrl;
   return ok(out);
+}
+
+/** Renter portal: who to call about each of the renter's own contracts (the DB returns nobody else's). */
+export async function landlordContactsAction(): Promise<ActionResult<LandlordContact[]>> {
+  const user = await getSessionUser();
+  if (!user) return fail("UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  if (!user.roles.includes("TENANT")) return fail("FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
+  if (isDemoMode()) return ok([]);
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return fail("NOT_CONFIGURED", "Hệ thống chưa kết nối cơ sở dữ liệu.");
+  return mutations.landlordContacts(supabase);
 }
 
 /** Renter portal: the reports and settlement of the renter's own contracts (RLS). */

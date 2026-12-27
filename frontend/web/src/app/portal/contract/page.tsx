@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarClock, CalendarDays, ClipboardCheck, FileSignature, HandCoins, Home, Printer, ReceiptText, ScrollText } from "lucide-react";
-import { addDays, CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, CONTRACT_STATUS, currentRent, formatDate, formatRelative, formatVND, todayVN } from "@smarthost/shared";
+import { addDays, CONTRACT_REQUEST_STATUS, CONTRACT_REQUEST_TYPE_LABEL, CONTRACT_STATUS, currentRent, extendEndDate, formatDate, formatRelative, formatVND, meterValuesText, todayVN } from "@smarthost/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { VerifiedBadge } from "@/components/ui/seal";
@@ -9,9 +9,10 @@ import { EmptyState } from "@/components/ui/states";
 import { ContractDaysLeft, ContractTimeline } from "@/components/owner/contract-timeline";
 import { FactTile, PortalTitle, SectionTitle } from "@/components/portal/portal-ui";
 import { ContractRequestDialog } from "@/components/portal/contract-request-dialog";
+import { LandlordCard } from "@/components/portal/landlord-card";
 import { FilterChips } from "@/components/owner/filter-chips";
 import { sp, tenantContext, type SearchParams } from "@/lib/page";
-import { tenantHandoversAction } from "@/lib/server/handover-actions";
+import { landlordContactsAction, tenantHandoversAction } from "@/lib/server/handover-actions";
 import type { ContractDocumentView } from "@smarthost/types";
 import { contractDocumentsAction } from "@/lib/server/contract-doc-actions";
 import { ContractSignForm } from "@/components/portal/contract-sign-form";
@@ -25,7 +26,7 @@ export const metadata = { title: "Hợp đồng" };
 export default async function PortalContractPage({ searchParams }: { searchParams: SearchParams }) {
   const wanted = sp(await searchParams, "c");
   const { user, ds } = await tenantContext();
-  const [contracts, requests] = await Promise.all([ds.listTenantContracts(user.id), ds.listTenantContractRequests(user.id)]);
+  const [contracts, requests, contacts] = await Promise.all([ds.listTenantContracts(user.id), ds.listTenantContractRequests(user.id), landlordContactsAction()]);
   const c = contracts.find((x) => x.id === wanted) ?? contracts[0];
   if (!c) return <EmptyState icon={FileSignature} title="Chưa có hợp đồng" description="Khi chủ nhà tạo hợp đồng cho bạn, bạn sẽ xem được thời hạn và điều khoản ở đây." />;
   const living = c.status === "active" && !c.leftAt;
@@ -38,7 +39,7 @@ export default async function PortalContractPage({ searchParams }: { searchParam
   const mine = requests.filter((r) => r.contract_id === c.id);
   const pendingOf = (type: "renewal" | "move_out") => mine.some((r) => r.type === type && r.status === "pending");
   // Defaults: renewal → one year after the current end; move-out → the current end date (or notice_days ahead if sooner).
-  const renewalDefault = addDays(lapsed ? todayVN() : c.end_date, 365);
+  const renewalDefault = extendEndDate(lapsed ? todayVN() : c.end_date, 12);
   const notice = c.notice_days ?? 30;
   const moveOutDefault = c.daysUntilEnd > notice || lapsed ? addDays(todayVN(), notice) : c.end_date;
   return (
@@ -121,6 +122,8 @@ export default async function PortalContractPage({ searchParams }: { searchParam
           <FactTile icon={CalendarClock} tone="coral" label="Hạn đóng tiền" value={`${c.payment_due_days} ngày sau khi có hóa đơn`} />
         </div>
 
+        <LandlordCard contact={contacts.ok ? contacts.data.find((x) => x.contractId === c.id) : undefined} />
+
         {mine.length ? (
           <section aria-label="Yêu cầu đã gửi">
             <SectionTitle>Yêu cầu đã gửi</SectionTitle>
@@ -182,7 +185,7 @@ async function HandoverCard({ contractId }: { contractId: string }) {
       </CardHeader>
       <CardContent className="space-y-3 text-base">
         <ul className="space-y-1">
-          {h.moveIn ? <li>{line("Nhận phòng", h.moveIn.completed_at)} · {h.moveIn.items.length} thiết bị</li> : null}
+          {h.moveIn ? <li>{line("Nhận phòng", h.moveIn.completed_at)} · {h.moveIn.items.length} thiết bị{h.moveIn.meter_values?.length ? ` · ${meterValuesText(h.moveIn.meter_values)}` : ""}</li> : null}
           {h.moveOut ? <li>{line("Trả phòng", h.moveOut.completed_at)} · {h.moveOut.items.length} thiết bị</li> : null}
           {h.settlement ? (
             <li className="font-semibold">

@@ -30,24 +30,24 @@ function titleOf(i: InvitationCardItem) {
  * Pending invitations addressed to the signed-in person's confirmed email. "Nhận lời mời" accepts exactly ONE
  * (the DB re-checks email, expiry and status); on success the new role applies from the next request.
  */
-export function InvitationList({ items }: { items: InvitationCardItem[] }) {
+export function InvitationList({ items, ownerAccount = false }: { items: InvitationCardItem[]; /** signed in as a landlord: accepting a job changes the account */ ownerAccount?: boolean }) {
   return (
     <ul className="space-y-3" aria-label="Lời mời đang chờ">
       {items.map((i) => (
-        <InvitationCard key={i.invitationId} item={i} />
+        <InvitationCard key={i.invitationId} item={i} ownerAccount={ownerAccount} />
       ))}
     </ul>
   );
 }
 
 /** What accepting grants — shown in the confirm step before anything is written. */
-function consequenceOf(i: InvitationCardItem) {
-  return i.kind === "tenant"
-    ? "Bạn sẽ xem được phòng, hóa đơn và gửi yêu cầu sửa chữa."
-    : `Bạn sẽ có quyền ${ROLE_LABEL[i.role] ?? "Nhân viên"} trong khu trọ của chủ nhà này.`;
+function consequenceOf(i: InvitationCardItem, ownerAccount: boolean) {
+  if (i.kind === "tenant") return "Bạn sẽ xem được phòng, hóa đơn và gửi yêu cầu sửa chữa.";
+  const job = `Bạn sẽ có quyền ${ROLE_LABEL[i.role] ?? "Nhân viên"} trong khu trọ của chủ nhà này.`;
+  return ownerAccount ? `${job} Tài khoản chủ nhà của bạn chưa có dữ liệu nên sẽ chuyển thành tài khoản nhân viên.` : job;
 }
 
-function InvitationCard({ item }: { item: InvitationCardItem }) {
+function InvitationCard({ item, ownerAccount }: { item: InvitationCardItem; ownerAccount: boolean }) {
   const router = useRouter();
   const owner = item.ownerName || "chủ nhà";
   const accept = async () => {
@@ -72,7 +72,7 @@ function InvitationCard({ item }: { item: InvitationCardItem }) {
       <ConfirmDialog
         tone="primary"
         title={`Nhận lời mời của ${owner}?`}
-        description={`${consequenceOf(item)} Chỉ nhận nếu bạn biết chủ nhà này.`}
+        description={`${consequenceOf(item, ownerAccount)} Chỉ nhận nếu bạn biết chủ nhà này.`}
         confirmLabel="Nhận lời mời"
         onConfirm={accept}
         trigger={<Button className="sm:shrink-0">Nhận lời mời</Button>}

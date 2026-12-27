@@ -35,6 +35,8 @@ import { RemindButton } from "@/components/owner/remind-button";
 import { RoomChip } from "@/components/owner/room-chip";
 import { RoomMap, RoomMapLegend } from "@/components/owner/room-map";
 import { RoomSummary } from "@/components/owner/room-summary";
+import { InvitationList } from "@/components/shared/invitation-list";
+import { getMyInvitations } from "@/lib/invitations";
 import { ownerContext } from "@/lib/page";
 import { residenceDue } from "@/lib/residence";
 import { isBankMatched } from "@/lib/payments";
@@ -69,6 +71,8 @@ export default async function OwnerHomePage() {
     can(user.roles, "payment.record") ? ds.listPaymentMatchQueue(ownerId).catch(() => []) : Promise.resolve([]),
     can(user.roles, "contract.manage") ? ds.listContractRequests(ownerId, { status: "pending" }).catch(() => []) : Promise.resolve([]),
   ]);
+  // an invited employee who signed up as a landlord by mistake finds the invitation here
+  const jobs = o.totalRooms === 0 && user.roles.includes("OWNER") ? (await getMyInvitations()).filter((i) => i.kind === "employee") : [];
   const account = bankAccounts.find((a) => a.is_default) ?? bankAccounts[0];
   const bank: ReminderBankInfo | null = account
     ? { bankName: account.bank_name, bankCode: account.bank_code, accountNumber: account.account_number, accountName: account.account_name }
@@ -99,7 +103,8 @@ export default async function OwnerHomePage() {
   const recent = payments.filter((p) => p.status === "confirmed").slice(0, 4);
   const collected = o.monthRevenue.value;
   const expected = collected + o.outstandingAmount;
-  const pct = expected > 0 ? Math.round((collected / expected) * 100) : 100;
+  // nothing billed yet: no percentage to show ("100%" would claim everything was collected)
+  const pct = expected > 0 ? Math.round((collected / expected) * 100) : null;
   const occupancy = Math.round(o.occupancyRate * 100);
   const change = o.monthRevenue.change;
   const trend = o.revenueSeries.slice(-6);
@@ -117,7 +122,7 @@ export default async function OwnerHomePage() {
     { href: "/dashboard/contracts?status=expiring", label: "hợp đồng sắp hết hạn", count: o.expiringContracts, icon: CalendarClock, tone: "amber", done: "Không hợp đồng nào sắp hết", cap: "contract.manage" },
     { href: "/dashboard/tenants?status=residence", label: "người cần khai báo tạm trú", count: residence.unregistered.length + residence.expiring.length, icon: MapPinCheck, tone: "navy", done: "Đã khai báo tạm trú đủ", cap: "tenant.manage" },
     { href: "/dashboard/maintenance", label: "yêu cầu sửa chữa mới", count: newRepairs, icon: Wrench, tone: "sky", done: "Không có yêu cầu mới" },
-    { href: "/dashboard/rooms?status=vacant", label: "phòng đang trống", count: o.vacantRooms, icon: DoorOpen, tone: "teal", done: "Kín phòng" },
+    { href: "/dashboard/rooms?status=vacant", label: "phòng đang trống", count: o.vacantRooms, icon: DoorOpen, tone: "teal", done: o.totalRooms ? "Kín phòng" : "Chưa thêm phòng nào" },
   ];
   const tasks = allTasks.filter((t) => !t.cap || can(user.roles, t.cap));
   const pending = tasks.filter((t) => t.count > 0).length;
@@ -161,6 +166,13 @@ export default async function OwnerHomePage() {
           <EmptyState compact icon={DoorOpen} title="Chưa có phòng nào để làm việc" description="Nhờ chủ nhà phân công khu trọ cho bạn ở mục Nhân viên, hoặc thêm phòng trước." />
         </Card>
       ) : o.totalRooms === 0 ? (
+        <>
+        {jobs.length ? (
+          <section aria-labelledby="jobs-title" className="grid gap-2.5">
+            <h2 id="jobs-title" className="text-[17px] font-bold">Bạn được mời làm việc cho một chủ nhà</h2>
+            <InvitationList items={jobs} ownerAccount />
+          </section>
+        ) : null}
         <Card className="surface-tint flex flex-col gap-4 p-5 sm:flex-row sm:items-center" accent="brand">
           <IconTile icon={DoorOpen} tone="teal" size="lg" />
           <div className="min-w-0 flex-1">
@@ -173,6 +185,7 @@ export default async function OwnerHomePage() {
             </Link>
           </Button>
         </Card>
+        </>
       ) : can(user.roles, "ai.use") ? (
         <MorningBriefCard />
       ) : null}
@@ -199,9 +212,9 @@ export default async function OwnerHomePage() {
           <div className="relative mt-5">
             <div className="mb-2 flex justify-between text-[13px] font-semibold text-hero-muted">
               <span>Tiến độ thu {formatPeriod(period).toLowerCase()}</span>
-              <span className="tabular-nums text-hero-foreground">{pct}%</span>
+              <span className="tabular-nums text-hero-foreground">{pct === null ? "Chưa có khoản phải thu" : `${pct}%`}</span>
             </div>
-            <ProgressFill percent={pct} label={`Tiến độ thu ${formatPeriod(period).toLowerCase()}`} className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
+            <ProgressFill percent={pct ?? 0} label={`Tiến độ thu ${formatPeriod(period).toLowerCase()}`} className="h-3 bg-hero-foreground/15" barClassName="bg-brand-bright" />
           </div>
           <dl className="relative mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-hero-foreground/10 p-3 ring-1 ring-inset ring-hero-foreground/15 sm:grid-cols-3 sm:gap-4 sm:p-4">
             <div className="col-span-2 border-b border-hero-foreground/15 pb-3 sm:col-span-1 sm:border-0 sm:pb-0">

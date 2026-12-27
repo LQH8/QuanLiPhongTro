@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeDb } from "../testing/fake-supabase";
-import { addContractTenant, endContractTenant, moveOutInfo, settleMoveOut } from "./move-out";
+import { addContractTenant, endContractTenant, moveOutInfo, roomMeters, settleMoveOut, transferContract } from "./move-out";
 
 const C = "55555555-5555-4555-8555-555555555555";
 const T = "66666666-6666-4666-8666-666666666666";
@@ -90,5 +90,76 @@ describe("move-out settlement", () => {
       open: { count: 1, amount: 3_500_000 },
       occupants: [{ fullName: "Nguyễn An", isPrimary: true }],
     });
+  });
+});
+
+describe("moving to another room", () => {
+  const N = "77777777-7777-4777-8777-777777777777";
+  const ROOM2 = "88888888-8888-4888-8888-888888888888";
+  const input = {
+    contractId: C, newRoomId: ROOM2, movedOn: "2026-12-16", endDate: "2027-12-15", rentAmount: 3_500_000, depositAmount: 3_500_000,
+    finalReadings: [{ utilityType: "electricity" as const, value: 1250 }],
+    startReadings: [{ utilityType: "water" as const, value: 40 }],
+  };
+  const ready = (owner = "owner-a") => {
+    const db = new FakeDb();
+    seed(db);
+    db.rows("rooms").push({ id: ROOM2, owner_id: owner, property_id: "p1", code: "202" });
+    db.rpcHandlers.transfer_rental_contract = (args) => {
+      Object.assign(db.rows("rental_contracts")[0]!, { status: "terminated", end_date: "2026-12-15" });
+      db.rows("rental_contracts").push({ id: N, owner_id: "owner-a", room_id: args.p_new_room_id, contract_no: "HD-2", status: "active", start_date: args.p_moved_on });
+      return { data: N };
+    };
+    return db;
+  };
+
+  it("sends the move once, then bills the old room up to the day before", async () => {
+    const db = ready();
+    db.rpcHandlers.create_invoice_with_items = (args) => {
+      const total = (args.p_items as Array<{ amount: number }>).reduce((s, i) => s + i.amount, 0);
+      db.rows("invoices").push({ id: "inv-12", owner_id: "owner-a", contract_id: C, period: args.p_period, status: "draft", total_amount: total, paid_amount: 0 });
+      return { data: { created: true, invoice_id: "inv-12" } };
+    };
+    const r = await transferContract(db.client(), "owner-a", input);
+    expect(db.rpcCalls[0]).toEqual({
+      fn: "transfer_rental_contract",
+      args: {
+        p_contract_id: C, p_new_room_id: ROOM2, p_moved_on: "2026-12-16", p_end_date: "2027-12-15", p_rent_amount: 3_500_000, p_deposit_amount: 3_500_000,
+        p_final_readings: [{ utility_type: "electricity", value: 1250 }], p_start_readings: [{ utility_type: "water", value: 40 }],
+      },
+    });
+    expect(r.ok && r.data).toMatchObject({
+      newContractId: N, newContractNo: "HD-2", newRoomCode: "202", carriedDeposit: 3_000_000, extraDeposit: 500_000, oldError: null,
+      old: { finalInvoice: { id: "inv-12", totalAmount: 1_500_000 } },
+    });
+  });
+
+  it("a bill that fails is reported next to the finished move", async () => {
+    const db = ready();
+    const r = await transferContract(db.client(), "owner-a", input);
+    expect(r.ok && r.data.newContractId).toBe(N);
+    expect(r.ok && (r.data.oldError ?? r.data.old?.finalInvoiceError)).toBeTruthy();
+  });
+
+  it("refuses another landlord's room and explains database refusals", async () => {
+    const foreign = ready("owner-b");
+    const r = await transferContract(foreign.client(), "owner-a", input);
+    expect(!r.ok && r.error.code).toBe("NOT_FOUND");
+    expect(foreign.rpcCalls).toHaveLength(0);
+    const db = ready();
+    db.rpcHandlers.transfer_rental_contract = () => ({ error: { code: "P0001", message: "DEPOSIT_BELOW_CARRIED" } });
+    const low = await transferContract(db.client(), "owner-a", input);
+    expect(!low.ok && low.error.message).toMatch(/cọc/);
+  });
+
+  it("suggests what the new room's meters show, ignoring readings after the move-in day", async () => {
+    const db = ready();
+    db.rows("utility_readings").push(
+      { id: "a", owner_id: "owner-a", room_id: ROOM2, utility_type: "electricity", period: "2026-11-01", current_value: 900, meter_reset: false },
+      { id: "b", owner_id: "owner-a", room_id: ROOM2, utility_type: "electricity", period: "2026-12-01", current_value: 990, meter_reset: false },
+    );
+    db.rows("meter_handovers").push({ id: "h", owner_id: "owner-a", contract_id: "x", room_id: ROOM2, utility_type: "electricity", kind: "move_out", reading_value: 930, read_on: "2026-11-20", created_at: "2026-11-20" });
+    const r = await roomMeters(db.client(), "owner-a", { roomId: ROOM2, movedInOn: "2026-12-16" });
+    expect(r.ok && r.data).toEqual({ electricity: 930 });
   });
 });

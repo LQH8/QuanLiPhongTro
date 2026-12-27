@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { fail, mutations, ok } from "@smarthost/api-client";
-import { contractTenantChangeSchema, terminateContractSchema } from "@smarthost/schemas";
+import { contractTenantChangeSchema, terminateContractSchema, transferContractSchema } from "@smarthost/schemas";
 import { can, currentRent } from "@smarthost/shared";
 import type { ActionResult } from "@smarthost/types";
 import { getSessionUser } from "@/lib/auth/session";
@@ -18,6 +18,7 @@ import { guardedAction, requireOwnerId } from "./action";
 
 export type MoveOutInfo = mutations.MoveOutInfo;
 export type MoveOutResult = mutations.MoveOutResult;
+export type TransferResult = mutations.TransferResult;
 
 const PATHS = ["/dashboard/contracts", "/dashboard/rooms", "/dashboard/invoices", "/dashboard/tenants", "/dashboard"];
 const revalidate = <T,>(r: ActionResult<T>): ActionResult<T> => {
@@ -75,6 +76,25 @@ export async function settleMoveOutAction(input: unknown): Promise<ActionResult<
   );
 }
 
+export async function transferContractAction(input: unknown): Promise<ActionResult<TransferResult>> {
+  return guardedAction({ capability: "contract.manage", schema: transferContractSchema, input }, ({ user, supabase }, _raw, parsed) =>
+    mutations.transferContract(supabase, requireOwnerId(user), parsed).then(revalidate),
+  );
+}
+
+/** What the meters of a vacant room should show now (a suggestion for "Chuyển phòng"; read-only). */
+export async function roomMetersAction(input: unknown): Promise<ActionResult<Partial<Record<"electricity" | "water", number>>>> {
+  const user = await getSessionUser();
+  if (!user) return fail("UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  if (!can(user.roles, "contract.manage") || !user.ownerId) return fail("FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
+  const parsed = z.object({ roomId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return fail("VALIDATION_ERROR", "Phòng không hợp lệ.");
+  if (isDemoMode()) return ok(await demoRoomMeters(user.ownerId, parsed.data.roomId));
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return fail("NOT_CONFIGURED", "Hệ thống chưa kết nối cơ sở dữ liệu.");
+  return mutations.roomMeters(supabase, user.ownerId, parsed.data);
+}
+
 export async function addContractTenantAction(input: unknown): Promise<ActionResult<{ id: string }>> {
   return guardedAction({ capability: "contract.manage", schema: contractTenantChangeSchema, input }, ({ user, supabase }, _raw, parsed) =>
     mutations.addContractTenant(supabase, requireOwnerId(user), parsed).then(revalidate),
@@ -85,4 +105,15 @@ export async function endContractTenantAction(input: unknown): Promise<ActionRes
   return guardedAction({ capability: "contract.manage", schema: contractTenantChangeSchema, input }, ({ user, supabase }, _raw, parsed) =>
     mutations.endContractTenant(supabase, requireOwnerId(user), parsed).then(revalidate),
   );
+}
+
+async function demoRoomMeters(ownerId: string, roomId: string) {
+  const room = await (await getDataSource()).getRoom(ownerId, roomId);
+  const readings = [...(room?.recentReadings ?? [])].sort((a, b) => b.period.localeCompare(a.period));
+  const out: Partial<Record<"electricity" | "water", number>> = {};
+  for (const type of ["electricity", "water"] as const) {
+    const last = readings.find((r) => r.utility_type === type);
+    if (last) out[type] = Number(last.current_value);
+  }
+  return out;
 }

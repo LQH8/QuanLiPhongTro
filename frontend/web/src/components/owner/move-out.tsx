@@ -39,14 +39,15 @@ import {
   type MoveOutResult,
 } from "@/lib/server/contract-actions";
 
-type Meter = "electricity" | "water";
-const METER_LABEL: Record<Meter, { label: string; unit: string }> = {
+export type Meter = "electricity" | "water";
+export const METERS = ["electricity", "water"] as const;
+export const METER_LABEL: Record<Meter, { label: string; unit: string }> = {
   electricity: { label: "Chỉ số điện", unit: "kWh" },
   water: { label: "Chỉ số nước", unit: "m³" },
 };
 
 /** Loads the contract's settlement info; call `load()` when the dialog opens (and after a change). */
-function useContractInfo(contractId: string) {
+export function useContractInfo(contractId: string) {
   const [info, setInfo] = React.useState<MoveOutInfo | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const load = async () => {
@@ -59,13 +60,42 @@ function useContractInfo(contractId: string) {
   return { info, error, load };
 }
 
-function Loading({ label }: { label: string }) {
+export function ContractInfoLoading({ label }: { label: string }) {
   return (
     <div className="grid gap-2" aria-label={label}>
       <Skeleton className="h-4 w-11/12" />
       <Skeleton className="h-4 w-3/4" />
       <Skeleton className="mt-2 h-11 w-full" />
     </div>
+  );
+}
+
+/** Typed meter values → what the server takes. Empty = not read; problems go into `errors` under prefix + meter. */
+export function readMeters(values: Record<Meter, string>, lowest: (m: Meter) => number | undefined, errors: Record<string, string>, prefix = "") {
+  const out: Array<{ utilityType: Meter; value: number }> = [];
+  for (const m of METERS) {
+    const raw = values[m].trim().replace(",", ".");
+    if (!raw) continue;
+    const v = Number(raw);
+    const low = lowest(m);
+    if (!Number.isFinite(v) || v < 0) errors[prefix + m] = "Nhập số không âm";
+    else if (low !== undefined && v < low) errors[prefix + m] = `Không nhỏ hơn số đã chốt (${low})`;
+    else out.push({ utilityType: m, value: v });
+  }
+  return out;
+}
+
+export function lastReadingHint(last: MoveOutInfo["lastReadings"][Meter]): string {
+  if (!last) return "Chưa có chỉ số tháng trước";
+  return last.movedIn ? `Lúc nhận phòng: ${last.value}` : `Đã chốt tháng ${last.period.slice(5, 7)}/${last.period.slice(0, 4)}: ${last.value}`;
+}
+
+export function Warning({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex gap-2 rounded-xl bg-warning-soft/70 p-3 text-[14px]">
+      <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning-strong" aria-hidden />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -119,7 +149,7 @@ function MoveOutDialog({ target, ownerId, onClose }: { target: MoveOutTarget; ow
           ) : error ? (
             <p className="text-danger-strong">{error}</p>
           ) : !info ? (
-            <Loading label="Đang tải hợp đồng" />
+            <ContractInfoLoading label="Đang tải hợp đồng" />
           ) : (
             <MoveOutForm info={info} onSettled={setResult} />
           )}
@@ -146,16 +176,7 @@ function MoveOutForm({ info, onSettled }: { info: MoveOutInfo; onSettled: (r: Mo
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: Record<string, string> = {};
-    const finalReadings: Array<{ utilityType: Meter; value: number }> = [];
-    for (const m of ["electricity", "water"] as const) {
-      const raw = values[m].trim().replace(",", ".");
-      if (!raw) continue;
-      const v = Number(raw);
-      const last = info.lastReadings[m]?.value;
-      if (!Number.isFinite(v) || v < 0) next[m] = "Nhập số không âm";
-      else if (last !== undefined && v < last) next[m] = `Không nhỏ hơn chỉ số đã chốt (${last})`;
-      else finalReadings.push({ utilityType: m, value: v });
-    }
+    const finalReadings = readMeters(values, (m) => info.lastReadings[m]?.value, next);
     if (reason.trim().length < 5) next.reason = "Ghi lý do (ít nhất 5 ký tự)";
     if (!date) next.date = "Chọn ngày trả phòng";
     else if (date > today) next.date = "Ngày trả phòng chưa tới. Ghi nhận vào đúng ngày khách trả";
@@ -253,7 +274,7 @@ function MoveOutForm({ info, onSettled }: { info: MoveOutInfo; onSettled: (r: Mo
               id={`mo-${m}`}
               label={`${METER_LABEL[m].label} (${METER_LABEL[m].unit})`}
               error={errors[m]}
-              hint={last ? `Đã chốt tháng ${last.period.slice(5, 7)}/${last.period.slice(0, 4)}: ${last.value}` : "Chưa có chỉ số tháng trước"}
+              hint={lastReadingHint(last)}
             >
               <Input
                 type="number"
@@ -268,13 +289,10 @@ function MoveOutForm({ info, onSettled }: { info: MoveOutInfo; onSettled: (r: Mo
         })}
       </fieldset>
       {noMeters ? (
-        <p className="flex gap-2 rounded-xl bg-warning-soft/70 p-3 text-[14px]">
-          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning-strong" aria-hidden />
-          <span>
-            Không chốt đồng hồ thì hóa đơn cuối của khách này không có tiền điện nước. Số điện nước cả tháng sẽ tính cho người
-            thuê sau.
-          </span>
-        </p>
+        <Warning>
+          Không chốt đồng hồ thì hóa đơn cuối của khách này không có tiền điện nước. Số điện nước cả tháng sẽ tính cho người thuê
+          sau.
+        </Warning>
       ) : null}
 
       <FormField id="mo-reason" label="Lý do trả phòng" required error={errors.reason}>
@@ -423,7 +441,7 @@ export function CoTenantsButton({
             {error ? (
               <p className="text-danger-strong">{error}</p>
             ) : !info ? (
-              <Loading label="Đang tải danh sách người ở" />
+              <ContractInfoLoading label="Đang tải danh sách người ở" />
             ) : (
               <>
                 <ul className="grid gap-2">

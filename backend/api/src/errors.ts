@@ -37,7 +37,7 @@ export function fromPostgrestError(error: { code?: string; message?: string } | 
     INVITATION_NOT_FOUND: ["NOT_FOUND", "Lời mời không tồn tại, đã hết hạn hoặc không dành cho tài khoản này."],
     TENANT_ALREADY_LINKED: ["CONFLICT", "Người thuê này đã có tài khoản cổng thông tin."],
     INVITATION_STAFF_ACCOUNT: ["FORBIDDEN", "Tài khoản chủ nhà hoặc nhân viên không nhận được lời mời của người thuê. Hãy dùng email riêng của người thuê."],
-    INVITATION_OWNER_ACCOUNT: ["FORBIDDEN", "Tài khoản này đang là chủ nhà nên không nhận được việc nhân viên. Nhờ chủ nhà mời bằng một email khác của bạn."],
+    INVITATION_OWNER_ACCOUNT: ["FORBIDDEN", "Tài khoản này đang quản lý khu trọ của riêng bạn nên không nhận được việc nhân viên. Nhờ chủ nhà đổi lời mời sang một email khác của bạn."],
     INVALID_STATE: ["CONFLICT", "Dữ liệu đã thay đổi trạng thái, vui lòng tải lại."],
     INVALID_INPUT: ["VALIDATION_ERROR", "Dữ liệu không hợp lệ."],
     // owner operations (20261216000100 … 0400)
@@ -55,7 +55,7 @@ export function fromPostgrestError(error: { code?: string; message?: string } | 
     ROOM_ARCHIVED: ["CONFLICT", "Phòng đã ngừng sử dụng. Mở lại phòng trước khi tạo hợp đồng hoặc ghi chỉ số."],
     ROOM_ARCHIVE_MANAGED: ["FORBIDDEN", "Dùng nút Ngừng sử dụng / Mở lại phòng để đổi trạng thái này."],
     // move-out settlement + co-tenants (20261226000100)
-    READING_BELOW_PREVIOUS: ["VALIDATION_ERROR", "Chỉ số khi trả phòng nhỏ hơn chỉ số đã chốt tháng trước. Kiểm tra lại đồng hồ."],
+    READING_BELOW_PREVIOUS: ["VALIDATION_ERROR", "Chỉ số khi trả phòng nhỏ hơn số đã chốt trước đó hoặc số lúc nhận phòng. Kiểm tra lại đồng hồ."],
     TENANT_HAS_ACTIVE_CONTRACT: ["CONFLICT", "Người này đang ở trong một hợp đồng khác còn hiệu lực."],
     TENANT_ALREADY_ON_CONTRACT: ["CONFLICT", "Người này đã có trong hợp đồng."],
     TENANT_NOT_ON_CONTRACT: ["NOT_FOUND", "Người này không còn ở trong hợp đồng."],
@@ -96,6 +96,11 @@ export function fromPostgrestError(error: { code?: string; message?: string } | 
     SUPPLEMENTARY_DRAFT_EXISTS: ["CONFLICT", "Tháng này đang có một hóa đơn bổ sung nháp. Sửa, phát hành hoặc hủy hóa đơn đó trước."],
     SUPPLEMENTARY_METER_BILLED: ["CONFLICT", "Điện nước dùng thêm của tháng này đã nằm trong một hóa đơn bổ sung."],
     SUPPLEMENTARY_EXISTS: ["CONFLICT", "Tháng này có hóa đơn bổ sung thu tiền điện nước. Hủy hóa đơn bổ sung trước, rồi mới hủy hóa đơn tháng."],
+    // room transfer + starting meter values (20270105000100)
+    MOVE_IN_READING_LOW: ["VALIDATION_ERROR", "Số lúc nhận phòng nhỏ hơn số đã chốt trước đó của phòng. Nếu đã thay đồng hồ, để trống ô này và ghi ở mục Điện nước."],
+    DEPOSIT_TRANSFERRED: ["CONFLICT", "Tiền cọc đã chuyển sang hợp đồng phòng mới, sẽ quyết toán khi hợp đồng đó kết thúc."],
+    DEPOSIT_BELOW_CARRIED: ["VALIDATION_ERROR", "Tiền cọc phòng mới không được nhỏ hơn tiền cọc đang giữ. Muốn trả lại một phần thì làm Trả phòng."],
+    TRANSFER_DATE_INVALID: ["VALIDATION_ERROR", "Ngày chuyển phải từ ngày thứ ba của hợp đồng cũ đến hôm nay, và trước ngày kết thúc của cả hai hợp đồng."],
     BANK_ACCOUNT_TAKEN: ["CONFLICT", "Số tài khoản này đã được đăng ký trên Homi. Liên hệ hỗ trợ nếu đây là tài khoản của bạn."],
   };
   if (isSchemaMissing(error)) {

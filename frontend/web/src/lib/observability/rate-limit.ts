@@ -34,6 +34,7 @@ export const RATE_LIMITS = {
   webhookPerIp: { name: "webhook:ip", limit: 300, windowSeconds: 60 },
   // AI assistant: every request costs money → tight per-user and per-IP budgets.
   aiPerUser: { name: "ai:user", limit: 30, windowSeconds: 600 },
+  invitePerIp: { name: "invite:ip", limit: 60, windowSeconds: 600 },
   viewingPerIp: { name: "viewing:ip", limit: 10, windowSeconds: 3600 },
   aiPerIp: { name: "ai:ip", limit: 60, windowSeconds: 600 },
 } as const satisfies Record<string, RateLimitRule>;
