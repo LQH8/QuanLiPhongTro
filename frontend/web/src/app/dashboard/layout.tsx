@@ -22,7 +22,7 @@ async function OwnerShell({ children }: { children: React.ReactNode }) {
   const role = user.roles.find((r) => r === "OWNER" || r === "MANAGER" || r === "STAFF") ?? "OWNER";
   const here = user.workplaces?.find((w) => w.ownerId === user.ownerId);
   return (
-    <AppShell areaLabel="Quản lý nhà trọ" nav={nav} user={{ fullName: user.fullName, email: user.email, roleLabel: here ? `${ROLE_LABEL[role]} · ${here.ownerName}` : ROLE_LABEL[role] }} demo={isDemoMode()} notifications={notifications} switchTo={user.roles.includes("TENANT") ? { href: "/portal", label: "Sang cổng người thuê" } : undefined} workplaces={user.workplaces?.map((w) => ({ ownerId: w.ownerId, ownerName: w.ownerName, roleLabel: ROLE_LABEL[w.role], current: w.ownerId === user.ownerId, locked: w.locked }))}>
+    <AppShell areaLabel="Quản lý nhà trọ" nav={nav} user={{ fullName: user.fullName, email: user.email, roleLabel: here ? `${ROLE_LABEL[role]} · ${here.ownerName}` : ROLE_LABEL[role] }} demo={isDemoMode()} notifications={notifications} switchTo={user.roles.includes("TENANT") ? { href: "/portal", label: "Sang cổng người thuê" } : undefined} accountHref={role === "OWNER" ? "/dashboard/settings" : "/dashboard/account"} workplaces={user.workplaces?.map((w) => ({ ownerId: w.ownerId, ownerName: w.ownerName, roleLabel: ROLE_LABEL[w.role], current: w.ownerId === user.ownerId, locked: w.locked }))}>
       {children}
     </AppShell>
   );

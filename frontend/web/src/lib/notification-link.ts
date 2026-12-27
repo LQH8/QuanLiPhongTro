@@ -10,6 +10,9 @@ const DASHBOARD: Record<Exclude<NotificationScreen, "plan_requests">, string> = 
   tenants: "/dashboard/tenants",
   subscription: "/dashboard/subscription",
   payments: "/dashboard/payments",
+  employees: "/dashboard/employees",
+  my_account: "/dashboard/account",
+  utilities: "/dashboard/utilities",
 };
 
 /** The page a notification opens in this area, or null when there is nothing to open. */
@@ -19,6 +22,7 @@ export function notificationHref(area: ShellArea, n: { type: string; data?: unkn
   // written for platform admins only
   if (t.screen === "plan_requests") return area === "admin" ? "/admin/owners" : null;
   if (area === "admin") return null;
+  if (area === "dashboard" && t.screen === "utilities" && t.id) return `${DASHBOARD.utilities}?period=${t.id}`;
   if (area === "dashboard") return t.screen === "invoice" && t.id ? `${DASHBOARD.invoice}/${t.id}` : DASHBOARD[t.screen];
   if (t.screen === "invoice") return t.id ? `/portal/invoices/${t.id}` : "/portal/invoices";
   if (t.screen === "contract") return t.id ? `/portal/contract?c=${t.id}` : "/portal/contract";

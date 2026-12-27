@@ -79,7 +79,15 @@ function MaintenanceUpdateForm({ requestId, current, employees, onDone }: Update
         {errorOf("status") ? <p className="mt-1 text-[13px] text-danger-strong">{errorOf("status")}</p> : null}
       </fieldset>
       <FormField id="m-assignee" label="Người phụ trách" error={errorOf("assignedEmployeeId")}>
-        <Select {...r("assignedEmployeeId", { setValueAs: (v: string) => (v ? v : null) })}>
+        <Select
+          {...r("assignedEmployeeId", {
+            setValueAs: (v: string) => (v ? v : null),
+            // giving a new request to someone is what "Đã phân công" means
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+              if (e.target.value && !form.getValues("status")) form.setValue("status", "assigned", { shouldValidate: true });
+            },
+          })}
+        >
           <option value="">Chưa phân công</option>
           {people.map((e) => (
             <option key={e.id} value={e.id}>

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Building2, CalendarCheck, Check, ClipboardList, Lock, Mail, Minus, UserCog, Wrench } from "lucide-react";
+import { Building2, CalendarCheck, Check, ClipboardList, Lock, Mail, Minus, Phone, ScrollText, UserCog, Wrench } from "lucide-react";
 import { EMPLOYEE_STATUS, formatDate, ROLE_LABEL, ROLE_CAPABILITIES, type Capability } from "@smarthost/shared";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
@@ -58,7 +58,14 @@ export default async function EmployeesPage() {
       <PageHeader
         title="Nhân viên"
         eyebrow={employees.length ? `${employees.length} người${invited ? ` · ${invited} lời mời đang chờ` : ""}` : undefined}
-        actions={inviteBtn}
+        actions={
+          <>
+            <Link href="/dashboard/employees/activity" className={buttonVariants({ variant: "outline" })}>
+              <ScrollText aria-hidden /> Ai đã làm gì
+            </Link>
+            {inviteBtn}
+          </>
+        }
       />
       {full && properties.length ? (
         <p id="invite-limit" className="-mt-3 mb-4 text-[15px] text-muted-foreground-subtle">
@@ -98,6 +105,11 @@ export default async function EmployeesPage() {
                           <p className="flex items-center gap-1 truncate text-[13px] text-muted-foreground-subtle">
                             <Mail className="size-3.5 shrink-0" aria-hidden /> {e.email}
                           </p>
+                          {e.phone ? (
+                            <a href={`tel:${e.phone}`} className="inline-flex min-h-6 items-center gap-1 text-[13px] font-medium text-secondary hover:underline">
+                              <Phone className="size-3.5 shrink-0" aria-hidden /> {e.phone}
+                            </a>
+                          ) : null}
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +156,7 @@ export default async function EmployeesPage() {
                           ) : null}
                           <EditEmployeeDialog
                             properties={properties.map((p) => ({ id: p.id, name: p.name }))}
-                            employee={{ employeeId: e.id, fullName: e.full_name, phone: e.phone, role: e.role === "MANAGER" ? "MANAGER" : "STAFF", propertyIds: [...new Set(e.assignments.map((a) => a.propertyId))] }}
+                            employee={{ employeeId: e.id, fullName: e.full_name, phone: e.phone, role: e.role === "MANAGER" ? "MANAGER" : "STAFF", propertyIds: [...new Set(e.assignments.map((a) => a.propertyId))], joinedEmail: e.user_id ? e.email : undefined }}
                           />
                           {e.user_id === null && e.joined_at === null ? (
                             <CancelInviteButton employeeId={e.id} name={e.full_name} />

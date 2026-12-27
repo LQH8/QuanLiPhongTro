@@ -37,7 +37,12 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const inCategory = category ? all.filter((m) => m.category === category) : all;
   const requests = status ? inCategory.filter((m) => m.status === status) : inCategory;
   const photoUrls = await repairPhotoUrls(requests);
-  const activeEmployees = employees.filter((e) => e.status === "active").map((e) => ({ id: e.id, name: e.full_name }));
+  // only people who can see that room (the database refuses others): managers, and staff given its property
+  const propertyOf = new Map(rooms.map((r) => [r.id, r.property_id]));
+  const assignable = (roomId: string) =>
+    employees
+      .filter((e) => e.status === "active" && (e.role === "MANAGER" || e.assignments.some((a) => a.propertyId === propertyOf.get(roomId))))
+      .map((e) => ({ id: e.id, name: e.full_name }));
   const createBtn = canManage && rooms.length ? <CreateMaintenanceRequestDialog rooms={rooms.map((r) => ({ id: r.id, label: `${r.code} · ${r.buildingName}`, ownerId }))} /> : null;
   const href = (next: { status?: string; category?: string }) => {
     const p = new URLSearchParams();
@@ -148,7 +153,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                         </span>
                       ) : null}
                       <span className="inline-flex items-center gap-1">
-                        <Hammer className="size-4" aria-hidden /> {m.assigneeName ?? "Chưa giao"}
+                        <Hammer className="size-4" aria-hidden /> {m.assigneeName ?? (m.assigned_employee_id ? "Đã có người nhận" : "Chưa giao")}
                       </span>
                       {m.cost_amount ? <span className="font-semibold tabular-nums text-foreground">{formatVND(m.cost_amount)}</span> : null}
                     </span>
@@ -162,7 +167,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                           costAmount: m.cost_amount === null ? null : Number(m.cost_amount),
                           note: m.resolution_note ?? null,
                         }}
-                        employees={activeEmployees}
+                        employees={assignable(m.room_id)}
                       />
                     ) : null}
                   </div>

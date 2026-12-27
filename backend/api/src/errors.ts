@@ -37,6 +37,7 @@ export function fromPostgrestError(error: { code?: string; message?: string } | 
     INVITATION_NOT_FOUND: ["NOT_FOUND", "Lời mời không tồn tại, đã hết hạn hoặc không dành cho tài khoản này."],
     TENANT_ALREADY_LINKED: ["CONFLICT", "Người thuê này đã có tài khoản cổng thông tin."],
     INVITATION_STAFF_ACCOUNT: ["FORBIDDEN", "Tài khoản chủ nhà hoặc nhân viên không nhận được lời mời của người thuê. Hãy dùng email riêng của người thuê."],
+    EMPLOYEE_NOT_ASSIGNABLE: ["VALIDATION_ERROR", "Người này đang bị khóa hoặc không phụ trách khu của phòng này. Chọn người khác hoặc giao khu cho họ trước."],
     INVITATION_OWNER_ACCOUNT: ["FORBIDDEN", "Tài khoản này đang quản lý khu trọ của riêng bạn nên không nhận được việc nhân viên. Nhờ chủ nhà đổi lời mời sang một email khác của bạn."],
     INVALID_STATE: ["CONFLICT", "Dữ liệu đã thay đổi trạng thái, vui lòng tải lại."],
     INVALID_INPUT: ["VALIDATION_ERROR", "Dữ liệu không hợp lệ."],

@@ -261,6 +261,21 @@ export interface AuditLogListItem extends AuditLog {
   actorName: string | null;
 }
 
+/** One line of the landlord's activity page: who did what, in words. */
+export interface OwnerActivityItem {
+  id: number;
+  at: string;
+  text: string;
+  /** null = automatic (bank transfer matched, nightly job) */
+  actorId: UUID | null;
+  actorName: string;
+}
+export interface OwnerActivityPage {
+  items: OwnerActivityItem[];
+  /** pass as `before` for older rows; null = nothing older */
+  nextBefore: number | null;
+}
+
 /** Common list filters */
 export interface RoomFilters {
   propertyId?: UUID;

@@ -36,6 +36,7 @@ import type {
   Notification,
   OccupancyPoint,
   OwnerAccountListItem,
+  OwnerActivityPage,
   OwnerOverview,
   OwnerVerification,
   OwnerVerificationListItem,
@@ -71,7 +72,7 @@ import type {
   UtilityReadingListItem,
   UtilityType,
 } from "@smarthost/types";
-import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, displayInvoiceStatus, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
+import { ACTIVITY_ENTITIES, describeActivity, addDays, addMonthsToPeriod, calcConsumption, daysBetween, displayInvoiceStatus, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
 import { byId, countOf, DataSourceError, groupBy, many, manyAll, manyAllIn, maybeOne, num, PAGE_SIZE, searchKey, vnDayStart } from "./query";
 import { isSchemaMissing } from "../errors";
 import { baselineAfterMoveOut } from "../mutations/meter-split";
@@ -354,6 +355,11 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     const pMap = byId(properties);
     const tMap = byId(tenants);
     const eMap = byId(employees);
+    // STAFF read only their own employee row: ask for the names on the repairs they can see (older database → no names)
+    if (requests.some((m) => m.assigned_employee_id && !eMap.has(m.assigned_employee_id))) {
+      const { data } = await db.rpc("repair_assignees", { p_owner_id: ownerId });
+      for (const e of (data ?? []) as Array<Pick<Employee, "id" | "full_name">>) if (!eMap.has(e.id)) eMap.set(e.id, e);
+    }
     return requests.map((m) => {
       const room = rMap.get(m.room_id);
       return {
@@ -887,6 +893,60 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
           buildingName: a.building_id ? (bMap.get(a.building_id)?.name ?? null) : null,
         })),
       }));
+    },
+
+    async listOwnerActivity(ownerId, filters): Promise<OwnerActivityPage> {
+      const PAGE = 100;
+      let query = db
+        .from("audit_logs")
+        .select("id, actor_id, action, entity_type, entity_id, before, after, created_at")
+        .eq("owner_id", ownerId)
+        .in("entity_type", [...ACTIVITY_ENTITIES])
+        .order("id", { ascending: false })
+        .limit(PAGE);
+      if (filters?.actorId) query = query.eq("actor_id", filters.actorId);
+      if (filters?.before) query = query.lt("id", filters.before);
+      const logs = await many<Pick<AuditLog, "id" | "actor_id" | "action" | "entity_type" | "entity_id" | "before" | "after" | "created_at">>(query, "nhật ký");
+      if (logs.length === 0) return { items: [], nextBefore: null };
+      const idsOf = (key: string) => logs.map((l) => (l.after as Record<string, unknown> | null)?.[key]).filter((x): x is string => typeof x === "string");
+      const contractIds = logs.filter((l) => l.entity_type === "rental_contracts" && l.entity_id).map((l) => l.entity_id as string);
+      const actorIds = [...new Set(logs.map((l) => l.actor_id).filter((x): x is string => !!x))];
+      const [rooms, invoices, contracts, employees, tenants, me] = await Promise.all([
+        manyAll<Pick<Room, "id" | "code">>(() => db.from("rooms").select("id, code").eq("owner_id", ownerId).order("id"), "phòng"),
+        manyAllIn<Pick<Invoice, "id" | "invoice_no" | "room_id">>(
+          [...new Set(idsOf("invoice_id"))],
+          (chunk) => db.from("invoices").select("id, invoice_no, room_id").in("id", chunk).order("id"),
+          "hóa đơn",
+        ),
+        manyAllIn<Pick<RentalContract, "id" | "room_id">>([...new Set(contractIds)], (chunk) => db.from("rental_contracts").select("id, room_id").in("id", chunk).order("id"), "hợp đồng"),
+        manyAll<Pick<Employee, "id" | "user_id" | "full_name">>(() => db.from("employees").select("id, user_id, full_name").eq("owner_id", ownerId).order("id"), "nhân viên"),
+        manyAllIn<Pick<Tenant, "id" | "user_id" | "full_name">>(
+          actorIds,
+          (chunk) => db.from("tenants").select("id, user_id, full_name").eq("owner_id", ownerId).in("user_id", chunk).order("id"),
+          "người thuê",
+        ),
+        manyAllIn<Pick<Profile, "id" | "full_name">>([ownerId], (chunk) => db.from("profiles").select("id, full_name").in("id", chunk).order("id"), "hồ sơ"),
+      ]);
+      const names = new Map<string, string>();
+      for (const p of [...tenants, ...employees]) if (p.user_id) names.set(p.user_id, p.full_name);
+      for (const p of me) names.set(p.id, p.full_name);
+      const [rMap, iMap, cMap, eMap] = [byId(rooms), byId(invoices), byId(contracts), byId(employees)];
+      const look = {
+        room: (id: string) => rMap.get(id)?.code,
+        invoice: (id: string) => {
+          const inv = iMap.get(id);
+          return inv ? { no: inv.invoice_no, roomId: inv.room_id } : undefined;
+        },
+        employee: (id: string) => eMap.get(id)?.full_name,
+        contractRoom: (id: string) => cMap.get(id)?.room_id,
+      };
+      const items = logs.flatMap((l) => {
+        const text = describeActivity(l, look);
+        const byHomi = l.action.startsWith("account.") || l.action.startsWith("subscription.");
+        const actorName = !l.actor_id ? "Tự động" : byHomi ? "Quản trị Homi" : (names.get(l.actor_id) ?? "Người khác");
+        return text ? [{ id: l.id, at: l.created_at, text, actorId: l.actor_id, actorName }] : [];
+      });
+      return { items, nextBefore: logs.length === PAGE ? logs[logs.length - 1]!.id : null };
     },
 
     async listServices(ownerId) {

@@ -17,5 +17,10 @@ describe("notificationTarget", () => {
     expect(notificationTarget({ type: "invoice_issued", data: { invoiceId: "../admin" } })).toEqual({ screen: "invoice", id: null });
     expect(notificationTarget({ type: "maintenance_update", data: null })).toEqual({ screen: "maintenance", id: null });
     expect(notificationTarget({ type: "announcement", data: {} })).toBeNull();
+    expect(notificationTarget({ type: "employee_joined" })?.screen).toBe("employees");
+    expect(notificationTarget({ type: "employee_updated" })?.screen).toBe("my_account");
+    expect(notificationTarget({ type: "employee_locked" })).toBeNull();
+    expect(notificationTarget({ type: "readings_waiting" })?.screen).toBe("utilities");
+    expect(notificationTarget({ type: "maintenance_unassigned" })?.screen).toBe("maintenance");
   });
 });

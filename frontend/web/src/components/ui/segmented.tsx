@@ -22,6 +22,19 @@ export interface SegmentItem {
 const ACTIVE_TEXT = { default: "text-secondary-hover", coral: "text-on-strong", info: "text-on-strong", brand: "text-on-strong" } as const;
 const PILL = { default: "bg-surface shadow-card", coral: "bg-coral-strong", info: "bg-info-strong", brand: "bg-secondary" } as const;
 
+const COMPONENT_OBJECTS = new Set<unknown>([Symbol.for("react.forward_ref"), Symbol.for("react.memo")]);
+
+/**
+ * On a large page React sends a server element as a separate chunk: here it is then a lazy node, for which
+ * isValidElement() is false. So test for "is a component"; anything else is rendered as it is.
+ */
+function iconNode(icon: SegmentItem["icon"]): React.ReactNode {
+  if (typeof icon === "function" || COMPONENT_OBJECTS.has((icon as { $$typeof?: unknown } | undefined)?.$$typeof)) {
+    return React.createElement(icon as React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>, { className: "size-4", "aria-hidden": true });
+  }
+  return icon as React.ReactNode;
+}
+
 export function Segmented({
   items,
   value,
@@ -54,7 +67,7 @@ export function Segmented({
         );
         const content = (
           <>
-            {React.isValidElement(item.icon) ? item.icon : item.icon ? React.createElement(item.icon as React.ComponentType<{ className?: string }>, { className: "size-4", "aria-hidden": true } as { className?: string }) : null}
+            {iconNode(item.icon)}
             {item.label}
           </>
         );

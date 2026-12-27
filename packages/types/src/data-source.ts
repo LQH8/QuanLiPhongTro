@@ -18,6 +18,7 @@ import type {
   ContractListItem,
   ContractRequestListItem,
   EmployeeListItem,
+  OwnerActivityPage,
   ExpenseListItem,
   InvoiceDetail,
   InvoiceFilters,
@@ -83,6 +84,8 @@ export interface SmartHostDataSource {
     filters?: { status?: MaintenanceStatus },
   ): Promise<MaintenanceListItem[]>;
   listEmployees(ownerId: UUID): Promise<EmployeeListItem[]>;
+  /** Landlord only (RLS on audit_logs): newest first, optionally of one person. */
+  listOwnerActivity(ownerId: UUID, filters?: { actorId?: UUID; before?: number }): Promise<OwnerActivityPage>;
   listServices(ownerId: UUID): Promise<Service[]>;
   listBankAccounts(ownerId: UUID): Promise<BankAccount[]>;
   /** Live costs with `from` ≤ date ≤ `to`, newest first: typed ones + finished repairs that have a cost. */

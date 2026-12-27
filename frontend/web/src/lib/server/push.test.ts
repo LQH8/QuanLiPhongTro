@@ -33,11 +33,13 @@ describe("pushPayload", () => {
     expect(pushPayload(row("n1"))).toEqual({ title: "Có hóa đơn mới", body: "Hạn 05/01", url: `/portal/invoices/${INVOICE}`, tag: "n1" });
     expect(pushPayload(row("n2", { recipient_user_id: OWNER, type: "maintenance_reported", data: {} })).url).toBe("/dashboard/maintenance");
     expect(pushPayload(row("n3", { type: "maintenance_assigned", data: {} })).url).toBe("/dashboard/maintenance");
+    expect(pushPayload(row("n7", { type: "owner_payment_received", data: { invoiceId: INVOICE, side: "manage" } })).url).toBe(`/dashboard/invoices/${INVOICE}`);
     expect(pushPayload(row("n4", { type: "maintenance_update", data: {} })).url).toBe("/portal/maintenance");
   });
   it("falls back to a page that exists when there is nothing to open", () => {
     expect(pushPayload(row("n5", { type: "announcement", data: null })).url).toBe("/portal/notifications");
-    expect(pushPayload(row("n6", { type: "employee_updated", data: {} })).url).toBe("/dashboard");
+    expect(pushPayload(row("n6", { type: "employee_updated", data: {} })).url).toBe("/dashboard/account");
+    expect(pushPayload(row("n8", { type: "employee_unlocked", data: {} })).url).toBe("/dashboard");
   });
 });
 

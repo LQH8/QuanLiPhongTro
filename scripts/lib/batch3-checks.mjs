@@ -161,6 +161,10 @@ export async function runBatch3Checks(t) {
     assertEq(await one(`select count(*) from public.invitation_preview($1)`, [inv]), 0, "accepted link shows nothing");
     await asUser(owner);
   });
+  await check("price table: SePay matching is listed once, on the free plan the others include", async () => {
+    await asSuperuser();
+    assertEq(await one(`select string_agg(code, ',') from public.subscription_plans where 'Đối soát tự động qua SePay' = any (features)`), "free", "plans");
+  });
   await check("notifications write money one way", async () => {
     await asSuperuser();
     assertEq(await one(`select private.format_vnd(1500000)`), "1.500.000 ₫", "format");

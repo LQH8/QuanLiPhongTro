@@ -41,7 +41,7 @@ export function EmployeeLockButton({ employeeId, name, locked }: { employeeId: s
         </Button>
       }
       title={`Khóa tài khoản ${name}?`}
-      description="Nhân viên mất quyền xem và thao tác mọi dữ liệu của bạn ngay ở lần truy cập tiếp theo. Dữ liệu họ đã nhập được giữ nguyên; bạn có thể mở khóa lại bất cứ lúc nào."
+      description="Nhân viên mất quyền xem và thao tác mọi dữ liệu của bạn ngay ở lần truy cập tiếp theo. Việc sửa chữa họ đang giữ quay về “Chưa giao”. Dữ liệu họ đã nhập được giữ nguyên; bạn có thể mở khóa lại bất cứ lúc nào."
       confirmLabel="Khóa tài khoản"
       reasonLabel="Lý do khóa"
       minReason={3}

@@ -28,6 +28,10 @@ export const ownerProfileSchema = z.object({
 });
 export type OwnerProfileInput = z.input<typeof ownerProfileSchema>;
 
+/** A manager's or staff member's own details; every landlord they work for sees these (trigger profile_to_employees). */
+export const myProfileSchema = z.object({ fullName: nonEmpty("Họ tên", 120), phone: vnPhoneSchema });
+export type MyProfileInput = z.input<typeof myProfileSchema>;
+
 
 /** Phụ lục gia hạn (Luật Nhà ở 2023 Đ.170): new end date, optionally a new rent from a given day (default: day after the old end). */
 export const proposeAmendmentSchema = z.object({

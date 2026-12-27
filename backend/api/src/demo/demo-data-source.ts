@@ -4,6 +4,7 @@
  */
 import { expenseItems } from "../expense-items";
 import type {
+  OwnerActivityPage,
   ActivityItem,
   AuditLogListItem,
   BuildingWithStats,
@@ -59,6 +60,7 @@ import {
   todayVN,
 } from "@smarthost/shared";
 import type { PaymentMatchQueueItem, UtilityRate } from "@smarthost/types";
+import { describeActivity } from "@smarthost/shared";
 import { buildDemoDataset, DEMO_IDS, type DemoDataset } from "./dataset";
 
 const OPEN_INVOICE = new Set(["issued", "partially_paid", "overdue"]);
@@ -421,6 +423,27 @@ export class DemoDataSource implements SmartHostDataSource {
           .filter((a) => a.employee_id === e.id)
           .map((a) => ({ propertyId: a.property_id, propertyName: this.property(a.property_id)?.name ?? "", buildingName: a.building_id ? (this.building(a.building_id)?.name ?? null) : null })),
       }));
+  }
+
+  async listOwnerActivity(ownerId: string, filters?: { actorId?: string; before?: number }): Promise<OwnerActivityPage> {
+    const logs = this.d.auditLogs
+      .filter((l) => l.owner_id === ownerId && (!filters?.actorId || l.actor_id === filters.actorId) && (!filters?.before || l.id < filters.before))
+      .reverse();
+    const items = logs.flatMap((l) => {
+      // the sample rows carry an older action name and only the amount
+      const payment = this.d.payments.find((p) => p.id === l.entity_id);
+      const text = describeActivity(payment ? { ...l, action: "payments.insert", after: { ...payment } } : l, {
+        room: (id) => this.room(id)?.code,
+        invoice: (id) => {
+          const inv = this.d.invoices.find((i) => i.id === id);
+          return inv ? { no: inv.invoice_no, roomId: inv.room_id } : undefined;
+        },
+        employee: (id) => this.d.employees.find((e) => e.id === id)?.full_name,
+        contractRoom: (id) => this.d.contracts.find((c) => c.id === id)?.room_id,
+      });
+      return text ? [{ id: l.id, at: l.created_at, text, actorId: l.actor_id, actorName: this.d.profiles.find((p) => p.id === l.actor_id)?.full_name ?? "Tự động" }] : [];
+    });
+    return { items, nextBefore: null };
   }
 
   async listServices(ownerId: string): Promise<Service[]> {

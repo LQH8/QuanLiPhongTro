@@ -11,6 +11,7 @@ import { fail, mutations, ok } from "@smarthost/api-client";
 import {
   amendmentIdSchema,
   issueContractDocumentSchema,
+  myProfileSchema,
   ownerProfileSchema,
   paperSignatureSchema,
   proposeAmendmentSchema,
@@ -68,7 +69,16 @@ export async function recordPaperSignatureAction(input: unknown) {
 export async function updateOwnerProfileAction(input: unknown) {
   return guardedAction({ capability: (u) => u.roles.includes("OWNER"), schema: ownerProfileSchema, input }, async ({ user, supabase }, data) => {
     const r = await mutations.updateOwnerProfile(supabase, user.id, data);
-    if (r.ok) revalidatePath("/dashboard/settings");
+    if (r.ok) revalidatePath("/dashboard", "layout"); // the name is in the header too
+    return r;
+  });
+}
+
+/** A manager or staff member edits their own name / phone; the landlord's list follows (20270106000200). */
+export async function updateMyProfileAction(input: unknown) {
+  return guardedAction({ capability: (u) => u.roles.includes("MANAGER") || u.roles.includes("STAFF"), schema: myProfileSchema, input }, async ({ user, supabase }, data) => {
+    const r = await mutations.updateMyProfile(supabase, user.id, data);
+    if (r.ok) revalidatePath("/dashboard", "layout");
     return r;
   });
 }

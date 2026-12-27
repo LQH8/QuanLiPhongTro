@@ -13,7 +13,7 @@ import { guardedAction, requireOwnerId } from "./action";
 export async function setEmployeeLockedAction(input: unknown): Promise<ActionResult<{ status: string }>> {
   return guardedAction({ capability: "employee.manage", schema: employeeLockSchema, input }, async ({ user, supabase }, raw) => {
     const r = await mutations.setEmployeeLocked(supabase, requireOwnerId(user), raw);
-    if (r.ok) revalidatePath("/dashboard/employees");
+    if (r.ok) ["/dashboard/employees", "/dashboard/maintenance", "/dashboard"].forEach((p) => revalidatePath(p));
     return r;
   });
 }

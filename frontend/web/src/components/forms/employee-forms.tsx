@@ -24,7 +24,7 @@ type Property = { id: string; name: string };
 type Role = "STAFF" | "MANAGER";
 
 const ROLES: Array<{ value: Role; label: string; text: string; icon: typeof Wrench }> = [
-  { value: "STAFF", label: "Nhân viên", text: "Ghi điện nước, xử lý sửa chữa. Chỉ thấy khu bạn giao, không thấy tiền bạc.", icon: Wrench },
+  { value: "STAFF", label: "Nhân viên", text: "Ghi điện nước, xử lý sửa chữa. Chỉ thấy khu bạn giao. Xem được hóa đơn của khu đó, không thu tiền hay sửa hóa đơn.", icon: Wrench },
   { value: "MANAGER", label: "Quản lý", text: "Làm thay bạn ở mọi khu: khách thuê, hợp đồng, hóa đơn, thu tiền.", icon: ClipboardList },
 ];
 const roleName = (role: Role) => (role === "MANAGER" ? "quản lý" : "nhân viên");
@@ -275,6 +275,8 @@ export interface EmployeeEditValues {
   phone: string | null;
   role: Role;
   propertyIds: string[];
+  /** set once the person has their own account: name, phone and email then come from that account */
+  joinedEmail?: string;
 }
 
 export function EditEmployeeDialog({ employee, properties }: { employee: EmployeeEditValues; properties: Property[] }) {
@@ -294,21 +296,37 @@ export function EditEmployeeDialog({ employee, properties }: { employee: Employe
 }
 
 function EmployeeEditForm({ employee, properties, onDone }: { employee: EmployeeEditValues; properties: Property[]; onDone: () => void }) {
+  const { joinedEmail, ...values } = employee;
   const { form, onSubmit, pending, errorOf } = useActionForm<EmployeeUpdateInput, { id: string }>(employeeUpdateSchema, updateEmployeeAction, {
     successMessage: "Đã lưu nhân viên",
     onSuccess: onDone,
-    defaultValues: { ...employee, phone: employee.phone ?? undefined },
+    // a joined person's phone is not sent: the database keeps the one from their account
+    defaultValues: { ...values, phone: joinedEmail ? undefined : (employee.phone ?? undefined) },
   });
   const r = form.register;
   const role = useWatch({ control: form.control, name: "role" });
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
-      <FormField id="ee-name" label="Họ và tên" required error={errorOf("fullName")}>
-        <Input {...r("fullName")} />
-      </FormField>
-      <FormField id="ee-phone" label="Số điện thoại" error={errorOf("phone")}>
-        <Input {...r("phone", { setValueAs: (v: string | undefined) => (v ? v : undefined) })} inputMode="tel" />
-      </FormField>
+      {joinedEmail ? (
+        <div className="rounded-2xl bg-surface-muted p-4 text-[15px] sm:col-span-2">
+          <p className="font-semibold">{employee.fullName}</p>
+          <p className="[overflow-wrap:anywhere]">
+            {employee.phone ?? "Chưa có số điện thoại"}, {joinedEmail}
+          </p>
+          <p className="mt-1.5 text-[14px] text-muted-foreground-subtle">
+            Người này tự sửa tên và số điện thoại ở mục Tài khoản của tôi. Sửa xong, thông tin ở đây tự đổi theo.
+          </p>
+        </div>
+      ) : (
+        <>
+          <FormField id="ee-name" label="Họ và tên" required error={errorOf("fullName")}>
+            <Input {...r("fullName")} />
+          </FormField>
+          <FormField id="ee-phone" label="Số điện thoại" error={errorOf("phone")}>
+            <Input {...r("phone", { setValueAs: (v: string | undefined) => (v ? v : undefined) })} inputMode="tel" />
+          </FormField>
+        </>
+      )}
       <RoleChoice register={r} />
       <PropertyChoice role={role} properties={properties} register={r} error={errorOf("propertyIds")} />
       <div className="sm:col-span-2">

@@ -38,8 +38,13 @@ test("STAFF: invoice, renters and room pages stay honest about what they cannot 
 test("OWNER: edit an employee, withdraw an invitation, invite a manager without choosing properties", async ({ page }) => {
   await loginAs(page, "OWNER");
   await page.goto("/dashboard/employees");
-  await page.getByRole("button", { name: "Sửa Phạm Văn Tâm" }).click();
   const dialog = page.getByRole("dialog");
+  // this person has an account: name and phone come from there
+  await page.getByRole("button", { name: "Sửa Lê Quốc Hưng" }).click();
+  await expect(dialog.getByText("Người này tự sửa tên và số điện thoại")).toBeVisible();
+  await expect(dialog.getByLabel("Họ và tên")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await page.getByRole("button", { name: "Sửa Phạm Văn Tâm" }).click();
   await expect(dialog.getByLabel("Họ và tên")).toHaveValue("Phạm Văn Tâm");
   await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(1);
   await dialog.getByRole("checkbox", { checked: true }).uncheck();
@@ -52,6 +57,24 @@ test("OWNER: edit an employee, withdraw an invitation, invite a manager without 
   await dialog.getByRole("button", { name: "Hủy" }).click();
   await page.getByRole("button", { name: "Hủy lời mời Võ Ngọc Mai" }).click();
   await expect(page.getByRole("dialog", { name: /Hủy lời mời Võ Ngọc Mai/ })).toBeVisible();
+});
+
+test("MANAGER: sees and edits their own details; the landlord goes to Cài đặt instead", async ({ page }) => {
+  await loginAs(page, "MANAGER");
+  await page.getByRole("button", { name: /menu tài khoản/ }).click();
+  await page.getByRole("menuitem", { name: "Tài khoản của tôi" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/account$/);
+  await expectHealthyPage(page);
+  await expect(page.getByLabel("Họ và tên")).toHaveValue("Lê Quốc Hưng");
+  await page.getByLabel("Số điện thoại").fill("12");
+  await page.getByRole("button", { name: "Lưu thông tin" }).click();
+  await expect(page.getByLabel("Số điện thoại")).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Số điện thoại").fill("0912345678");
+  await page.getByRole("button", { name: "Lưu thông tin" }).click();
+  await expect(page.getByText(DEMO_REFUSAL).last()).toBeVisible();
+  await loginAs(page, "OWNER");
+  await page.goto("/dashboard/account");
+  await expect(page).toHaveURL(/\/dashboard\/settings$/);
 });
 
 test("OWNER: rates, services and bank account can be edited from Cài đặt", async ({ page }) => {
@@ -78,4 +101,20 @@ test("OWNER: services of one room open with the current choice", async ({ page }
   await expect(dialog.getByRole("checkbox", { checked: true }).first()).toBeVisible();
   await dialog.getByRole("button", { name: "Lưu dịch vụ" }).click();
   await expect(page.getByText(DEMO_REFUSAL).last()).toBeVisible();
+});
+
+test("OWNER reads who did what; staff cannot open the page", async ({ page }) => {
+  const errors = trackErrors(page);
+  await loginAs(page, "OWNER");
+  await page.goto("/dashboard/employees");
+  await page.getByRole("link", { name: "Ai đã làm gì" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ai đã làm gì" })).toBeVisible();
+  await expect(page.getByText(/^Ghi nhận .*cho hóa đơn HD/).first()).toBeVisible();
+  await expectHealthyPage(page);
+  await page.getByRole("navigation", { name: "Lọc theo người" }).getByRole("link", { name: "Lê Quốc Hưng" }).click();
+  await expect(page.getByText("Chưa có việc nào")).toBeVisible();
+  expect(errors).toEqual([]);
+  await asStaff(page);
+  await page.goto("/dashboard/employees/activity");
+  await expect(page).toHaveURL(/forbidden=1$/);
 });

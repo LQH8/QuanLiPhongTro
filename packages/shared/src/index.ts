@@ -20,5 +20,6 @@ export * from "./meter-photo";
 export * from "./maintenance-photo";
 export * from "./room-photo";
 export * from "./notification-target";
+export * from "./activity";
 export * from "./legal";
 export * from "./contract-document";

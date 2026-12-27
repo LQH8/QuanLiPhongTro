@@ -23,6 +23,7 @@ import { markNotificationReadAction } from "@/lib/server/portal-actions";
 import { PushToggle } from "@/components/shared/push-toggle";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { NavItem } from "./nav";
+import { LiveRefresh } from "./live-refresh";
 import { Logo } from "./logo";
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -51,6 +52,8 @@ interface ShellProps {
   notificationsHref?: string;
   /** the other area of someone who is both staff and renter */
   switchTo?: { href: string; label: string };
+  /** where this person edits their own details */
+  accountHref?: string;
   /** employee of several landlords: where they can work */
   workplaces?: Array<{ ownerId: string; ownerName: string; roleLabel: string; current: boolean; locked: boolean }>;
   children: React.ReactNode;
@@ -210,7 +213,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
   );
 }
 
-function AccountMenu({ user, switchTo, workplaces }: Pick<ShellProps, "user" | "switchTo" | "workplaces">) {
+function AccountMenu({ user, switchTo, workplaces, accountHref }: Pick<ShellProps, "user" | "switchTo" | "workplaces" | "accountHref">) {
   // Called from onSelect, not from a <form> inside the item: choosing an item closes the menu, which removes the form
   // before the browser submits it (a mouse click then did nothing).
   const [pending, start] = React.useTransition();
@@ -251,6 +254,13 @@ function AccountMenu({ user, switchTo, workplaces }: Pick<ShellProps, "user" | "
             ))}
             <DropdownMenuSeparator />
           </>
+        ) : null}
+        {accountHref ? (
+          <DropdownMenuItem asChild>
+            <Link href={accountHref}>
+              <UserRound /> Tài khoản của tôi
+            </Link>
+          </DropdownMenuItem>
         ) : null}
         {switchTo ? (
           <DropdownMenuItem asChild>
@@ -411,7 +421,7 @@ function BottomTabs({ areaLabel, nav }: { areaLabel: string; nav: NavItem[] }) {
 
 // ───────────────────────── shell ─────────────────────────
 
-export function AppShell({ areaLabel, nav, user, demo, notifications = [], notificationsHref, switchTo, workplaces, children }: ShellProps) {
+export function AppShell({ areaLabel, nav, user, demo, notifications = [], notificationsHref, switchTo, workplaces, accountHref, children }: ShellProps) {
   const [preview, setPreview] = React.useState<Preview>("none");
   const pathname = usePathname();
   const current = nav.find((i) => isActive(pathname, i.href, nav[0]?.href ?? "/"));
@@ -421,7 +431,7 @@ export function AppShell({ areaLabel, nav, user, demo, notifications = [], notif
         <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:left-2 focus:top-2">
           Bỏ qua điều hướng
         </a>
-        {demo ? <DemoBanner withPreview /> : null}
+        {demo ? <DemoBanner withPreview /> : <LiveRefresh />}
         <SideNav areaLabel={areaLabel} nav={nav} demo={demo} />
         <div className="lg:pl-[256px]">
           <header className={cn("surface-glass sticky z-20 border-b", demo ? "top-9" : "top-0")}>
@@ -433,7 +443,7 @@ export function AppShell({ areaLabel, nav, user, demo, notifications = [], notif
               <div className="ml-auto flex items-center gap-1">
                 <NotificationBell items={notifications} href={notificationsHref} />
                 <ThemeToggle />
-                <AccountMenu user={user} switchTo={switchTo} workplaces={workplaces} />
+                <AccountMenu user={user} switchTo={switchTo} workplaces={workplaces} accountHref={accountHref} />
               </div>
             </div>
           </header>

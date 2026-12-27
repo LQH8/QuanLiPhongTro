@@ -6,6 +6,7 @@
  *  - signContractDocument     sign_contract_document: landlord in app / renter in the portal.
  *  - recordPaperSignature     record_paper_signature: the printed copy was signed (optional scan).
  *  - updateOwnerProfile       the landlord's name / phone / address printed on contracts.
+ *  - updateMyProfile          a manager's or staff member's own name / phone.
  * `ownerId` always comes from the server session; writes are SECURITY DEFINER functions that re-check access.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -19,10 +20,12 @@ import type {
 } from "@smarthost/types";
 import {
   issueContractDocumentSchema,
+  myProfileSchema,
   ownerProfileSchema,
   paperSignatureSchema,
   signContractDocumentSchema,
   type IssueContractDocumentInput,
+  type MyProfileInput,
   type OwnerProfileInput,
   type PaperSignatureInput,
   type SignContractDocumentInput,
@@ -256,6 +259,14 @@ export async function recordPaperSignature(c: Client, ownerId: string, input: Pa
   });
   if (r.error) return dbFail(r.error);
   return ok({ id: String(r.data) });
+}
+
+export async function updateMyProfile(c: Client, userId: string, input: MyProfileInput): Promise<ActionResult<Id>> {
+  const p = myProfileSchema.safeParse(input);
+  if (!p.success) return validationFail(p.error.issues);
+  const r = await c.from("profiles").update({ full_name: p.data.fullName, phone: p.data.phone }).eq("id", userId).select("id").single();
+  if (r.error) return dbFail(r.error);
+  return ok({ id: String((r.data as Row).id) });
 }
 
 export async function updateOwnerProfile(c: Client, userId: string, input: OwnerProfileInput): Promise<ActionResult<Id>> {

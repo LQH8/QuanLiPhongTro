@@ -275,7 +275,8 @@ export async function inviteEmployeeAction(input: unknown): Promise<ActionResult
 
 export async function updateEmployeeAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "employee.manage", schema: employeeUpdateSchema, input }, ({ user, supabase }, raw) =>
-    mutations.updateEmployee(supabase, requireOwnerId(user), raw).then(done(["/dashboard/employees"])),
+    // the repair pages show who is assigned
+    mutations.updateEmployee(supabase, requireOwnerId(user), raw).then(done(["/dashboard/employees", "/dashboard/maintenance", "/dashboard"])),
   );
 }
 
