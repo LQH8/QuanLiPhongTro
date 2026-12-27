@@ -45,7 +45,7 @@ export function pushConfig(): PushConfig | null {
 export function pushPayload(n: Omit<PushRow, "devices">): PushPayload {
   // private.notify marks the copies managers and staff receive
   const manage = (n.data as { side?: unknown } | null)?.side === "manage";
-  const area = n.type.startsWith("plan_change") ? "admin" : manage || n.owner_id === n.recipient_user_id || n.type.startsWith("employee") || n.type === "maintenance_assigned" ? "dashboard" : "portal";
+  const area = n.type.startsWith("plan_change") || n.type === "verification_submitted" ? "admin" : manage || n.owner_id === n.recipient_user_id || n.type.startsWith("employee") || n.type === "maintenance_assigned" ? "dashboard" : "portal";
   return {
     title: n.title.slice(0, 120),
     body: n.body.slice(0, 400),

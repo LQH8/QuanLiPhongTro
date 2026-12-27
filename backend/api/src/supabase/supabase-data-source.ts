@@ -13,7 +13,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   ActivityItem,
   AuditLog,
+  AppRole,
   AuditLogListItem,
+  AuditLogPage,
   BankAccount,
   Building,
   BuildingWithStats,
@@ -22,6 +24,7 @@ import type {
   ContractTenant,
   Employee,
   EmployeeAssignment,
+  EmployeeAccountListItem,
   EmployeeListItem,
   Expense,
   Floor,
@@ -1243,24 +1246,32 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       }));
     },
 
-    async listAuditLogs(filters?: { limit?: number }): Promise<AuditLogListItem[]> {
+    async listAuditLogs(filters?: { limit?: number; before?: number; platformOnly?: boolean }): Promise<AuditLogPage> {
       const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 200);
-      const logs = await many<AuditLog>(db.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(limit), "nhật ký");
-      const actorIds = [...new Set(logs.map((l) => l.actor_id).filter((x): x is string => !!x))];
-      const [profiles, employees] = actorIds.length
-        ? await Promise.all([
-            manyAllIn<Pick<Profile, "id" | "full_name">>(actorIds, (chunk) => db.from("profiles").select("id, full_name").in("id", chunk).order("id"), "hồ sơ"),
-            manyAllIn<Pick<Employee, "user_id" | "full_name">>(
-              actorIds,
-              (chunk) => db.from("employees").select("user_id, full_name").in("user_id", chunk).order("id"),
-              "nhân viên",
-            ),
-          ])
-        : [[], []];
-      const names = new Map<string, string>();
-      for (const e of employees) if (e.user_id) names.set(e.user_id, e.full_name);
-      for (const p of profiles) names.set(p.id, p.full_name);
-      return logs.map((l) => ({ ...l, actorName: l.actor_id ? (names.get(l.actor_id) ?? null) : null }));
+      const rows = await many<{
+        id: number; created_at: string; action: string; actor_kind: AuditLogListItem["actorKind"]; actor_name: string | null;
+        owner_name: string | null; reason: string | null; plan_code: string | null;
+      }>(db.rpc("admin_audit_logs", { p_limit: limit, p_before: filters?.before ?? null, p_platform_only: filters?.platformOnly ?? false }), "nhật ký");
+      const items = rows.map((r) => ({
+        id: num(r.id), createdAt: r.created_at, action: r.action, actorKind: r.actor_kind, actorName: r.actor_name,
+        ownerName: r.owner_name, reason: r.reason, planCode: r.plan_code,
+      }));
+      return { items, nextBefore: items.length === limit ? items[items.length - 1]!.id : null };
+    },
+
+    async listEmployeeAccounts(): Promise<EmployeeAccountListItem[]> {
+      const rows = await manyAll<{
+        employee_id: string; full_name: string; email: string | null; role: Employee["role"]; status: Employee["status"];
+        owner_name: string; property_count: number; created_at: string;
+      }>(() => db.rpc("admin_list_employees").order("created_at", { ascending: false }).order("employee_id"), "nhân viên");
+      return rows.map((r) => ({
+        id: r.employee_id, fullName: r.full_name, email: r.email, role: r.role, status: r.status,
+        ownerName: r.owner_name, propertyCount: num(r.property_count), createdAt: r.created_at,
+      }));
+    },
+
+    async getRoleCounts(): Promise<Partial<Record<AppRole, number>>> {
+      return (await maybeOne<Partial<Record<AppRole, number>>>(db.rpc("admin_role_counts"), "số tài khoản")) ?? {};
     },
 
     // ── owner operations ────────────────────────────────────────────────

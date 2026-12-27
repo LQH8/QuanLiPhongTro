@@ -2,7 +2,7 @@
  * Where a notification leads. Types are written by the database functions (`invoice_issued`, `contract_amendment_proposed`…);
  * each app maps the screen to its own route. null = nothing to open.
  */
-export type NotificationScreen = "invoice" | "contract" | "maintenance" | "viewings" | "tenants" | "subscription" | "payments" | "plan_requests" | "employees" | "my_account" | "utilities";
+export type NotificationScreen = "invoice" | "contract" | "maintenance" | "viewings" | "tenants" | "subscription" | "payments" | "plan_requests" | "employees" | "my_account" | "utilities" | "verification";
 export interface NotificationTarget {
   screen: NotificationScreen;
   /** invoice or contract id, or the period (YYYY-MM-01) of meter readings, when the notification carries one */
@@ -18,6 +18,7 @@ export function notificationTarget(n: { type: string; data?: unknown }): Notific
   if (is("invoice", "payment", "owner_payment")) return { screen: "invoice", id: idOf("invoiceId") };
   if (is("contract", "handover", "deposit")) return { screen: "contract", id: idOf("contractId") };
   if (is("maintenance")) return { screen: "maintenance", id: null };
+  if (is("verification")) return { screen: "verification", id: null };
   if (is("viewing")) return { screen: "viewings", id: null };
   if (is("consent")) return { screen: "tenants", id: null };
   if (is("readings_waiting")) {

@@ -38,6 +38,7 @@ import { runOwnerWorkflowChecks } from "./lib/owner-workflow-checks.mjs";
 import { runSupplementaryInvoiceChecks } from "./lib/supplementary-invoice-checks.mjs";
 import { runBatch3Checks } from "./lib/batch3-checks.mjs";
 import { runEmployeeSyncChecks } from "./lib/employee-sync-checks.mjs";
+import { runAdminVisibilityChecks } from "./lib/admin-visibility-checks.mjs";
 import { runReviewFixChecks } from "./lib/review-fix-checks.mjs";
 
 
@@ -534,6 +535,7 @@ await runAuditFixChecks({ db, log, one, check, assertEq, expectError, asUser, as
   await runSupplementaryInvoiceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
   await runBatch3Checks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asAnon });
   await runEmployeeSyncChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asAnon });
+  await runAdminVisibilityChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asAnon });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

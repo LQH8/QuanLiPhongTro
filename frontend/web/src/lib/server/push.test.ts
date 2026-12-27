@@ -36,6 +36,10 @@ describe("pushPayload", () => {
     expect(pushPayload(row("n7", { type: "owner_payment_received", data: { invoiceId: INVOICE, side: "manage" } })).url).toBe(`/dashboard/invoices/${INVOICE}`);
     expect(pushPayload(row("n4", { type: "maintenance_update", data: {} })).url).toBe("/portal/maintenance");
   });
+  it("verification news opens the admin's queue or the landlord's file", () => {
+    expect(pushPayload(row("n9", { type: "verification_submitted", data: {} })).url).toBe("/admin/verifications");
+    expect(pushPayload(row("n10", { recipient_user_id: OWNER, type: "verification_reviewed", data: {} })).url).toBe("/dashboard/settings#ho-so-xac-minh");
+  });
   it("falls back to a page that exists when there is nothing to open", () => {
     expect(pushPayload(row("n5", { type: "announcement", data: null })).url).toBe("/portal/notifications");
     expect(pushPayload(row("n6", { type: "employee_updated", data: {} })).url).toBe("/dashboard/account");

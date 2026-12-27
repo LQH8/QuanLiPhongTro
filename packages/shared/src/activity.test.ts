@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeActivity, type ActivityLookup } from "./activity";
+import { auditActionLabel, describeActivity, type ActivityLookup } from "./activity";
 
 const look: ActivityLookup = {
   room: (id) => (id === "r1" ? "101" : undefined),
@@ -9,6 +9,14 @@ const look: ActivityLookup = {
 };
 const say = (action: string, after: object | null, before: object | null = null, entity_id: string | null = null, actor_id: string | null = "u1") =>
   describeActivity({ action, actor_id, entity_id, before, after } as never, look)?.replace(/\u00a0/g, " ") ?? null;
+
+describe("auditActionLabel", () => {
+  it("says what happened in words; an unknown action stays readable", () => {
+    expect(auditActionLabel("invoices.update")).toBe("Sửa hóa đơn");
+    expect(auditActionLabel("verification.rejected")).toBe("Từ chối hồ sơ xác minh");
+    expect(auditActionLabel("new_table.insert")).toBe("new_table.insert");
+  });
+});
 
 describe("describeActivity", () => {
   it("names the money, the invoice and the room", () => {

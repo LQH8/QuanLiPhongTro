@@ -6,7 +6,9 @@ import { expenseItems } from "../expense-items";
 import type {
   OwnerActivityPage,
   ActivityItem,
-  AuditLogListItem,
+  AppRole,
+  AuditLogPage,
+  EmployeeAccountListItem,
   BuildingWithStats,
   ContractListItem,
   ContractRequest,
@@ -749,11 +751,35 @@ export class DemoDataSource implements SmartHostDataSource {
     };
   }
 
-  async listAuditLogs(filters?: { limit?: number }): Promise<AuditLogListItem[]> {
-    return this.d.auditLogs
+  async listAuditLogs(filters?: { limit?: number; before?: number; platformOnly?: boolean }): Promise<AuditLogPage> {
+    const name = (id: string | null) => this.d.profiles.find((p) => p.id === id)?.full_name ?? null;
+    const items = this.d.auditLogs
+      .filter((l) => (!filters?.before || l.id < filters.before) && !filters?.platformOnly) // the sample rows are all payments
       .slice(-(filters?.limit ?? 50))
       .reverse()
-      .map((l) => ({ ...l, actorName: this.d.profiles.find((p) => p.id === l.actor_id)?.full_name ?? null }));
+      .map((l) => ({
+        id: l.id, createdAt: l.created_at, action: l.action, actorKind: l.actor_id ? ("owner" as const) : ("system" as const),
+        actorName: name(l.actor_id), ownerName: name(l.owner_id), reason: null, planCode: null,
+      }));
+    return { items, nextBefore: null };
+  }
+
+  async listEmployeeAccounts(): Promise<EmployeeAccountListItem[]> {
+    return this.d.employees.map((e) => ({
+      id: e.id, fullName: e.full_name, email: e.email, role: e.role, status: e.status,
+      ownerName: this.d.profiles.find((p) => p.id === e.owner_id)?.full_name ?? "",
+      propertyCount:
+        e.role === "MANAGER"
+          ? this.d.properties.filter((p) => p.owner_id === e.owner_id).length
+          : new Set(this.d.employeeAssignments.filter((a) => a.employee_id === e.id).map((a) => a.property_id)).size,
+      createdAt: e.created_at,
+    }));
+  }
+
+  async getRoleCounts(): Promise<Partial<Record<AppRole, number>>> {
+    const counts: Partial<Record<AppRole, number>> = {};
+    for (const r of this.d.userRoles) counts[r.role] = (counts[r.role] ?? 0) + 1;
+    return { ...counts, OWNER: this.sampleOwners().length };
   }
 
   // ── owner operations ──────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import { EXPENSE_CATEGORY_LABEL, MAINTENANCE_STATUS, PAYMENT_METHOD_LABEL, ROLE_
 /** Audit rows the landlord's activity page asks for; everything else is technical. */
 export const ACTIVITY_ENTITIES = [
   "invoices", "payments", "rental_contracts", "bank_accounts", "rooms", "expenses", "deposit_settlements", "utility_readings",
-  "employees", "payment_webhook_events", "maintenance_requests", "utility_rates", "services", "subscriptions", "profiles",
+  "employees", "payment_webhook_events", "maintenance_requests", "utility_rates", "services", "subscriptions", "profiles", "owner_verifications",
 ] as const;
 
 export interface ActivityLookup {
@@ -123,7 +123,50 @@ export function describeActivity(log: Pick<AuditLog, "actor_id" | "action" | "en
       return "Khóa tài khoản chủ nhà";
     case "account.unlocked":
       return "Mở khóa tài khoản chủ nhà";
+    case "verification.approved":
+      return "Duyệt hồ sơ xác minh của bạn";
+    case "verification.rejected":
+      return "Từ chối hồ sơ xác minh của bạn";
     default:
       return null;
   }
+}
+
+const ENTITY_LABEL: Record<string, string> = {
+  invoices: "hóa đơn", payments: "khoản thu", rental_contracts: "hợp đồng", bank_accounts: "tài khoản nhận tiền", rooms: "phòng", contract_requests: "yêu cầu về hợp đồng",
+  room_assets: "đồ trong phòng", utility_readings: "số điện nước", meter_handovers: "số đồng hồ bàn giao", handover_reports: "biên bản bàn giao", handover_items: "mục bàn giao",
+  deposit_settlements: "quyết toán cọc", contract_documents: "bản hợp đồng", contract_signatures: "chữ ký hợp đồng", contract_amendments: "phụ lục hợp đồng",
+  consent_records: "đồng ý xử lý dữ liệu", property_listings: "tin phòng trống", expenses: "khoản chi", maintenance_requests: "yêu cầu sửa chữa", subscription_plans: "gói dịch vụ",
+};
+const VERB: Record<string, string> = { insert: "Thêm", update: "Sửa", delete: "Xóa" };
+const ACTION_LABEL: Record<string, string> = {
+  "account.locked": "Khóa tài khoản chủ nhà",
+  "account.unlocked": "Mở khóa tài khoản chủ nhà",
+  "subscription.assigned": "Gán gói dịch vụ",
+  "verification.approved": "Duyệt hồ sơ xác minh",
+  "verification.rejected": "Từ chối hồ sơ xác minh",
+  "contract_tenants.add": "Thêm người ở cùng",
+  "contract_tenants.end": "Ghi nhận người ở cùng chuyển đi",
+  "employees.cancel_invite": "Hủy lời mời nhân viên",
+  "employees.lock": "Khóa nhân viên",
+  "employees.unlock": "Mở khóa nhân viên",
+  "employees.update": "Đổi vai trò hoặc khu của nhân viên",
+  "employees.update_invited_email": "Đổi email lời mời nhân viên",
+  "payment.confirmed": "Ghi nhận khoản thu",
+  "payment_webhook_events.dismiss": "Bỏ qua giao dịch ngân hàng",
+  "payment_webhook_events.manual_match": "Ghép tay giao dịch ngân hàng",
+  "rental_contracts.amend": "Gia hạn hợp đồng",
+  "rental_contracts.renew": "Gia hạn hợp đồng",
+  "room_services.save": "Đổi dịch vụ của phòng",
+  "rooms.bulk_create": "Tạo nhiều phòng",
+  "services.save": "Sửa danh sách dịch vụ",
+  "user_roles.owner_to_employee": "Đổi tài khoản chủ nhà trống thành nhân viên",
+  "utility_rates.set": "Đổi giá điện nước",
+};
+
+/** The kind of change in words, for the platform admin's log (which never holds the content of the record). */
+export function auditActionLabel(action: string): string {
+  if (ACTION_LABEL[action]) return ACTION_LABEL[action];
+  const [entity = "", verb = ""] = action.split(".");
+  return VERB[verb] && ENTITY_LABEL[entity] ? `${VERB[verb]} ${ENTITY_LABEL[entity]}` : action;
 }

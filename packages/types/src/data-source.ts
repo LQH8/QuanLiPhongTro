@@ -11,12 +11,13 @@
 import type { ISODate, UUID } from "./database";
 import type { ContractRequest } from "./database";
 import type { UtilityRate } from "./database";
-import type { ContractRequestStatus, ContractStatus, MaintenanceStatus, TenantStatus, UtilityType } from "./enums";
+import type { AppRole, ContractRequestStatus, ContractStatus, MaintenanceStatus, TenantStatus, UtilityType } from "./enums";
 import type {
-  AuditLogListItem,
+  AuditLogPage,
   BuildingWithStats,
   ContractListItem,
   ContractRequestListItem,
+  EmployeeAccountListItem,
   EmployeeListItem,
   OwnerActivityPage,
   ExpenseListItem,
@@ -113,7 +114,11 @@ export interface SmartHostDataSource {
   listOwners(): Promise<OwnerAccountListItem[]>;
   listOwnerVerifications(): Promise<OwnerVerificationListItem[]>;
   listPlatformPayments(): Promise<PaymentListItem[]>;
-  listAuditLogs(filters?: { limit?: number }): Promise<AuditLogListItem[]>;
+  listAuditLogs(filters?: { limit?: number; before?: number; platformOnly?: boolean }): Promise<AuditLogPage>;
+  /** Managers and staff of every landlord. */
+  listEmployeeAccounts(): Promise<EmployeeAccountListItem[]>;
+  /** Accounts per role (renters are only counted). */
+  getRoleCounts(): Promise<Partial<Record<AppRole, number>>>;
 
   // ── Renter requests on contracts (renewal / move-out)
   /** Owner side (OWNER/MANAGER): requests of this owner, newest first. */

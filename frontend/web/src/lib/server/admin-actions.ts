@@ -11,7 +11,7 @@ export async function reviewVerificationAction(input: unknown): Promise<ActionRe
     { capability: "admin.manage", schema: reviewVerificationSchema, input },
     async ({ supabase }, _raw, parsed) => {
       const result = await mutations.reviewOwnerVerification(supabase, parsed);
-      if (result.ok) revalidatePath("/admin/verifications");
+      if (result.ok) ["/admin/verifications", "/admin/owners", "/admin/audit-logs", "/admin"].forEach((p) => revalidatePath(p));
       return result;
     },
   );

@@ -11,6 +11,11 @@ describe("notificationHref", () => {
     expect(notificationHref("portal", { type: "contract_document_issued", data: { contractId: ID } })).toBe(`/portal/contract?c=${ID}`);
     expect(notificationHref("dashboard", { type: "viewing_request", data: {} })).toBe("/dashboard/vacancy");
   });
+  it("verification news: the admin's queue, the landlord's file", () => {
+    expect(notificationHref("admin", { type: "verification_submitted" })).toBe("/admin/verifications");
+    expect(notificationHref("dashboard", { type: "verification_reviewed" })).toBe("/dashboard/settings#ho-so-xac-minh");
+    expect(notificationHref("portal", { type: "verification_reviewed" })).toBeNull();
+  });
   it("opens the month whose readings wait for approval", () => {
     expect(notificationHref("dashboard", { type: "readings_waiting", data: { period: "2026-11-01" } })).toBe("/dashboard/utilities?period=2026-11-01");
     expect(notificationHref("dashboard", { type: "readings_waiting", data: { period: "x&y=1" } })).toBe("/dashboard/utilities");

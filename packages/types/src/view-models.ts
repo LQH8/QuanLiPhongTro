@@ -2,7 +2,6 @@
  * Read models returned by SmartHostDataSource. Screens render these; they never query tables directly.
  */
 import type {
-  AuditLog,
   BankAccount,
   Building,
   ContractRequest,
@@ -257,8 +256,36 @@ export interface OwnerVerificationListItem extends OwnerVerification {
   ownerEmail: string | null;
 }
 
-export interface AuditLogListItem extends AuditLog {
+/** Platform admin's log: who, when, which kind of change, whose account — never the content of the record. */
+export interface AuditLogListItem {
+  id: number;
+  createdAt: ISODateTime;
+  action: string;
+  actorKind: "system" | "admin" | "owner" | "employee" | "renter";
+  /** never filled for a renter */
   actorName: string | null;
+  ownerName: string | null;
+  /** only for the platform's own actions (lock, plan, verification) */
+  reason: string | null;
+  planCode: string | null;
+}
+export interface AuditLogPage {
+  items: AuditLogListItem[];
+  /** pass as `before` for older rows; null = nothing older */
+  nextBefore: number | null;
+}
+
+/** A manager or staff member of any landlord, for the platform admin. */
+export interface EmployeeAccountListItem {
+  id: UUID;
+  fullName: string;
+  email: string | null;
+  role: Employee["role"];
+  status: Employee["status"];
+  ownerName: string;
+  /** a manager works on every property of the landlord */
+  propertyCount: number;
+  createdAt: ISODateTime;
 }
 
 /** One line of the landlord's activity page: who did what, in words. */

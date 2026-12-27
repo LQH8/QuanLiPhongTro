@@ -126,6 +126,7 @@ export async function runPortalAdminChecks(t) {
     );
     await db.query(`update public.subscription_plans set ai_monthly_quota = 150, name = 'Khởi đầu+' where id = $1`, [ctx.plan]);
     assertEq(await one(`select ai_monthly_quota from public.subscription_plans where id = $1`, [ctx.plan]), 150, "quota");
+    await asSuperuser(); // admins read the log through admin_audit_logs() only
     assertEq(
       await one(`select count(*) from public.audit_logs where entity_type = 'subscription_plans' and entity_id = $1`, [ctx.plan]),
       2,
@@ -161,7 +162,9 @@ export async function runPortalAdminChecks(t) {
   await check("locking owner A blocks the owner, MANAGER and STAFF; the renter still sees their invoice", async () => {
     await asUser(admin);
     await db.query(`select public.admin_set_owner_lock($1, true, 'Nợ phí dịch vụ quá hạn')`, [U.ownerA]);
+    await asSuperuser();
     assertEq(await one(`select count(*) from public.audit_logs where action = 'account.locked' and entity_id = $1`, [U.ownerA]), 1, "audit");
+    await asUser(admin);
     const listed = (await db.query(`select locked_reason from public.admin_list_owners() where owner_id = $1`, [U.ownerA])).rows[0];
     assertEq(listed.locked_reason, "Nợ phí dịch vụ quá hạn", "admin list shows the lock");
 
@@ -196,6 +199,7 @@ export async function runPortalAdminChecks(t) {
   await check("unlocking restores access and is audit-logged", async () => {
     await asUser(admin);
     await db.query(`select public.admin_set_owner_lock($1, false, 'Đã thanh toán phí')`, [U.ownerA]);
+    await asSuperuser();
     assertEq(await one(`select count(*) from public.audit_logs where action = 'account.unlocked' and entity_id = $1`, [U.ownerA]), 1, "audit");
     await asUser(U.ownerA);
     if (Number(await one(`select count(*) from public.rooms`)) < 3) throw new Error("owner A rooms not visible after unlock");
