@@ -68,6 +68,10 @@ export const INVOICE_STATUSES = [
 ] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
+/** `supplementary` = hóa đơn bổ sung sau khi hóa đơn tháng đã phát hành (20270104000100). */
+export const INVOICE_KINDS = ["monthly", "supplementary"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
+
 export const INVOICE_ITEM_TYPES = [
   "rent",
   "electricity",
@@ -94,6 +98,10 @@ export const WEBHOOK_MATCH_STATUSES = [
   "manual",
 ] as const;
 export type WebhookMatchStatus = (typeof WEBHOOK_MATCH_STATUSES)[number];
+
+/** Chi phí của chủ nhà (20270104000300). */
+export const EXPENSE_CATEGORIES = ["utilities", "internet", "repair", "cleaning", "salary", "lease", "tax", "other"] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export const MAINTENANCE_CATEGORIES = [
   "electric",

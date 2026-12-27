@@ -80,6 +80,7 @@ import {
   UTILITY_LABEL,
 } from "@smarthost/shared";
 import { fail, fromPostgrestError, isSchemaMissing, ok } from "../errors";
+import { loadHandovers } from "../supabase/handovers";
 import { DataSourceError, manyAll, manyAllIn } from "../supabase/query";
 import { meterSegmentsFor, segmentsFromReadings, type MeterSegment } from "./meter-split";
 import { bulkRoomsPayload, callCreateRoomsBulk } from "./room-batch";
@@ -473,7 +474,7 @@ export async function confirmReadings(c: Client, ownerId: string, input: { readi
 }
 
 // ── invoices ───────────────────────────────────────────────────────────────
-function pickRate(rates: UtilityRate[], propertyId: string, type: string, period: string): UtilityRate | undefined {
+export function pickRate(rates: UtilityRate[], propertyId: string, type: string, period: string): UtilityRate | undefined {
   const valid = rates.filter(
     (r) => r.utility_type === type && r.effective_from <= period && (!r.effective_to || r.effective_to > period),
   );
@@ -625,13 +626,14 @@ export async function generateInvoices(
         () => c.from("rental_contracts").select("*").eq("owner_id", ownerId).eq("status", "active").lte("end_date", addDays(period, -1)).order("id"),
         "hợp đồng quá hạn",
       ),
-      manyAll<Pick<Invoice, "id" | "contract_id" | "status">>(
-        () => c.from("invoices").select("id, contract_id, status").eq("owner_id", ownerId).eq("period", period).order("id"),
+      manyAll<Pick<Invoice, "id" | "contract_id" | "status" | "kind">>(
+        // every column: `kind` is missing on a database without 20270104000100
+        () => c.from("invoices").select("*").eq("owner_id", ownerId).eq("period", period).order("id"),
         "hóa đơn",
       ),
     ]);
     lapsedRows = contractId ? [] : lapsedAll;
-    invoiced = new Set(invoiceRows.filter((i) => i.status !== "void").map((i) => i.contract_id));
+    invoiced = new Set(invoiceRows.filter((i) => i.status !== "void" && i.kind !== "supplementary").map((i) => i.contract_id));
     rooms = new Map(roomRows.map((r) => [r.id, r]));
     // every contract of a room billed this month is needed to split its meter, even when only one is generated
     roomContracts = contractRows.filter((ct) => !propertyId || rooms.get(ct.room_id)?.property_id === propertyId);
@@ -731,19 +733,6 @@ export async function generateInvoices(
     );
   }
   return ok({ created, skipped, invoiceIds, missingReadings, unconfirmed, lapsed });
-}
-
-/** Move-out values read during the month; an older database without meter_handovers simply has none. */
-async function loadHandovers(c: Client, ownerId: string, period: string, monthEnd: string): Promise<MeterHandover[]> {
-  try {
-    return await manyAll<MeterHandover>(
-      () => c.from("meter_handovers").select("*").eq("owner_id", ownerId).gte("read_on", period).lte("read_on", monthEnd).order("id"),
-      "chỉ số trả phòng",
-    );
-  } catch (e) {
-    if (e instanceof DataSourceError && isSchemaMissing((e.cause ?? { code: e.code }) as { code?: string })) return [];
-    throw e;
-  }
 }
 
 export async function issueInvoice(c: Client, ownerId: string, input: { invoiceId: string; dueDate: string }): Promise<ActionResult<Id>> {
@@ -1016,9 +1005,11 @@ export * from "./owner-ops";
 export * from "./room-batch";
 export * from "./room-lifecycle";
 export * from "./move-out";
+export * from "./supplementary";
 export * from "./handover";
 export * from "./contract-docs";
 export * from "./amendments";
 export * from "./privacy";
 export * from "./fire-safety";
 export * from "./vacancy";
+export * from "./expenses";

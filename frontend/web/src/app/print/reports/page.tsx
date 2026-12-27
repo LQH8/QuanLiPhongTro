@@ -69,12 +69,14 @@ async function PrintBody({ searchParams }: { searchParams: SearchParams }) {
         </div>
       </header>
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
+      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3">
         {[
           ["Phát sinh", formatVND(r.totals.invoicedAmount)],
           ["Thực thu", formatVND(r.totals.collectedAmount)],
           ["Tỷ lệ thu", rate === null ? "—" : formatPercent(rate, 1)],
           ["Còn nợ", formatVND(r.totals.outstandingAmount)],
+          ["Chi phí", formatVND(r.totals.expenseAmount)],
+          [r.totals.profitAmount < 0 ? "Lỗ" : "Lãi", formatVND(Math.abs(r.totals.profitAmount))],
         ].map(([k, v]) => (
           <div key={k} className="rounded-xl border border-border p-3 break-inside-avoid">
             <dt className="text-[12px] font-semibold text-muted-foreground-subtle">{k}</dt>
@@ -87,13 +89,15 @@ async function PrintBody({ searchParams }: { searchParams: SearchParams }) {
         <h2 id="pr-months" className="mb-2 text-[16px] font-bold">Doanh thu theo tháng</h2>
         {r.months.length ? (
           <table className="w-full border-collapse">
-            <caption className="sr-only">Phát sinh, thực thu và tỷ lệ thu theo tháng</caption>
+            <caption className="sr-only">Phát sinh, thực thu, tỷ lệ thu, chi phí và lãi lỗ theo tháng</caption>
             <thead>
               <tr>
                 <th scope="col" className={th}>Kỳ</th>
                 <th scope="col" className={cn(th, "text-right")}>Phát sinh</th>
                 <th scope="col" className={cn(th, "text-right")}>Thực thu</th>
                 <th scope="col" className={cn(th, "text-right")}>Tỷ lệ thu</th>
+                <th scope="col" className={cn(th, "text-right")}>Chi phí</th>
+                <th scope="col" className={cn(th, "text-right")}>Lãi / lỗ</th>
               </tr>
             </thead>
             <tbody>
@@ -103,6 +107,8 @@ async function PrintBody({ searchParams }: { searchParams: SearchParams }) {
                   <td className={cn(td, "text-right tabular-nums")}>{formatVND(m.invoicedAmount)}</td>
                   <td className={cn(td, "text-right tabular-nums")}>{formatVND(m.collectedAmount)}</td>
                   <td className={cn(td, "text-right tabular-nums")}>{m.rate === null ? "—" : formatPercent(m.rate)}</td>
+                  <td className={cn(td, "text-right tabular-nums")}>{formatVND(m.expenseAmount)}</td>
+                  <td className={cn(td, "text-right tabular-nums")}>{formatVND(m.profitAmount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -112,6 +118,8 @@ async function PrintBody({ searchParams }: { searchParams: SearchParams }) {
                 <td className={cn(td, "text-right font-bold tabular-nums")}>{formatVND(r.totals.invoicedAmount)}</td>
                 <td className={cn(td, "text-right font-bold tabular-nums")}>{formatVND(r.totals.collectedAmount)}</td>
                 <td className={cn(td, "text-right font-bold tabular-nums")}>{rate === null ? "—" : formatPercent(rate)}</td>
+                <td className={cn(td, "text-right font-bold tabular-nums")}>{formatVND(r.totals.expenseAmount)}</td>
+                <td className={cn(td, "text-right font-bold tabular-nums")}>{formatVND(r.totals.profitAmount)}</td>
               </tr>
             </tfoot>
           </table>
@@ -164,7 +172,7 @@ async function PrintBody({ searchParams }: { searchParams: SearchParams }) {
       </section>
 
       <footer className="mt-8 border-t border-border pt-3 text-[11px] text-muted-foreground-subtle">
-        Phát sinh = tổng hóa đơn đã phát hành theo kỳ; Thực thu = tiền đã nhận theo tháng nhận (giờ Việt Nam). Đơn vị: đồng.
+        Phát sinh = tổng hóa đơn đã phát hành theo kỳ; Thực thu = tiền đã nhận theo tháng nhận (giờ Việt Nam); Lãi / lỗ = Thực thu trừ Chi phí. Chi phí gồm khoản chủ nhà đã ghi và tiền sửa chữa đã xong{r.propertyName ? ", không gồm chi phí dùng chung cho mọi khu trọ" : ""}. Đơn vị: đồng.
       </footer>
     </article>
   );

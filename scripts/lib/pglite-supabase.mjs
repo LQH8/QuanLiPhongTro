@@ -75,7 +75,7 @@ begin
   return _parts[1:array_length(_parts, 1) - 1];
 end $$;
 grant usage on schema storage to anon, authenticated, service_role;
-grant select, insert, update, delete on storage.objects to authenticated, service_role;
+grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
 grant select on storage.buckets to authenticated, service_role;
 `;
 

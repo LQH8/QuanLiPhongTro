@@ -21,7 +21,9 @@ import {
   issueInvoicesSchema,
   maintenanceUpdateSchema,
   ownerVerificationSchema,
+  moveOutExtraSchema,
   planChangeSchema,
+  supplementaryInvoiceSchema,
   propertyInputSchema,
   propertyUpdateSchema,
   reversePaymentSchema,
@@ -41,7 +43,7 @@ import type { ActionResult } from "@smarthost/types";
 import { isDemoMode, serverEnv } from "@/lib/env";
 import { getSessionUser } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { can } from "@smarthost/shared";
+import { can, type DraftInvoiceItem } from "@smarthost/shared";
 import { urlQrDataUrl } from "./qr";
 import { guardedAction, requireOwnerId } from "./action";
 import { hashIdNumber } from "./crypto";
@@ -194,6 +196,19 @@ export async function issueInvoiceAction(input: unknown): Promise<ActionResult<I
 export async function updateDraftInvoiceAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "invoice.manage", schema: draftInvoiceEditSchema, input }, ({ user, supabase }, raw, parsed) =>
     mutations.updateDraftInvoice(supabase, requireOwnerId(user), raw).then(done(["/dashboard/invoices", `/dashboard/invoices/${parsed.invoiceId}`])),
+  );
+}
+
+/** Electricity / water used after the sent invoice's reading, up to the move-out day (read-only). */
+export async function moveOutExtraUsageAction(input: unknown): Promise<ActionResult<DraftInvoiceItem[]>> {
+  return guardedAction({ capability: "invoice.manage", schema: moveOutExtraSchema, input }, ({ user, supabase }, _raw, parsed) =>
+    mutations.moveOutExtraUsage(supabase, requireOwnerId(user), parsed),
+  );
+}
+
+export async function createSupplementaryInvoiceAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "invoice.manage", schema: supplementaryInvoiceSchema, input }, ({ user, supabase }, raw) =>
+    mutations.createSupplementaryInvoice(supabase, requireOwnerId(user), raw).then(done(["/dashboard/invoices"])),
   );
 }
 

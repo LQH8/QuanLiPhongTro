@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { InvoiceListItem, PaymentListItem, RoomListItem } from "@smarthost/types";
+import type { ExpenseListItem, InvoiceListItem, PaymentListItem, RoomListItem } from "@smarthost/types";
 import { DemoDataSource, DEMO_IDS } from "@smarthost/api-client";
 import { buildOwnerReport, CSV_BOM, csvCell, defaultExportRange, periodsBetween, reportCsvRows, reportFileName, toCsv, trimLeadingEmpty } from "./reports";
 
@@ -41,7 +41,7 @@ describe("report series", () => {
       ["2026-10-01", 3_000_000, 3_000_000],
       ["2026-11-01", 9_500_000, 2_000_000],
     ]);
-    expect(r.totals).toEqual({ invoicedAmount: 12_500_000, collectedAmount: 5_000_000, outstandingAmount: 7_500_000 });
+    expect(r.totals).toEqual({ invoicedAmount: 12_500_000, collectedAmount: 5_000_000, expenseAmount: 0, profitAmount: 5_000_000, outstandingAmount: 7_500_000 });
     expect(r.debts.map((d) => [d.roomId, d.outstandingAmount, d.overdueInvoices])).toEqual([
       ["r3", 4_000_000, 0],
       ["r2", 2_500_000, 1],
@@ -49,9 +49,31 @@ describe("report series", () => {
     ]);
   });
 
+  const cost = (date: string, amount: number, propertyId: string | null) => ({ id: date + amount, source: "expense", date, amount, propertyId, propertyName: null, roomCode: null, category: "other", note: null }) as ExpenseListItem;
+  const expenses = [cost("2026-10-31", 4_000_000, "p1"), cost("2026-11-01", 500_000, null), cost("2026-09-15", 200_000, "p2")];
+
+  it("profit = collected - costs, and a month with only costs is shown", () => {
+    const r = buildOwnerReport({ invoices, payments, rooms, expenses, fromPeriod: "2026-09-01", toPeriod: "2026-11-01" });
+    expect(r.months.map((m) => [m.period, m.expenseAmount, m.profitAmount])).toEqual([
+      ["2026-09-01", 200_000, -200_000],
+      ["2026-10-01", 4_000_000, -1_000_000],
+      ["2026-11-01", 500_000, 1_500_000],
+    ]);
+    expect(r.totals.profitAmount).toBe(300_000);
+    const csv = toCsv(reportCsvRows(r, { generatedAt: "", demo: false }));
+    expect(csv).toContain("Chi phí,Lãi / lỗ");
+    expect(csv).toContain(",4000000,-1000000");
+  });
+
+  it("costs shared by every khu stay out of a one-khu report, and the file says so", () => {
+    const r = buildOwnerReport({ invoices, payments, rooms, expenses, fromPeriod: "2026-09-01", toPeriod: "2026-11-01", propertyId: "p1" });
+    expect(r.totals.expenseAmount).toBe(4_000_000);
+    expect(toCsv(reportCsvRows(r, { generatedAt: "", demo: false }))).toContain("Chi phí dùng chung");
+  });
+
   it("property filter keeps only that property's rooms", () => {
     const r = buildOwnerReport({ invoices, payments, rooms, fromPeriod: "2026-09-01", toPeriod: "2026-11-01", propertyId: "p2" });
-    expect(r.totals).toEqual({ invoicedAmount: 4_000_000, collectedAmount: 0, outstandingAmount: 4_000_000 });
+    expect(r.totals).toEqual({ invoicedAmount: 4_000_000, collectedAmount: 0, expenseAmount: 0, profitAmount: 0, outstandingAmount: 4_000_000 });
     expect(r.debts.map((d) => d.roomId)).toEqual(["r3"]);
     expect(r.propertyName).toBe("Khu p2");
   });

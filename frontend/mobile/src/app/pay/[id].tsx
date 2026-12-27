@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import QRCode from "react-native-qrcode-svg";
-import { buildVietQrPayload, formatPeriod, formatVND } from "@smarthost/shared";
+import { buildVietQrPayload, formatInvoicePeriod, formatVND } from "@smarthost/shared";
 import type { InvoiceDetail } from "@smarthost/types";
 import {
   AppText,
@@ -95,12 +95,12 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
   }, [bank, amount, inv.payment_code]);
 
   if (isPaid) {
-    return <PaidState subtitle={`${formatPeriod(inv.period)} · Phòng ${inv.roomCode}`} amount={inv.total_amount} celebrate={celebrate} />;
+    return <PaidState subtitle={`${formatInvoicePeriod(inv)} · Phòng ${inv.roomCode}`} amount={inv.total_amount} celebrate={celebrate} />;
   }
   if (previewPaid) {
     return (
       <>
-        <PaidState subtitle={`${formatPeriod(inv.period)} · Phòng ${inv.roomCode}`} amount={amount} celebrate>
+        <PaidState subtitle={`${formatInvoicePeriod(inv)} · Phòng ${inv.roomCode}`} amount={amount} celebrate>
           <VerifiedBadge text="Đã xác minh ngân hàng" tone="info" style={{ alignSelf: "center" }} />
         </PaidState>
         <View style={[styles.previewNote, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
@@ -113,7 +113,7 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
     );
   }
   if (amount <= 0) {
-    return <EmptyState title="Hóa đơn không cần thanh toán" description={formatPeriod(inv.period)} />;
+    return <EmptyState title="Hóa đơn không cần thanh toán" description={formatInvoicePeriod(inv)} />;
   }
   if (!bank || !payload) {
     return (
@@ -138,7 +138,7 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
       <HeroCard>
         <HeroChip>
           <AppText variant="label" tone="hero">
-            {formatPeriod(inv.period)} · Phòng {inv.roomCode}
+            {formatInvoicePeriod(inv)} · Phòng {inv.roomCode}
           </AppText>
         </HeroChip>
         <AppText variant="bodyStrong" tone="heroMuted">

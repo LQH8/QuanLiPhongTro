@@ -43,7 +43,7 @@ export function ReportExportPanel({ defaultFrom, defaultTo, properties }: { defa
           </Button>
         </div>
         <p className="text-[13px] text-muted-foreground-subtle sm:col-span-2 lg:col-span-4">
-          Gồm doanh thu theo tháng (phát sinh, thực thu, tỷ lệ thu) và bảng công nợ theo phòng. Tệp CSV mở được bằng Excel; tối đa 24 tháng mỗi lần.
+          Gồm doanh thu theo tháng (phát sinh, thực thu, chi phí, lãi lỗ) và bảng công nợ theo phòng. Tệp CSV mở được bằng Excel; tối đa 24 tháng mỗi lần.
         </p>
       </form>
     </Card>

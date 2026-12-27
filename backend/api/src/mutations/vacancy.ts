@@ -3,13 +3,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   LISTING_SLUG,
   propertyListingSchema,
+  roomPhotosSchema,
   viewingRequestSchema,
   viewingStatusSchema,
   type PropertyListingInput,
+  type RoomPhotosInput,
   type ViewingRequestInput,
   type ViewingStatusInput,
 } from "@smarthost/schemas";
 import type { ActionResult, PropertyListing, PublicListing, ViewingRequest } from "@smarthost/types";
+import { isRoomPhotoPath } from "@smarthost/shared";
 import type { z } from "zod";
 import { fail, fromPostgrestError, isSchemaMissing, ok } from "../errors";
 
@@ -22,6 +25,17 @@ export async function savePropertyListing(c: SupabaseClient, input: PropertyList
   if (!p.success) return invalid(p.error.issues);
   const r = await c.rpc("save_property_listing", { p_property_id: p.data.propertyId, p_active: p.data.active, p_phone: p.data.phone, p_intro: p.data.intro });
   return r.error ? dbError(r.error) : ok({ slug: String(r.data) });
+}
+
+/** The photos of one room, in order (first = cover). Files are uploaded first by the browser; storage RLS checked them. */
+export async function saveRoomPhotos(c: SupabaseClient, ownerId: string, input: RoomPhotosInput): Promise<ActionResult<{ id: string }>> {
+  const p = roomPhotosSchema.safeParse(input);
+  if (!p.success) return invalid(p.error.issues);
+  const { roomId, paths } = p.data;
+  if (new Set(paths).size !== paths.length || paths.some((x) => !isRoomPhotoPath(x, ownerId, roomId))) return fail("VALIDATION_ERROR", "Ảnh không thuộc phòng này.");
+  const r = await c.from("rooms").update({ photo_paths: paths }).eq("owner_id", ownerId).eq("id", roomId).select("id").maybeSingle();
+  if (r.error) return dbError(r.error);
+  return r.data ? ok({ id: roomId }) : fail("NOT_FOUND", "Không tìm thấy phòng hoặc bạn không có quyền.");
 }
 
 export async function getPublicListing(c: SupabaseClient, slug: string): Promise<ActionResult<PublicListing | null>> {

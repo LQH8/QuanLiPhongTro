@@ -23,6 +23,7 @@ import type {
   Employee,
   EmployeeAssignment,
   EmployeeListItem,
+  Expense,
   Floor,
   Invoice,
   InvoiceDetail,
@@ -73,6 +74,9 @@ import type {
 import { addDays, addMonthsToPeriod, calcConsumption, daysBetween, displayInvoiceStatus, outstandingOf, periodOf, todayVN } from "@smarthost/shared";
 import { byId, countOf, DataSourceError, groupBy, many, manyAll, manyAllIn, maybeOne, num, PAGE_SIZE, searchKey, vnDayStart } from "./query";
 import { isSchemaMissing } from "../errors";
+import { baselineAfterMoveOut } from "../mutations/meter-split";
+import { expenseItems } from "../expense-items";
+import { loadHandovers } from "./handovers";
 import { portalAdminReads } from "./portal-admin-reads";
 
 const OPEN_INVOICE_STATUSES = ["issued", "partially_paid", "overdue"] as const;
@@ -766,7 +770,10 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
             .order("id"),
         "chỉ số các tháng trước",
       );
-      return latestPerMeter(rows.map(normReading));
+      const latest = latestPerMeter(rows.map(normReading));
+      // a renter who moved out after the last reading left the meter higher: the next one starts from there
+      const handovers = await loadHandovers(db, ownerId, addMonthsToPeriod(period, -monthsBack), addDays(period, -1));
+      return latest.map((r) => ({ ...r, current_value: baselineAfterMoveOut(r, handovers) }));
     },
 
     async listReadingsBetween(ownerId, from, to) {
@@ -877,6 +884,25 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
         () => db.from("bank_accounts").select("*").eq("owner_id", ownerId).order("is_default", { ascending: false }).order("id"),
         "tài khoản ngân hàng",
       );
+    },
+
+    async listExpenses(ownerId, { from, to }) {
+      const [typed, repairs, rooms, properties] = await Promise.all([
+        manyAll<Expense>(
+          () => db.from("expenses").select("*").eq("owner_id", ownerId).is("voided_at", null).gte("spent_on", from).lte("spent_on", to).order("id"),
+          "chi phí",
+        ).catch((e: unknown) => {
+          if (e instanceof DataSourceError && isSchemaMissing((e.cause ?? { code: e.code }) as { code?: string })) return [];
+          throw e;
+        }),
+        manyAll<MaintenanceRequest>(
+          () => db.from("maintenance_requests").select("*").eq("owner_id", ownerId).in("status", ["resolved", "closed"]).gt("cost_amount", 0).order("id"),
+          "chi phí sửa chữa",
+        ),
+        loadRooms(ownerId),
+        loadProperties(ownerId),
+      ]);
+      return expenseItems({ typed, repairs, rooms, properties, from, to });
     },
 
     async getRevenueReport(ownerId, filters: { months: number }) {

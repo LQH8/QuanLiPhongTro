@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { fail, mutations } from "@smarthost/api-client";
-import { propertyListingSchema, viewingRequestSchema, viewingStatusSchema } from "@smarthost/schemas";
+import { propertyListingSchema, roomPhotosSchema, viewingRequestSchema, viewingStatusSchema } from "@smarthost/schemas";
 import type { ActionResult } from "@smarthost/types";
 import { isDemoMode } from "@/lib/env";
 import { RATE_LIMITS, rateLimitAll } from "@/lib/observability/rate-limit";
@@ -29,6 +29,14 @@ export async function updateViewingStatusAction(input: unknown): Promise<ActionR
   return guardedAction({ capability: "property.manage", schema: viewingStatusSchema, input }, async ({ user, supabase }, raw) =>
     refresh(await mutations.updateViewingStatus(supabase, requireOwnerId(user), raw)),
   );
+}
+
+export async function saveRoomPhotosAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return guardedAction({ capability: "room.manage", schema: roomPhotosSchema, input }, async ({ user, supabase }, raw) => {
+    const r = refresh(await mutations.saveRoomPhotos(supabase, requireOwnerId(user), raw));
+    if (r.ok) revalidatePath(`/dashboard/rooms/${r.data.id}`);
+    return r;
+  });
 }
 
 /** Anonymous on purpose. The database re-checks everything and holds the per-phone and per-link limits. */

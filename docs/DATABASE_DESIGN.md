@@ -82,6 +82,9 @@
 | `private.push_queue` | (20270101000100) Thông báo chờ đẩy; trigger `queue_push` ghi, client không truy cập được. Xem `docs/PUSH_NOTIFICATIONS.md` |
 | `private.push_tickets` | (20270102000100) Biên nhận Expo chờ kiểm tra; client không truy cập được. Dòng app trong `push_subscriptions` có `endpoint` = `ExponentPushToken[...]`, `p256dh` và `auth` để trống |
 | `sepay_connections` | (20270103000100) Khóa webhook SePay riêng của từng chủ nhà, mỗi chủ nhà một dòng. Chỉ lưu `key_hash` (SHA-256, client không đọc được cột này) và 4 ký tự cuối; `last_used_at` = lần gần nhất SePay gọi bằng khóa đó. Ghi chỉ qua `save_sepay_key` / `delete_sepay_key` |
+| `expenses` | (20270104000300) Chi phí chủ nhà tự ghi: `category`, `amount` (VND), `spent_on`, `property_id` null = dùng chung mọi khu. Không sửa, không xóa: ghi sai thì `void_expense` kèm lý do rồi ghi lại. OWNER / MANAGER đọc qua RLS; ghi chỉ qua hàm. Tiền sửa chữa (`maintenance_requests.cost_amount`) được cộng ở lớp đọc, không chép sang đây |
+| `rooms.photo_paths` | (20270104000200) Tối đa 6 đường dẫn ảnh trong bucket private `room-photos` (`{owner}/{room}/{uuid}.jpg`), ảnh đầu là ảnh bìa. Khách vãng lai chỉ mở được ảnh khi phòng đang trống và link của khu đang mở |
+| `invoices.kind` | (20270104000100) `monthly` hoặc `supplementary` (hóa đơn bổ sung). Mỗi hợp đồng + kỳ có tối đa một hóa đơn `monthly` còn hiệu lực và một bản nháp `supplementary` |
 | `audit_logs` | Nhật ký bất biến cho `invoices`, `payments`, `rental_contracts`, `bank_accounts` (trigger) |
 | `ai_conversations`, `ai_messages` | Lượt dùng trợ lý AI (20261226000200): mỗi câu hỏi phía chủ nhà = 1 dòng `user` (đếm hạn mức) + 1 dòng `assistant` (mang `tokens_in`/`tokens_out`); **không lưu nội dung** (`content = ''`); 1 cuộc trò chuyện / người / tháng. Client chỉ đọc của chính mình; mọi ghi qua `record_ai_usage` (đã thu hồi INSERT/UPDATE/DELETE, xóa lịch sử không reset được hạn mức) |
 
@@ -184,6 +187,9 @@ Lỗi nghiệp vụ: `errcode P0001` + message là mã ổn định; thiếu quy
 | `save_sepay_key(hash, last4)`, `delete_sepay_key()` | OWNER | (20270103000100) khóa mới thay khóa cũ ngay |
 | `use_sepay_key(hash)` | service role | (20270103000100) webhook hỏi khóa này của chủ nhà nào |
 | `owner_auto_match(owner)` | OWNER, MANAGER, người thuê của họ | (20270103000100) đúng khi đã có giao dịch ngân hàng báo về trong 60 ngày; màn hình chỉ hứa "tự xác nhận" khi đúng |
+| `create_supplementary_invoice(contract, period, items jsonb)` | OWNER, MANAGER | (20270104000100) chỉ khi hóa đơn tháng đã phát hành; `MONTHLY_INVOICE_MISSING`, `MONTHLY_INVOICE_DRAFT`, `SUPPLEMENTARY_DRAFT_EXISTS`, `SUPPLEMENTARY_METER_BILLED`. `void_invoice` từ chối hủy hóa đơn tháng khi hóa đơn bổ sung còn tính điện nước (`SUPPLEMENTARY_EXISTS`) |
+| `private.is_public_room_photo(name)` | anon (qua storage policy) | (20270104000200) ảnh thuộc phòng trống của khu đang mở link, và còn nằm trong `photo_paths` |
+| `record_expense(id, owner, property, category, amount, spent_on, note)`, `void_expense(id, reason)` | OWNER, MANAGER | (20270104000300) `id` do form tạo nên gửi lại không ghi trùng |
 | `save_room_services(room, services jsonb)` | OWNER, MANAGER | (20261231000100) thay toàn bộ dịch vụ đang bật của một phòng (≤ 20, không trùng, không phải điện/nước); `unit_price_amount` null = theo bảng giá; audit `room_services.save` |
 | `set_utility_rate(owner, property?, type, model, price?, tiers?, effective_from)` | OWNER, MANAGER | bậc thang kiểm bằng `private.valid_utility_tiers` (liên tục từ 0, số nguyên, chỉ bậc cuối mở, 1–10 bậc — `INVALID_TIERS`); cùng ngày bắt đầu → cập nhật tại chỗ, khác → đóng giá cũ (`effective_to = effective_from` mới) rồi thêm dòng mới; giá cũ giữ cho kỳ trước; audit `utility_rates.set` |
 | `save_services(owner, services jsonb, apply_to_all_rooms)` | OWNER, MANAGER | upsert theo `(owner_id, code)`, chỉ `fixed`/`per_person`; tùy chọn gắn vào mọi phòng (`room_services`, không ghi đè giá riêng); audit `services.save` |
@@ -279,6 +285,9 @@ Audit (SEC-015): `ip`, `user_agent`, `request_id` do client gửi qua PostgREST 
 | `20270101000100_push_notifications` | bảng `push_subscriptions`, `private.push_queue`; `save_push_subscription`, `claim_push_batch`, `finish_push_batch`; trigger `queue_push`; bật extension `pg_net`. **đã áp lên Homi (2026-12-26)**; web chạy được khi thiếu (nút bật bị ẩn) |
 | `20270102000100_push_mobile_app` | `push_subscriptions` nhận thêm mã Expo của app điện thoại (`p256dh`, `auth` được trống); `private.push_tickets`; `save_push_tickets`, `take_push_tickets`. **đã áp lên Homi (2026-12-27)** |
 | `20270103000100_owner_workflow_fixes` | `apply_payment` từ chối số tiền nhập tay lớn hơn số còn thiếu (`AMOUNT_EXCEEDS_REMAINING`; tiền từ ngân hàng vẫn nhận và báo dư); `update_draft_invoice`, `update_building`, `request_plan_change`; bảng `sepay_connections` và 3 hàm khóa SePay; `owner_auto_match`; trigger `notify_owner_payment`, `notify_owner_unmatched`. **đã áp lên Homi (2026-12-27)** |
+| `20270104000100_supplementary_invoices` | `invoices.kind`, hai unique index theo kỳ, `create_supplementary_invoice`; cập nhật `create_invoice_with_items`, `void_invoice`, `terminate_rental_contract`. **đã áp lên Homi (2026-12-27)** |
+| `20270104000200_room_photos` | `rooms.photo_paths`, bucket `room-photos`, 4 storage policy, `private.is_public_room_photo`; `get_public_listing` trả thêm `photos`. **đã áp lên Homi (2026-12-27)** |
+| `20270104000300_expenses` | bảng `expenses`, `record_expense`, `void_expense`. **đã áp lên Homi (2026-12-27)**; web chạy được khi thiếu (báo cáo coi như chưa có chi phí) |
 
 Quy tắc:
 1. Không sửa migration đã áp dụng ở môi trường dùng chung — viết migration mới (`npm run supabase -- migration new <ten>`).

@@ -24,6 +24,8 @@ import type {
   EmployeeStatus,
   Gender,
   InvoiceItemType,
+  ExpenseCategory,
+  InvoiceKind,
   InvoiceStatus,
   MaintenanceCategory,
   MaintenancePriority,
@@ -132,6 +134,8 @@ export interface Room extends OwnedRow {
   status: RoomStatus;
   amenities: string[];
   description: string | null;
+  /** bucket `room-photos`, first = cover (missing before 20270104000200) */
+  photo_paths?: string[];
   /**
    * "Ngừng sử dụng" (20261225000100): null = đang dùng. Chỉ đổi qua archive_room()/restore_room().
    * Optional because rows read before that migration is applied simply lack the column — treat missing as null.
@@ -484,6 +488,8 @@ export interface Invoice extends OwnedRow {
   tenant_id: UUID;
   invoice_no: string;
   period: ISODate;
+  /** missing on a database without 20270104000100 = monthly */
+  kind?: InvoiceKind;
   issue_date: ISODate | null;
   due_date: ISODate | null;
   status: InvoiceStatus;
@@ -760,6 +766,20 @@ export interface CronRun {
   request_id: string | null;
 }
 
+/** A cost the landlord paid; never edited or deleted, only voided (20270104000300). */
+export interface Expense extends OwnedRow {
+  /** null = shared by every khu trọ */
+  property_id: UUID | null;
+  category: ExpenseCategory;
+  amount: number;
+  spent_on: ISODate;
+  note: string | null;
+  created_by: UUID | null;
+  voided_at: ISODateTime | null;
+  voided_by: UUID | null;
+  void_reason: string | null;
+}
+
 /** Table name → row type, for generic helpers. */
 export interface Tables {
   profiles: Profile;
@@ -789,6 +809,7 @@ export interface Tables {
   room_services: RoomService;
   room_assets: RoomAsset;
   bank_accounts: BankAccount;
+  expenses: Expense;
   invoices: Invoice;
   invoice_items: InvoiceItem;
   payments: Payment;

@@ -70,60 +70,62 @@ function Loading({ label }: { label: string }) {
 }
 
 // ── Trả phòng ─────────────────────────────────────────────────────────────────────────────────────────────
-export function MoveOutButton({
-  contractId,
-  contractNo,
-  roomCode,
-  ownerId,
-}: {
-  contractId: string;
-  contractNo: string;
-  roomCode: string;
-  ownerId: string;
-}) {
-  const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [result, setResult] = React.useState<MoveOutResult | null>(null);
-  const { info, error, load } = useContractInfo(contractId);
+type MoveOutTarget = { contractId: string; contractNo: string; roomCode: string };
+const OpenMoveOut = React.createContext<(target: MoveOutTarget) => void>(() => undefined);
 
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (!next && result) {
-      setResult(null);
-      router.refresh();
-    }
-  };
-
+/**
+ * Holds the move-out dialog above the contract list: ending a contract refreshes the list, which removes that card's
+ * button (and, under a filter, the whole card). The settlement must stay on screen until the landlord closes it.
+ */
+export function MoveOutProvider({ ownerId, children }: { ownerId: string; children: React.ReactNode }) {
+  const [target, setTarget] = React.useState<MoveOutTarget | null>(null);
   return (
-    <>
-      <Button
-        variant="ghost"
-        tone="danger"
-        size="sm"
-        className="text-danger-strong"
-        onClick={() => {
-          setOpen(true);
-          void load();
-        }}
-      >
-        <DoorOpen aria-hidden /> Trả phòng
-      </Button>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent size="md" title={result ? `Đã trả phòng ${roomCode}` : `Trả phòng ${roomCode} · ${contractNo}`}>
-          <div className="grid gap-4 text-[15px]" aria-live="polite" aria-busy={!result && !info && !error}>
-            {result ? (
-              <Settlement result={result} ownerId={ownerId} onClose={() => onOpenChange(false)} />
-            ) : error ? (
-              <p className="text-danger-strong">{error}</p>
-            ) : !info ? (
-              <Loading label="Đang tải hợp đồng" />
-            ) : (
-              <MoveOutForm info={info} onSettled={setResult} />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+    <OpenMoveOut value={setTarget}>
+      {children}
+      {target ? <MoveOutDialog key={target.contractId} target={target} ownerId={ownerId} onClose={() => setTarget(null)} /> : null}
+    </OpenMoveOut>
+  );
+}
+
+export function MoveOutButton(target: MoveOutTarget) {
+  const open = React.use(OpenMoveOut);
+  return (
+    <Button variant="ghost" tone="danger" size="sm" className="text-danger-strong" onClick={() => open(target)}>
+      <DoorOpen aria-hidden /> Trả phòng
+    </Button>
+  );
+}
+
+function MoveOutDialog({ target, ownerId, onClose }: { target: MoveOutTarget; ownerId: string; onClose: () => void }) {
+  const router = useRouter();
+  const [result, setResult] = React.useState<MoveOutResult | null>(null);
+  const { info, error, load } = useContractInfo(target.contractId);
+  const started = React.useRef(false);
+  React.useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void load();
+  }, [load]);
+  const close = () => {
+    onClose();
+    if (result) router.refresh();
+  };
+  return (
+    <Dialog open onOpenChange={(next) => (next ? undefined : close())}>
+      <DialogContent size="md" title={result ? `Đã trả phòng ${target.roomCode}` : `Trả phòng ${target.roomCode} · ${target.contractNo}`}>
+        <div className="grid gap-4 text-[15px]" aria-live="polite" aria-busy={!result && !info && !error}>
+          {result ? (
+            <Settlement result={result} ownerId={ownerId} onClose={close} />
+          ) : error ? (
+            <p className="text-danger-strong">{error}</p>
+          ) : !info ? (
+            <Loading label="Đang tải hợp đồng" />
+          ) : (
+            <MoveOutForm info={info} onSettled={setResult} />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -280,7 +282,7 @@ function MoveOutForm({ info, onSettled }: { info: MoveOutInfo; onSettled: (r: Mo
       </FormField>
 
       <p className="text-[14px] text-muted-foreground">
-        Hợp đồng sẽ chấm dứt và phòng trở về trống. Hóa đơn tháng cuối được tạo ở dạng nháp để bạn xem lại rồi phát hành.
+        Hợp đồng sẽ chấm dứt và phòng trở về trống. Hóa đơn tháng cuối được tạo ở dạng nháp để bạn xem lại rồi phát hành. Nếu tháng này đã gửi hóa đơn, Homi chỉ thu thêm phần điện nước dùng sau lần ghi số.
       </p>
       <Button type="submit" variant="destructive" loading={busy} loadingText="Đang quyết toán…">
         <DoorOpen aria-hidden /> Chấm dứt và quyết toán
@@ -311,7 +313,11 @@ function Settlement({ result, ownerId, onClose }: { result: MoveOutResult; owner
         <p className="text-muted-foreground">
           {result.finalInvoice.created ? "Đã tạo" : "Đã có sẵn"} hóa đơn tháng cuối {formatVND(result.finalInvoice.totalAmount)}
           {result.finalInvoice.status === "draft" ? " (nháp, cần phát hành)" : ""}.
-          {!result.finalInvoice.created ? " Nếu hóa đơn này lập trước khi trả phòng, hãy hủy và tạo lại để tính theo ngày ở." : ""}
+          {result.finalInvoice.created
+            ? ""
+            : result.finalInvoice.status === "draft"
+              ? " Hóa đơn nháp này lập trước khi trả phòng: hủy và tạo lại để tính theo ngày ở và số đồng hồ vừa chốt."
+              : " Hóa đơn đã gửi nên giữ nguyên, tiền phòng không tự giảm theo ngày ở."}
         </p>
       ) : (
         <p className="flex gap-2 rounded-xl bg-warning-soft/70 p-3 text-[14px]">
@@ -319,9 +325,25 @@ function Settlement({ result, ownerId, onClose }: { result: MoveOutResult; owner
           <span>Chưa tạo được hóa đơn tháng cuối{result.finalInvoiceError ? `: ${result.finalInvoiceError}` : ""}. Tạo lại ở mục Hóa đơn.</span>
         </p>
       )}
+      {result.supplementary ? (
+        <p className="rounded-xl bg-info-soft p-3 text-[15px]">
+          {result.supplementaryError
+            ? `Đang có sẵn hóa đơn bổ sung ${formatVND(result.supplementary.totalAmount)} chưa phát hành.`
+            : `Đã tạo hóa đơn bổ sung ${formatVND(result.supplementary.totalAmount)} cho điện nước dùng thêm (nháp, cần phát hành).`}{" "}
+          <Link href={`/dashboard/invoices/${result.supplementary.id}`} className="font-semibold underline underline-offset-4">
+            Xem hóa đơn bổ sung
+          </Link>
+        </p>
+      ) : null}
+      {result.supplementaryError ? (
+        <p className="flex gap-2 rounded-xl bg-warning-soft/70 p-3 text-[14px]">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning-strong" aria-hidden />
+          <span>Chưa thu được điện nước dùng thêm: {result.supplementaryError} Mở hóa đơn tháng cuối rồi bấm Thu thêm để làm lại.</span>
+        </p>
+      ) : null}
       <p className="text-[14px] text-muted-foreground">
         Số hoàn cọc ở trên là tạm tính. Bước tiếp theo: kiểm tra thiết bị, hai bên ký biên bản trả phòng, rồi quyết toán cọc
-        (cọc trừ nợ và đền bù, phần còn lại hoàn cho khách). Phát hành hoặc hủy hóa đơn tháng cuối trước khi quyết toán.
+        (cọc trừ nợ và đền bù, phần còn lại hoàn cho khách). Phát hành hoặc hủy các hóa đơn nháp trước khi quyết toán.
       </p>
       <HandoverButton contractId={result.contractId} ownerId={ownerId} kind="move_out" label="Kiểm tra thiết bị & quyết toán cọc" variant="soft" size="md" />
       <div className="grid gap-2 sm:grid-cols-2">

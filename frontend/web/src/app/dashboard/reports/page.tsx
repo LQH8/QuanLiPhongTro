@@ -1,6 +1,6 @@
-import { ArrowDownRight, ArrowUpRight, BarChart3, DoorOpen, Landmark, ReceiptText, TrendingUp, Wallet } from "lucide-react";
-import type { ContractListItem } from "@smarthost/types";
-import { addDays, addMonthsToPeriod, formatPeriod, formatVND, LEGAL_RULES, periodOf, rentalTaxEstimate } from "@smarthost/shared";
+import { ArrowDownRight, ArrowUpRight, BarChart3, ChevronRight, Coins, DoorOpen, Landmark, ReceiptText, TrendingUp, Wallet } from "lucide-react";
+import type { ContractListItem, ExpenseListItem } from "@smarthost/types";
+import { addDays, addMonthsToPeriod, EXPENSE_CATEGORY_LABEL, formatDate, formatPeriod, formatVND, LEGAL_RULES, periodOf, rentalTaxEstimate } from "@smarthost/shared";
 import { OccupancyChart, RevenueChart } from "@/components/charts/charts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -12,7 +12,8 @@ import { ProgressFill } from "@/components/motion/progress-fill";
 import { DataTable } from "@/components/ui/table";
 import { Segmented } from "@/components/ui/segmented";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
-import { defaultExportRange, periodToMonth, trimLeadingEmpty } from "@/lib/reports";
+import { defaultExportRange, expensesByPeriod, monthToPeriod, periodToMonth, trimLeadingEmpty } from "@/lib/reports";
+import { ExpenseDialog, VoidExpenseDialog } from "@/components/owner/expenses";
 import { ReportExportPanel } from "@/components/owner/report-export-panel";
 import { cn, formatPercent } from "@/lib/utils";
 
@@ -38,18 +39,66 @@ function occupancyFor(periods: string[], contracts: ContractListItem[], roomCoun
   });
 }
 
+function Profit({ value }: { value: number }) {
+  return <span className={cn("font-bold tabular-nums", value < 0 ? "text-danger-strong" : "text-success-strong")}>{formatVND(value)}</span>;
+}
+
+/** Costs grouped by month, newest first; each month opens to its rows. */
+function ExpenseMonths({ expenses }: { expenses: ExpenseListItem[] }) {
+  const months = [...expensesByPeriod(expenses)].sort(([a], [b]) => b.localeCompare(a));
+  return (
+    <div className="divide-y divide-border border-y border-border">
+      {months.map(([period, total]) => (
+        <details key={period} className="group">
+          <summary className="flex min-h-12 cursor-pointer items-center gap-2 py-2 text-[15px]">
+            <ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+            <span className="flex-1 font-semibold">Chi phí {formatPeriod(period).toLowerCase()}</span>
+            <span className="font-semibold tabular-nums">{formatVND(total)}</span>
+          </summary>
+          <ul className="divide-y divide-border pb-2 sm:pl-6">
+            {expenses
+              .filter((e) => monthToPeriod(periodToMonth(e.date)) === period)
+              .map((e) => (
+                <li key={`${e.source}-${e.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="text-[15px] font-semibold">
+                      {EXPENSE_CATEGORY_LABEL[e.category]}
+                      {e.roomCode ? ` phòng ${e.roomCode}` : ""}
+                    </p>
+                    <p className="text-[14px] text-muted-foreground-subtle [overflow-wrap:anywhere]">
+                      {[formatDate(e.date), e.propertyId ? e.propertyName : "Dùng chung mọi khu", e.note].filter(Boolean).join(", ")}
+                    </p>
+                  </div>
+                  <span className="text-[15px] font-semibold tabular-nums">{formatVND(e.amount)}</span>
+                  {e.source === "expense" ? (
+                    <VoidExpenseDialog expenseId={e.id} label={`${EXPENSE_CATEGORY_LABEL[e.category]} ${formatVND(e.amount)} ngày ${formatDate(e.date)}`} />
+                  ) : (
+                    <span className="text-[13px] text-muted-foreground-subtle">Từ mục Sửa chữa</span>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
   const { ds, ownerId } = await ownerContext("report.view");
   const params = await searchParams;
   const range: Range = sp(params, "range") === "6" ? 6 : 12;
-  const [year, overview, contracts, rooms, properties] = await Promise.all([
+  const windowStart = addMonthsToPeriod(periodOf(), -(range - 1));
+  const [year, overview, contracts, rooms, properties, expenses] = await Promise.all([
     ds.getRevenueReport(ownerId, { months: 12 }), // 12 months always: the tax card needs the calendar year
     ds.getOwnerOverview(ownerId),
     ds.listContracts(ownerId),
     ds.listRooms(ownerId),
     ds.listProperties(ownerId),
+    ds.listExpenses(ownerId, { from: windowStart, to: addDays(addMonthsToPeriod(periodOf(), 1), -1) }),
   ]);
-  const series = trimLeadingEmpty(year.slice(-range));
+  const spentIn = expensesByPeriod(expenses);
+  const series = trimLeadingEmpty(year.slice(-range).map((p) => ({ ...p, expenseAmount: spentIn.get(p.period) ?? 0 })));
   const thisYear = periodOf().slice(0, 4);
   const yearCollected = year.filter((p) => p.period.startsWith(thisYear)).reduce((s, p) => s + p.collectedAmount, 0);
   const tax = rentalTaxEstimate(yearCollected);
@@ -65,9 +114,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       items={RANGES.map((r) => ({ value: String(r), label: `${r} tháng`, href: r === 12 ? "/dashboard/reports" : `/dashboard/reports?range=${r}` }))}
     />
   );
+  const actions = (
+    <>
+      {rangeSwitch}
+      <ExpenseDialog properties={properties.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name }))} />
+    </>
+  );
   const invoiced = series.reduce((s, p) => s + p.invoicedAmount, 0);
   const collected = series.reduce((s, p) => s + p.collectedAmount, 0);
   const active = series.filter((p) => p.invoicedAmount > 0);
+  const spent = series.reduce((s, p) => s + p.expenseAmount, 0);
+  const profit = collected - spent;
   const avg = active.length ? collected / active.length : 0;
   const rate = invoiced ? collected / invoiced : 0;
   // Best / slowest month: only closed months — the current one is still being collected.
@@ -83,9 +140,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   if (series.length === 0) {
     return (
       <>
-        <PageHeader title="Báo cáo" eyebrow={`${rangeLabel} gần nhất`} actions={rangeSwitch} />
+        <PageHeader title="Báo cáo" eyebrow={`${rangeLabel} gần nhất`} actions={actions} />
         <Card>
-          <EmptyState icon={BarChart3} title="Chưa có số liệu" description="Báo cáo sẽ có sau khi bạn phát hành hóa đơn đầu tiên." />
+          <EmptyState icon={BarChart3} title="Chưa có số liệu" description="Báo cáo sẽ có sau khi bạn phát hành hóa đơn đầu tiên hoặc ghi chi phí đầu tiên." />
         </Card>
       </>
     );
@@ -96,7 +153,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       <PageHeader
         title="Báo cáo"
         eyebrow={`${rangeLabel} gần nhất · ${formatPeriod(series[0].period)} – ${formatPeriod(series.at(-1)!.period)}${series.length < range ? ` (từ tháng đầu tiên có số liệu)` : ""}`}
-        actions={rangeSwitch}
+        actions={actions}
       />
 
       <div className="mb-5 grid gap-5 lg:grid-cols-5">
@@ -165,6 +222,39 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       <Card className="mb-5">
         <CardHeader>
           <CardTitle>
+            <IconTile icon={Coins} tone="amber" size="sm" /> Lãi / lỗ trong {series.length < range ? `${series.length} tháng có số liệu` : rangeLabel}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-[13px] text-muted-foreground-subtle">Đã thu</dt>
+              <dd className="text-[19px] font-bold tabular-nums">{formatVND(collected)}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted-foreground-subtle">Chi phí</dt>
+              <dd className="text-[19px] font-bold tabular-nums">{formatVND(spent)}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted-foreground-subtle">{profit < 0 ? "Lỗ" : "Lãi"}</dt>
+              <dd className="text-[19px]">
+                <Profit value={profit} />
+              </dd>
+            </div>
+          </dl>
+          {expenses.length ? (
+            <ExpenseMonths expenses={expenses} />
+          ) : (
+            <p className="text-[15px] text-muted-foreground-subtle">Chưa ghi chi phí nào. Ghi tiền điện nước tổng, internet, lương để biết mỗi tháng còn lại bao nhiêu.</p>
+          )}
+          <p className="text-[13px] text-muted-foreground-subtle">Lãi / lỗ bằng tiền đã thu trừ chi phí. Tiền sửa chữa đã xong được tính tự động. Tiền cọc không tính vào đây.</p>
+        </CardContent>
+      </Card>
+
+      <div className="mb-5 grid gap-5 lg:grid-cols-5">
+      <Card className="lg:col-span-3">
+        <CardHeader>
+          <CardTitle>
             <IconTile icon={BarChart3} tone="teal" size="sm" /> Phát sinh và đã thu theo tháng
           </CardTitle>
         </CardHeader>
@@ -172,19 +262,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           <RevenueChart data={series} height={320} />
         </CardContent>
       </Card>
-      <div className="grid gap-5 lg:grid-cols-5">
-        <Card className="lg:col-span-2 lg:self-start">
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>
               <IconTile icon={DoorOpen} tone="sky" size="sm" /> Tỷ lệ lấp đầy
             </CardTitle>
           </CardHeader>
-          <p className="-mt-1 px-5 text-[13px] text-muted-foreground-subtle">Phòng có hợp đồng trong từng tháng; tháng này tính theo trạng thái phòng hôm nay. Cùng khoảng với biểu đồ trên.</p>
+          <p className="-mt-1 px-5 text-[13px] text-muted-foreground-subtle">Phòng có hợp đồng trong từng tháng; tháng này tính theo trạng thái phòng hôm nay. Cùng khoảng với biểu đồ doanh thu.</p>
           <CardContent>
             <OccupancyChart data={occupancy} height={240} />
           </CardContent>
         </Card>
-        <Card className="lg:col-span-3">
+      </div>
+        <Card>
           <CardHeader>
             <CardTitle>
               <IconTile icon={ReceiptText} tone="green" size="sm" /> Chi tiết theo tháng
@@ -201,6 +291,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
               { key: "p", header: "Kỳ", primary: true, cell: (p) => <span className="font-semibold">{formatPeriod(p.period)}</span> },
               { key: "i", header: "Phát sinh", align: "right", cell: (p) => <span className="tabular-nums">{formatVND(p.invoicedAmount)}</span> },
               { key: "c", header: "Thực thu", align: "right", cell: (p) => <span className="font-semibold tabular-nums text-success-strong">{formatVND(p.collectedAmount)}</span> },
+              { key: "e", header: "Chi phí", align: "right", cell: (p) => <span className="tabular-nums">{formatVND(p.expenseAmount)}</span> },
+              {
+                key: "l",
+                header: "Lãi / lỗ",
+                align: "right",
+                cell: (p) => <Profit value={p.collectedAmount - p.expenseAmount} />,
+              },
               {
                 key: "r",
                 header: "Tỷ lệ thu",
@@ -218,7 +315,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
             ]}
           />
         </Card>
-      </div>
 
       <Card className="mt-5">
         <CardHeader>

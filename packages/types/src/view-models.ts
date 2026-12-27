@@ -28,7 +28,7 @@ import type {
   ISODateTime,
   UUID,
 } from "./database";
-import type { AppRole, InvoiceStatus, RoomStatus, UtilityType, WebhookMatchStatus } from "./enums";
+import type { AppRole, ExpenseCategory, InvoiceStatus, RoomStatus, UtilityType, WebhookMatchStatus } from "./enums";
 
 /** One landlord an employee works for (public.my_workplaces()). */
 export interface Workplace {
@@ -382,5 +382,20 @@ export interface PublicListing {
     deposit: number;
     maxOccupants: number;
     amenities: string[];
+    /** storage paths in `room-photos` (missing before 20270104000200) */
+    photos?: string[];
   }>;
+}
+
+/** One line of the landlord's costs: typed by hand, or the cost of a finished repair (read only here). */
+export interface ExpenseListItem {
+  id: UUID;
+  source: "expense" | "repair";
+  date: ISODate;
+  propertyId: UUID | null;
+  propertyName: string | null;
+  roomCode: string | null;
+  category: ExpenseCategory;
+  amount: number;
+  note: string | null;
 }

@@ -71,6 +71,13 @@ export function meterSegmentsFor(args: {
           : null;
     if (start === null) continue;
 
+    // the month's reading was taken (and billed) before the previous renter moved out: this contract has used nothing
+    // up to it. A reading taken AFTER the move-out that is lower stays an error (typo) — calcConsumption reports it.
+    if (inbound && reading && !own && end < start && reading.created_at <= inbound.created_at) {
+      end = start;
+      readingId = null;
+    }
+
     segments.push({
       utility_type: type,
       start,
@@ -94,4 +101,17 @@ export function segmentsFromReadings(readings: UtilityReading[]): MeterSegment[]
     reading_id: r.id,
     ends_at_move_out: false,
   }));
+}
+
+/**
+ * Where the next month's reading starts: the last reading, or the move-out value read after it when that is higher
+ * (those units were charged to the renter who left). After a meter swap the old meter's move-out value means nothing.
+ */
+export function baselineAfterMoveOut(
+  last: Pick<UtilityReading, "room_id" | "utility_type" | "period" | "current_value" | "meter_reset">,
+  handovers: MeterHandover[],
+): number {
+  if (last.meter_reset) return Number(last.current_value);
+  const later = handovers.filter((h) => h.room_id === last.room_id && h.utility_type === last.utility_type && h.read_on >= last.period);
+  return Math.max(Number(last.current_value), ...later.map((h) => Number(h.reading_value)));
 }

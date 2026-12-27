@@ -18,16 +18,17 @@ export async function loadOwnerReport(ds: SmartHostDataSource, ownerId: string, 
   const fromPeriod = monthToPeriod(parsed.data.from);
   const toPeriod = monthToPeriod(parsed.data.to);
   const lastDay = addDays(addMonthsToPeriod(toPeriod, 1), -1);
-  const [properties, rooms, invoices, payments] = await Promise.all([
+  const [properties, rooms, invoices, payments, expenses] = await Promise.all([
     ds.listProperties(ownerId),
     // archived ("Ngừng sử dụng") rooms still own their invoices — keep them in scope so per-khu totals match "all"
     Promise.all([ds.listRooms(ownerId), ds.listRooms(ownerId, { archived: true })]).then(([inUse, archived]) => [...inUse, ...archived]),
     ds.listInvoices(ownerId),
     ds.listPayments(ownerId, { from: fromPeriod, to: lastDay }),
+    ds.listExpenses(ownerId, { from: fromPeriod, to: lastDay }),
   ]);
   const propertyId = parsed.data.propertyId;
   if (propertyId && !properties.some((p) => p.id === propertyId)) return { ok: false, code: "NOT_FOUND", message: "Không tìm thấy khu trọ." };
-  const report = buildOwnerReport({ invoices, payments, rooms, fromPeriod, toPeriod, propertyId });
+  const report = buildOwnerReport({ invoices, payments, rooms, expenses, fromPeriod, toPeriod, propertyId });
   if (propertyId) report.propertyName = properties.find((p) => p.id === propertyId)?.name ?? report.propertyName;
   return { ok: true, report, properties: properties.map((p) => ({ id: p.id, name: p.name })) };
 }

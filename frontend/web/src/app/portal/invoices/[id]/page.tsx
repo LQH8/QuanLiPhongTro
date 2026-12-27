@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ShieldCheck } from "lucide-react";
-import { formatPeriod } from "@smarthost/shared";
+import { formatInvoicePeriod } from "@smarthost/shared";
 import { InvoiceDetailView } from "@/components/shared/invoice-detail";
 import { PaidPreview } from "@/components/portal/paid-preview";
 import { InvoiceLiveStatus } from "@/components/portal/invoice-live-status";
@@ -39,7 +39,7 @@ export default async function PortalInvoiceDetail({ params }: { params: Promise<
           </p>
           {isDemoMode() ? (
             <div className="sm:w-72">
-              <PaidPreview amount={invoice.outstandingAmount} period={formatPeriod(invoice.period).toLocaleLowerCase("vi-VN")} />
+              <PaidPreview amount={invoice.outstandingAmount} period={formatInvoicePeriod(invoice).toLocaleLowerCase("vi-VN")} />
             </div>
           ) : null}
         </section>

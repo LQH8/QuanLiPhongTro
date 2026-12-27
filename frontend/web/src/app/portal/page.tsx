@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   Bell, CalendarClock, ChevronRight, Droplets, FileSignature, Gauge, QrCode, ReceiptText, Sparkles, Wallet, Wrench, Zap,
 } from "lucide-react";
-import { calcConsumption, displayInvoiceStatus, formatDate, formatDateTime, formatNumber, formatPeriod, formatRelative, formatVND, invoiceDaysToDue, MAINTENANCE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { calcConsumption, displayInvoiceStatus, formatDate, formatDateTime, formatNumber, formatInvoicePeriod, formatPeriod, formatRelative, formatVND, invoiceDaysToDue, MAINTENANCE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusBadge, StatusIcon } from "@/components/ui/badge";
@@ -105,7 +105,7 @@ export default async function PortalHome() {
           <div className="relative flex flex-wrap items-center justify-between gap-2">
             <h2 id="bill-title" className="flex items-center gap-2 text-[15px] font-semibold text-hero-muted">
               <ReceiptText className="size-5" aria-hidden />
-              {inv ? `Hóa đơn ${formatPeriod(inv.period).toLocaleLowerCase("vi-VN")}` : "Hóa đơn tháng này"}
+              {inv ? `Hóa đơn ${formatInvoicePeriod(inv).toLocaleLowerCase("vi-VN")}` : "Hóa đơn tháng này"}
             </h2>
             {shown ? (
               <HeroChip tone={late ? "danger" : "default"}>

@@ -18,6 +18,7 @@ import type {
   VerificationStatus,
   WebhookMatchStatus,
   AppRole,
+  ExpenseCategory,
   MaintenanceCategory,
   PaymentMethod,
   PropertyStatus,
@@ -129,6 +130,17 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: "Tiền mặt",
   other: "Khác",
   deposit: "Trừ tiền cọc",
+};
+
+export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
+  utilities: "Điện nước tổng",
+  internet: "Internet",
+  repair: "Sửa chữa",
+  cleaning: "Vệ sinh, rác",
+  salary: "Lương nhân viên",
+  lease: "Tiền thuê nhà",
+  tax: "Thuế, phí",
+  other: "Khác",
 };
 
 export const UTILITY_LABEL: Record<UtilityType, { label: string; unit: string }> = {

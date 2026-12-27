@@ -2,6 +2,7 @@
  * DemoDataSource — in-memory implementation of SmartHostDataSource over the SAMPLE dataset.
  * Enabled only by DATA_MODE=demo. Read-only: writes must return DEMO_READ_ONLY.
  */
+import { expenseItems } from "../expense-items";
 import type {
   ActivityItem,
   AuditLogListItem,
@@ -11,6 +12,7 @@ import type {
   ContractRequestListItem,
   ContractRequestStatus,
   EmployeeListItem,
+  ExpenseListItem,
   InvoiceDetail,
   InvoiceFilters,
   InvoiceListItem,
@@ -427,6 +429,11 @@ export class DemoDataSource implements SmartHostDataSource {
 
   async listBankAccounts(ownerId: string): Promise<BankAccount[]> {
     return this.d.bankAccounts.filter((b) => b.owner_id === ownerId);
+  }
+
+  async listExpenses(ownerId: string, { from, to }: { from: string; to: string }): Promise<ExpenseListItem[]> {
+    const own = <T extends { owner_id: string }>(xs: T[]) => xs.filter((x) => x.owner_id === ownerId);
+    return expenseItems({ typed: [], repairs: own(this.d.maintenance), rooms: own(this.d.rooms), properties: own(this.d.properties), from, to });
   }
 
   async getRevenueReport(ownerId: string, filters: { months: number }): Promise<RevenuePoint[]> {

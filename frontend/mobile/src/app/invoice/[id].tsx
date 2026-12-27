@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Banknote, BadgePercent, Droplets, Home, Landmark, Receipt, Wrench, Zap } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
-import { formatDate, formatDateTime, formatNumber, formatPeriod, formatVND, displayInvoiceStatus, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
+import { formatDate, formatDateTime, formatNumber, formatInvoicePeriod, formatVND, displayInvoiceStatus, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
 import type { InvoiceDetail, InvoiceItemType, Payment } from "@smarthost/types";
 import {
   AppText,
@@ -78,7 +78,7 @@ export default function InvoiceDetailScreen() {
           return (
             <>
               {paid ? (
-                <PaidState subtitle={`${formatPeriod(inv.period)} · Phòng ${inv.roomCode}`} amount={inv.total_amount} celebrate={celebrate}>
+                <PaidState subtitle={`${formatInvoicePeriod(inv)} · Phòng ${inv.roomCode}`} amount={inv.total_amount} celebrate={celebrate}>
                   <AppText variant="caption" tone="muted" align="center" selectable>
                     {inv.invoice_no}
                   </AppText>
@@ -88,7 +88,7 @@ export default function InvoiceDetailScreen() {
                   <View style={styles.headRow}>
                     <HeroChip>
                       <AppText variant="label" tone="hero">
-                        {formatPeriod(inv.period)} · Phòng {inv.roomCode}
+                        {formatInvoicePeriod(inv)} · Phòng {inv.roomCode}
                       </AppText>
                     </HeroChip>
                     <StatusBadge meta={displayInvoiceStatus(inv)} />

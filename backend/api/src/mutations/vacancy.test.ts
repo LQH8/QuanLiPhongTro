@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeDb } from "../testing/fake-supabase";
-import { getPublicListing, requestViewing, savePropertyListing, updateViewingStatus } from "./vacancy";
+import { getPublicListing, requestViewing, savePropertyListing, saveRoomPhotos, updateViewingStatus } from "./vacancy";
 
 const P = "11111111-1111-4111-8111-111111111111";
 const R = "22222222-2222-4222-8222-222222222222";
@@ -54,5 +54,16 @@ describe("vacancy link", () => {
     expect(await updateViewingStatus(db.client(), "owner-a", { id: R, status: "confirmed" })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect((await updateViewingStatus(db.client(), "owner-b", { id: R, status: "confirmed" })).ok).toBe(true);
     expect(db.rows("viewing_requests")[0]!.status).toBe("confirmed");
+  });
+});
+
+describe("room photos", () => {
+  const O = "33333333-3333-4333-8333-333333333333";
+  const photo = (n: number, owner = O, room = R) => `${owner}/${room}/44444444-4444-4444-8444-44444444444${n}.jpg`;
+
+  it("refuses another landlord's or another room's file, a repeated photo and a seventh one", async () => {
+    const db = new FakeDb();
+    const bad = [[photo(1, P)], [photo(1, O, P)], [`${O}/${R}/../x.jpg`], [photo(1), photo(1)], [1, 2, 3, 4, 5, 6, 7].map((n) => photo(n))];
+    for (const paths of bad) expect(await saveRoomPhotos(db.client(), O, { roomId: R, paths })).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
   });
 });

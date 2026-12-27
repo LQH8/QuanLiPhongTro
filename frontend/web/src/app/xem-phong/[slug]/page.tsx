@@ -3,12 +3,14 @@ import { DoorOpen, MapPin, Phone } from "lucide-react";
 import { formatVND } from "@smarthost/shared";
 import { VividCanvas } from "@/components/layout/app-canvas";
 import { Logo } from "@/components/layout/logo";
+import { RoomGallery } from "@/components/public/room-gallery";
 import { ViewingForm } from "@/components/public/viewing-form";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/states";
 import { isDemoMode } from "@/lib/env";
+import { roomPhotoUrls } from "@/lib/server/room-photos";
 import { cn } from "@/lib/utils";
 import { publicListing } from "@/lib/vacancy";
 
@@ -40,6 +42,8 @@ async function Listing({ params }: { params: Promise<{ slug: string }> }) {
       </main>
     );
   }
+  const photoUrls = await roomPhotoUrls(l.rooms.flatMap((r) => r.photos ?? []));
+  const photosOf = (paths: string[] | undefined) => (paths ?? []).flatMap((p) => photoUrls[p] ?? []);
   return (
     <main id="main" className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
       <Logo />
@@ -75,6 +79,11 @@ async function Listing({ params }: { params: Promise<{ slug: string }> }) {
                     <p className="text-[19px] font-bold tabular-nums text-brand-strong">{formatVND(r.rent)}/tháng</p>
                     <p className="text-[15px] tabular-nums text-muted-foreground-subtle">Cọc {formatVND(r.deposit)}</p>
                   </div>
+                  {photosOf(r.photos).length ? (
+                    <div className="mt-2 min-w-0 sm:col-span-2">
+                      <RoomGallery code={r.code} urls={photosOf(r.photos)} />
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

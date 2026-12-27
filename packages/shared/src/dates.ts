@@ -89,6 +89,12 @@ export function formatPeriod(period: string): string {
   return `Tháng ${Number(m)}/${y}`;
 }
 
+/** "Tháng 12/2026", or "Bổ sung tháng 12/2026" for a supplementary invoice (two invoices of one month must read differently). */
+export function formatInvoicePeriod(invoice: { period: string; kind?: string }): string {
+  const month = formatPeriod(invoice.period);
+  return invoice.kind === "supplementary" ? `Bổ sung ${month.toLocaleLowerCase("vi-VN")}` : month;
+}
+
 /** "2026-12-01" → "T12/26" (chart axis) */
 export function formatPeriodShort(period: string): string {
   const [y, m] = period.split("-");

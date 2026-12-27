@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, ReceiptText } from "lucide-react";
 import { INVOICE_STATUSES, type InvoiceStatus } from "@smarthost/types";
-import { addMonthsToPeriod, can, displayInvoiceStatus, formatDate, formatPeriod, formatPeriodShort, formatVND, INVOICE_STATUS, periodOf } from "@smarthost/shared";
+import { addMonthsToPeriod, can, displayInvoiceStatus, formatDate, formatInvoicePeriod, formatPeriod, formatPeriodShort, formatVND, INVOICE_STATUS, periodOf } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
@@ -126,7 +126,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                           {/* no status dot before the name: the red room chip + "Quá hạn" badge already say it, and the dot pushed names out of line */}
                           <span className="block font-semibold leading-snug [overflow-wrap:anywhere] sm:truncate">{i.tenantName}</span>
                           <span className="hidden truncate text-[13px] text-muted-foreground-subtle sm:block">
-                            {formatPeriod(i.period)} · {i.invoice_no}
+                            {formatInvoicePeriod(i)} · {i.invoice_no}
                             {i.due_date ? ` · Hạn ${formatDate(i.due_date)}` : ""}
                             {late ? <span className="font-semibold text-danger-strong">{late}</span> : null}
                           </span>
@@ -134,7 +134,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                       </span>
                       <span className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 sm:hidden">
                         <span className="text-[15px] tabular-nums">
-                          <span className="text-muted-foreground-subtle">{formatPeriodShort(i.period)} · </span>
+                          <span className="text-muted-foreground-subtle">{i.kind === "supplementary" ? "Bổ sung " : ""}{formatPeriodShort(i.period)} · </span>
                           <span className={cn("font-bold", amountCls)}>{formatVND(amount)}</span>
                           {late ? <span className="block text-[13px] font-semibold text-danger-strong">Quá hạn {d.overdueDays} ngày</span> : null}
                         </span>

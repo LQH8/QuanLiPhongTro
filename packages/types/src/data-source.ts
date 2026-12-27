@@ -18,6 +18,7 @@ import type {
   ContractListItem,
   ContractRequestListItem,
   EmployeeListItem,
+  ExpenseListItem,
   InvoiceDetail,
   InvoiceFilters,
   InvoiceListItem,
@@ -84,6 +85,8 @@ export interface SmartHostDataSource {
   listEmployees(ownerId: UUID): Promise<EmployeeListItem[]>;
   listServices(ownerId: UUID): Promise<Service[]>;
   listBankAccounts(ownerId: UUID): Promise<BankAccount[]>;
+  /** Live costs with `from` ≤ date ≤ `to`, newest first: typed ones + finished repairs that have a cost. */
+  listExpenses(ownerId: UUID, filters: { from: ISODate; to: ISODate }): Promise<ExpenseListItem[]>;
   getRevenueReport(ownerId: UUID, filters: { months: number }): Promise<RevenuePoint[]>;
   getOwnerSubscription(ownerId: UUID): Promise<SubscriptionWithPlan | null>;
 

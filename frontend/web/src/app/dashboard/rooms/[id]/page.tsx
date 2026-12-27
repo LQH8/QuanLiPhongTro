@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Archive, ChevronRight, DoorOpen, FileSignature, Gauge, ReceiptText, User } from "lucide-react";
-import { calcConsumption, can, CONTRACT_STATUS, currentRent, displayInvoiceStatus, formatDate, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
+import { calcConsumption, can, CONTRACT_STATUS, currentRent, displayInvoiceStatus, formatDate, formatNumber, formatInvoicePeriod, formatPeriod, formatVND, INVOICE_STATUS, UTILITY_LABEL } from "@smarthost/shared";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -17,10 +17,12 @@ import { InfoList } from "@/components/owner/info-list";
 import { RoomStatusBadge } from "@/components/owner/room-status-badge";
 import { RoomAssetsPanel } from "@/components/owner/room-assets-panel";
 import { RoomLifecycleButton } from "@/components/owner/room-lifecycle";
+import { RoomPhotosDialog } from "@/components/owner/room-photos-dialog";
 import { RoomServicesDialog } from "@/components/owner/room-services-dialog";
 import { SharedElement } from "@/components/motion/shared-element";
 import { ownerContext } from "@/lib/page";
 import { MeterIcon } from "@/components/forms/billing-forms";
+import { roomPhotoUrls } from "@/lib/server/room-photos";
 import { cn } from "@/lib/utils";
 
 const archivedRoom = (r: { archived_at?: string | null }) => !!r.archived_at;
@@ -33,6 +35,7 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
   const canManage = can(user.roles, "room.manage");
   const building = canManage ? (await ds.listBuildings(ownerId)).find((b) => b.id === room.building_id) : undefined;
   const priceList = canManage && !archivedRoom(room) ? (await ds.listServices(ownerId)).filter((s) => s.is_active && s.pricing_type !== "metered") : [];
+  const photoUrls = canManage ? await roomPhotoUrls(room.photo_paths ?? []) : {};
   const c = room.activeContract;
   const signed = c && c.status === "active" && c.signed_at;
   const archived = archivedRoom(room);
@@ -87,6 +90,10 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
                     }}
                   />
                 ) : null}
+                {/* photo_paths undefined = the database does not have the column yet */}
+                {archived || room.photo_paths === undefined ? null : (
+                  <RoomPhotosDialog variant="hero" room={{ ownerId, roomId: room.id, code: room.code, photos: room.photo_paths.map((path) => ({ path, url: photoUrls[path] })) }} />
+                )}
                 {archived ? null : <RoomQrButton roomId={room.id} roomCode={room.code} buildingName={room.buildingName} />}
                 {archived ? null : <RoomLifecycleButton roomId={room.id} roomCode={room.code} archived={false} variant="hero" />}
               </div>
@@ -249,9 +256,9 @@ export default async function RoomDetailPage({ params }: { params: Promise<{ id:
                 const shown = displayInvoiceStatus(i);
                 return (
                 <li key={i.id}>
-                  <Link href={`/dashboard/invoices/${i.id}`} aria-label={`${i.invoice_no}, ${formatPeriod(i.period)}, ${formatVND(i.total_amount)}, ${shown.label}`} className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-muted">
+                  <Link href={`/dashboard/invoices/${i.id}`} aria-label={`${i.invoice_no}, ${formatInvoicePeriod(i)}, ${formatVND(i.total_amount)}, ${shown.label}`} className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-muted">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{formatPeriod(i.period)}</span>
+                      <span className="block font-semibold">{formatInvoicePeriod(i)}</span>
                       <span className="block text-[13px] text-muted-foreground-subtle">{i.invoice_no}</span>
                     </span>
                     <span className="text-right">

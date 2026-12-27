@@ -3,7 +3,7 @@ import { Bell, CalendarClock, ChevronRight, CircleCheck, Droplets, FileText, His
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { displayInvoiceStatus, formatDate, formatNumber, formatPeriod, formatVND, UTILITY_LABEL, calcConsumption } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatNumber, formatInvoicePeriod, formatVND, UTILITY_LABEL, calcConsumption } from "@smarthost/shared";
 import type { TenantHome } from "@smarthost/types";
 import {
   AnimatedNumber,
@@ -50,7 +50,7 @@ export default function Home() {
     const t = setTimeout(
       () =>
         setPush({
-          title: inv && inv.outstandingAmount > 0 ? `Hóa đơn ${formatPeriod(inv.period).toLocaleLowerCase("vi-VN")} đã sẵn sàng` : "Bạn có thông báo mới",
+          title: inv && inv.outstandingAmount > 0 ? `Hóa đơn ${formatInvoicePeriod(inv).toLocaleLowerCase("vi-VN")} đã sẵn sàng` : "Bạn có thông báo mới",
           body:
             inv && inv.outstandingAmount > 0
               ? `Cần thanh toán ${formatVND(inv.outstandingAmount)}${inv.due_date ? ` trước ${formatDate(inv.due_date)}` : ""}. Chạm để xem.`
@@ -159,7 +159,7 @@ function BillHero({ home }: { home: TenantHome }) {
         {shown ? <StatusBadge meta={shown} /> : null}
       </View>
       <AppText variant="bodyStrong" tone="heroMuted" accessibilityRole="header">
-        {invoice ? `Hóa đơn ${formatPeriod(invoice.period).toLocaleLowerCase("vi-VN")}` : "Tiền phòng"}
+        {invoice ? `Hóa đơn ${formatInvoicePeriod(invoice).toLocaleLowerCase("vi-VN")}` : "Tiền phòng"}
         {owes ? " · cần thanh toán" : ""}
       </AppText>
       <AnimatedNumber value={home.outstandingAmount} variant="display" style={{ color: colors.heroForeground, fontSize: 40, lineHeight: 48 }} />

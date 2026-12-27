@@ -13,6 +13,9 @@ export const propertyListingSchema = z.object({
 });
 export type PropertyListingInput = z.input<typeof propertyListingSchema>;
 
+export const roomPhotosSchema = z.object({ roomId: uuidSchema, paths: z.array(z.string().max(200)).max(6, "Tối đa 6 ảnh mỗi phòng") });
+export type RoomPhotosInput = z.input<typeof roomPhotosSchema>;
+
 /** `preferredAt` = value of <input type="datetime-local">, read as Vietnam time. */
 export const viewingRequestSchema = z.object({
   slug: z.string().regex(LISTING_SLUG, "Đường dẫn không hợp lệ"),

@@ -22,11 +22,15 @@ export default async function OwnerInvoicePage({ params }: { params: Promise<{ i
           discountReason: discountLine?.description ?? "",
         }
       : undefined;
+  const supplement =
+    can(user.roles, "invoice.manage") && invoice.kind !== "supplementary" && !["draft", "void"].includes(invoice.status)
+      ? { contractId: invoice.contract_id, period: invoice.period }
+      : undefined;
   const canManage = can(user.roles, "invoice.manage") || can(user.roles, "payment.record");
   return (
     <>
       <BackLink href="/dashboard/invoices">Hóa đơn</BackLink>
-      <InvoiceDetailView invoice={invoice} viewer="owner" autoMatch={await ownerAutoMatch(ownerId)} moneyHidden={!can(user.roles, "payment.view")} actions={canManage ? <InvoiceActions invoiceId={invoice.id} status={invoice.status} outstanding={invoice.outstandingAmount} paid={invoice.paid_amount} dueDays={invoice.paymentDueDays ?? undefined} draft={draft} /> : null} />
+      <InvoiceDetailView invoice={invoice} viewer="owner" autoMatch={await ownerAutoMatch(ownerId)} moneyHidden={!can(user.roles, "payment.view")} actions={canManage ? <InvoiceActions invoiceId={invoice.id} status={invoice.status} outstanding={invoice.outstandingAmount} paid={invoice.paid_amount} dueDays={invoice.paymentDueDays ?? undefined} draft={draft} supplement={supplement} /> : null} />
     </>
   );
 }

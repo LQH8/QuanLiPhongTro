@@ -90,6 +90,12 @@ export function fromPostgrestError(error: { code?: string; message?: string } | 
     INVOICE_LOCKED: ["CONFLICT", "Chỉ sửa được hóa đơn nháp. Hóa đơn đã phát hành thì hủy rồi lập lại."],
     DISCOUNT_TOO_LARGE: ["VALIDATION_ERROR", "Số tiền giảm lớn hơn tổng hóa đơn."],
     FLOOR_HAS_ROOMS: ["CONFLICT", "Tầng bị bỏ đang có phòng. Chuyển hoặc xóa các phòng đó trước khi giảm số tầng."],
+    // supplementary invoices (20270104000100)
+    MONTHLY_INVOICE_MISSING: ["CONFLICT", "Tháng này chưa có hóa đơn. Lập hóa đơn tháng trước, rồi thêm khoản thu vào đó."],
+    MONTHLY_INVOICE_DRAFT: ["CONFLICT", "Hóa đơn tháng này còn là bản nháp. Bấm “Sửa khoản” để thêm thẳng vào hóa đơn đó."],
+    SUPPLEMENTARY_DRAFT_EXISTS: ["CONFLICT", "Tháng này đang có một hóa đơn bổ sung nháp. Sửa, phát hành hoặc hủy hóa đơn đó trước."],
+    SUPPLEMENTARY_METER_BILLED: ["CONFLICT", "Điện nước dùng thêm của tháng này đã nằm trong một hóa đơn bổ sung."],
+    SUPPLEMENTARY_EXISTS: ["CONFLICT", "Tháng này có hóa đơn bổ sung thu tiền điện nước. Hủy hóa đơn bổ sung trước, rồi mới hủy hóa đơn tháng."],
     BANK_ACCOUNT_TAKEN: ["CONFLICT", "Số tài khoản này đã được đăng ký trên Homi. Liên hệ hỗ trợ nếu đây là tài khoản của bạn."],
   };
   if (isSchemaMissing(error)) {

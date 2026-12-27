@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, QrCode, ReceiptText } from "lucide-react";
-import { displayInvoiceStatus, formatDate, formatPeriod, formatVND, INVOICE_STATUS } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatInvoicePeriod, formatVND, INVOICE_STATUS } from "@smarthost/shared";
 import { Card } from "@/components/ui/card";
 import { Stagger } from "@/components/motion/stagger";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -51,7 +51,7 @@ export default async function PortalInvoicesPage() {
                       )}
                     >
                       <span className="flex items-center justify-between gap-3">
-                        <span className="text-[17px] font-bold">{formatPeriod(i.period)}</span>
+                        <span className="text-[17px] font-bold">{formatInvoicePeriod(i)}</span>
                         <AnimatedStatusBadge status={shown.status} map={INVOICE_STATUS} />
                       </span>
                       <span>
@@ -78,7 +78,7 @@ export default async function PortalInvoicesPage() {
                       <Link href={`/portal/invoices/${i.id}`} className="group flex items-center gap-3 px-4 py-4 transition-colors hover:bg-surface-muted/60 sm:px-5">
                         <IconTile icon={ReceiptText} tone={i.status === "void" ? "gray" : "green"} />
                         <span className="min-w-0 flex-1">
-                          <span className="block whitespace-nowrap text-[17px] font-semibold">{formatPeriod(i.period)}</span>
+                          <span className="block whitespace-nowrap text-[17px] font-semibold">{formatInvoicePeriod(i)}</span>
                           <span className="block text-[15px] text-muted-foreground-subtle">{i.invoice_no}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">

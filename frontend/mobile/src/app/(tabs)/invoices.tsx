@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { ReceiptText } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
-import { displayInvoiceStatus, formatDate, formatPeriod } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatInvoicePeriod } from "@smarthost/shared";
 import { AppText, EmptyState, FadeIn, IconTile, MoneyText, Plate, QueryView, Screen, StatusBadge, type TileTone } from "@/components";
 import { useTenantInvoices } from "@/hooks/use-tenant";
 import { useTheme } from "@/theme";
@@ -32,7 +32,7 @@ export default function Invoices() {
                   <FadeIn key={inv.id} index={i}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Hóa đơn ${formatPeriod(inv.period)}, ${status.label}`}
+                      accessibilityLabel={`Hóa đơn ${formatInvoicePeriod(inv)}, ${status.label}`}
                       onPress={() => router.push({ pathname: "/invoice/[id]", params: { id: inv.id } })}
                       style={({ pressed }) => [
                         styles.row,
@@ -42,7 +42,7 @@ export default function Invoices() {
                       <IconTile icon={ReceiptText} tone={toneFor(status.status, owes)} size={44} />
                       <View style={styles.main}>
                         <AppText variant="subheading" numberOfLines={1}>
-                          {formatPeriod(inv.period)}
+                          {formatInvoicePeriod(inv)}
                         </AppText>
                         {owes && inv.due_date ? (
                           <AppText variant="caption" tone={late ? "danger" : "muted"}>

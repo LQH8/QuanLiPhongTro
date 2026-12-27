@@ -29,7 +29,7 @@ import {
   voidInvoiceAction,
 } from "@/lib/server/owner-actions";
 import { cn } from "@/lib/utils";
-import { DraftInvoiceDialog, type DraftInvoiceValues } from "./draft-invoice-dialog";
+import { DraftInvoiceDialog, SupplementaryInvoiceDialog, type DraftInvoiceValues } from "./draft-invoice-dialog";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberValue, toastResult, useActionForm } from "./use-action-form";
 
@@ -271,6 +271,7 @@ export function InvoiceActions({
   paid,
   dueDays = 5,
   draft,
+  supplement,
 }: {
   invoiceId: string;
   status: string;
@@ -279,6 +280,8 @@ export function InvoiceActions({
   dueDays?: number;
   /** current hand-typed lines + discount of a draft */
   draft?: DraftInvoiceValues;
+  /** a sent monthly invoice: later charges go on a supplementary one */
+  supplement?: { contractId: string; period: string };
 }) {
   const [pending, start] = useTransition();
   const canPay = ["issued", "partially_paid", "overdue"].includes(status) && outstanding > 0;
@@ -296,6 +299,7 @@ export function InvoiceActions({
       ) : null}
       {status === "draft" && draft ? <DraftInvoiceDialog invoiceId={invoiceId} values={draft} /> : null}
       {canPay ? <CashPaymentDialog invoiceId={invoiceId} outstanding={outstanding} /> : null}
+      {supplement ? <SupplementaryInvoiceDialog {...supplement} /> : null}
       {canVoid ? (
         <ConfirmDialog
           trigger={

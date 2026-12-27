@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { VerifiedBadge } from "@/components/ui/seal";
 import { CreateContractDialog, CreateTenantDialog, InviteTenantDialog } from "@/components/forms/people-forms";
-import { CoTenantsButton, MoveOutButton } from "@/components/owner/move-out";
+import { CoTenantsButton, MoveOutButton, MoveOutProvider } from "@/components/owner/move-out";
 import { HandoverButton } from "@/components/owner/handover/handover-dialog";
 import { RenewContractDialog } from "@/components/forms/contract-renew-form";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -74,7 +74,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
     </Button>
   );
   return (
-    <>
+    <MoveOutProvider ownerId={ownerId}>
       <PageHeader title="Hợp đồng" actions={
           <>
             {createBtn}
@@ -238,7 +238,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
                           />
                         ) : null}
                         {canManage ? <HandoverButton contractId={c.id} ownerId={ownerId} kind="move_in" label="Nhận phòng" /> : null}
-                        {canManage ? <MoveOutButton contractId={c.id} contractNo={c.contract_no} roomCode={c.roomCode} ownerId={ownerId} /> : null}
+                        {canManage ? <MoveOutButton contractId={c.id} contractNo={c.contract_no} roomCode={c.roomCode} /> : null}
                       </span>
                     ) : c.status === "terminated" && canManage ? (
                       <HandoverButton contractId={c.id} ownerId={ownerId} kind="move_out" variant="soft" />
@@ -250,6 +250,6 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
           })}
         </Stagger>
       )}
-    </>
+    </MoveOutProvider>
   );
 }

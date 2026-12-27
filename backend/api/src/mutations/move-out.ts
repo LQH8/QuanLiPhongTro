@@ -2,7 +2,8 @@
  * Trả phòng & người ở ghép — migration 20261226000100.
  *  - moveOutInfo     read-only: what the "Trả phòng" dialog shows (deposit, open debt, last meter values, occupants).
  *  - settleMoveOut   terminate_rental_contract(…, final readings) → the final month's invoice for this contract only
- *                    (draft, owner issues it) → a settlement summary. The deposit balance is an estimate shown to the
+ *                    (draft, owner issues it); when that month was already issued, the units used since its reading go on
+ *                    a supplementary draft instead → a settlement summary. The deposit balance is an estimate shown to the
  *                    owner; no money moves here (refunds stay outside the ledger until a refund flow exists).
  *  - addContractTenant / endContractTenant   a roommate moves in / out of an active contract.
  * `ownerId` always comes from the server session; every write is one SECURITY DEFINER function that re-checks access.
@@ -18,6 +19,7 @@ import {
 import { currentRent } from "@smarthost/shared";
 import { fail, fromPostgrestError, ok } from "../errors";
 import { generateInvoices, terminateContract } from "./index";
+import { createSupplementaryInvoice, moveOutExtraUsage } from "./supplementary";
 
 type Client = SupabaseClient;
 
@@ -120,8 +122,11 @@ export interface MoveOutResult {
   finalInvoice: { id: string; created: boolean; totalAmount: number; status: string } | null;
   /** why no final invoice was made (e.g. no electricity price) — the contract is terminated regardless */
   finalInvoiceError: string | null;
+  /** the month's invoice was already issued: a draft for the electricity / water used after its reading */
+  supplementary: { id: string; totalAmount: number } | null;
+  supplementaryError: string | null;
   depositAmount: number;
-  /** still owed after move-out: open invoices + the final one */
+  /** still owed after move-out: open invoices + this month's drafts */
   owedAmount: number;
   /** deposit − owed: > 0 → refund to the renter, < 0 → still to collect (estimate, nothing is recorded) */
   balance: number;
@@ -150,12 +155,22 @@ export async function settleMoveOut(c: Client, ownerId: string, input: Terminate
   const g = await generateInvoices(c, ownerId, { period, contractId: p.data.contractId });
   if (!g.ok) finalInvoiceError = g.error.message;
 
-  const invoices = await c.from("invoices").select("id, period, status, total_amount, paid_amount").eq("owner_id", ownerId).eq("contract_id", p.data.contractId);
+  let supplementaryError: string | null = null;
+  const extra = await moveOutExtraUsage(c, ownerId, { contractId: p.data.contractId, period });
+  if (!extra.ok) supplementaryError = extra.error.message;
+  else if (extra.data.length > 0) {
+    const s = await createSupplementaryInvoice(c, ownerId, { contractId: p.data.contractId, period, includeMeters: true });
+    if (!s.ok) supplementaryError = s.error.message;
+  }
+
+  // every column: `kind` is missing on a database without 20270104000100
+  const invoices = await c.from("invoices").select("*").eq("owner_id", ownerId).eq("contract_id", p.data.contractId);
   if (invoices.error) return fromPostgrestError(invoices.error);
-  const rows = (invoices.data ?? []) as Array<{ id: string; period: string; status: string; total_amount: number; paid_amount: number }>;
-  const final = rows.find((i) => i.period === period && i.status !== "void") ?? null;
+  const rows = (invoices.data ?? []) as Array<{ id: string; period: string; kind?: string; status: string; total_amount: number; paid_amount: number }>;
+  const final = rows.find((i) => i.period === period && i.status !== "void" && i.kind !== "supplementary") ?? null;
+  const supplementary = rows.find((i) => i.period === period && i.status === "draft" && i.kind === "supplementary") ?? null;
   const owed = rows
-    .filter((i) => OPEN.includes(i.status) || (final && i.id === final.id && i.status === "draft"))
+    .filter((i) => OPEN.includes(i.status) || (i.status === "draft" && (i.id === final?.id || i.id === supplementary?.id)))
     .reduce((s, i) => s + Math.max(0, Number(i.total_amount) - Number(i.paid_amount)), 0);
   return ok({
     contractId: p.data.contractId,
@@ -164,6 +179,8 @@ export async function settleMoveOut(c: Client, ownerId: string, input: Terminate
       ? { id: final.id, created: g.ok ? g.data.created > 0 : false, totalAmount: Number(final.total_amount), status: final.status }
       : null,
     finalInvoiceError,
+    supplementary: supplementary ? { id: supplementary.id, totalAmount: Number(supplementary.total_amount) } : null,
+    supplementaryError,
     depositAmount: Number(deposit),
     owedAmount: owed,
     balance: Number(deposit) - owed,

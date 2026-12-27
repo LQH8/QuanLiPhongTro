@@ -1,8 +1,9 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { CalendarClock, DoorOpen, ExternalLink, Phone, TriangleAlert } from "lucide-react";
+import { CalendarClock, ChevronRight, DoorOpen, ExternalLink, Phone, TriangleAlert } from "lucide-react";
 import { mutations } from "@smarthost/api-client";
-import { formatDateTime, VIEWING_STATUS } from "@smarthost/shared";
+import { can, formatDateTime, VIEWING_STATUS } from "@smarthost/shared";
+import { RoomPhotosDialog } from "@/components/owner/room-photos-dialog";
 import { ListingDialog, ViewingStatusButtons } from "@/components/owner/vacancy-controls";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { EmptyState } from "@/components/ui/states";
 import { isDemoMode, serverEnv } from "@/lib/env";
 import { ownerContext } from "@/lib/page";
 import { siteOrigin } from "@/lib/server/origin";
+import { roomPhotoUrls } from "@/lib/server/room-photos";
 import { urlQrDataUrl } from "@/lib/server/qr";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DEMO_SLUG } from "@/lib/vacancy";
@@ -29,16 +31,19 @@ async function loadVacancy(ownerId: string) {
 }
 
 export default async function VacancyAdminPage() {
-  const { ds, ownerId } = await ownerContext("property.manage");
+  const { ds, ownerId, user } = await ownerContext("property.manage");
   const [properties, rooms, data] = await Promise.all([ds.listProperties(ownerId), ds.listRooms(ownerId), loadVacancy(ownerId)]);
   const origin = siteOrigin(serverEnv().SITE_URL, await headers());
   const active = properties.filter((p) => p.status === "active");
   const codeOf = new Map(rooms.map((r) => [r.id, r.code]));
+  // undefined = the database does not have the photo column yet
+  const photosReady = can(user.roles, "room.manage") && (isDemoMode() || rooms.some((r) => r.photo_paths !== undefined));
+  const photoUrls = photosReady ? await roomPhotoUrls(rooms.filter((r) => r.status === "vacant").flatMap((r) => r.photo_paths ?? [])) : {};
   const cards = await Promise.all(
     active.map(async (p) => {
       const listing = data?.listings.find((l) => l.property_id === p.id);
       const url = listing?.is_active ? `${origin}/xem-phong/${listing.slug}` : null;
-      return { p, listing, url, qr: url ? await urlQrDataUrl(url) : null, vacant: rooms.filter((r) => r.property_id === p.id && r.status === "vacant").length };
+      return { p, listing, url, qr: url ? await urlQrDataUrl(url) : null, vacant: rooms.filter((r) => r.property_id === p.id && r.status === "vacant") };
     }),
   );
   const demoLink = (
@@ -68,7 +73,7 @@ export default async function VacancyAdminPage() {
                     <h2 className="font-display text-[20px] font-bold text-primary">{p.name}</h2>
                     <Badge tone={url ? "success" : "neutral"}>{url ? "Link đang mở" : "Link đang tắt"}</Badge>
                   </div>
-                  <p className="mt-1 text-[15px] text-muted-foreground-subtle">{vacant ? `${vacant} phòng đang trống` : "Đang kín phòng"}</p>
+                  <p className="mt-1 text-[15px] text-muted-foreground-subtle">{vacant.length ? `${vacant.length} phòng đang trống` : "Đang kín phòng"}</p>
                   {url ? <CopyValue value={url} label={`link ${p.name}`} className="mt-3 max-w-full" valueClassName="min-w-0 text-[15px] [overflow-wrap:anywhere]" /> : null}
                   <div className="mt-4 flex flex-wrap gap-2">
                     <ListingDialog
@@ -84,6 +89,24 @@ export default async function VacancyAdminPage() {
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element -- data URL */}
                 {qr ? <img src={qr} alt={`Mã QR mở link phòng trống ${p.name}`} width={128} height={128} className="rounded-xl" /> : null}
+                {photosReady && vacant.length ? (
+                  <details className="group basis-full border-t border-border pt-3">
+                    <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-semibold text-secondary-hover">
+                      <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+                      Ảnh phòng trống ({vacant.filter((r) => r.photo_paths?.length).length}/{vacant.length} phòng có ảnh)
+                    </summary>
+                    <ul className="divide-y divide-border">
+                      {vacant.map((r) => (
+                        <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                          <span className="text-[15px]">
+                            <strong className="font-semibold">Phòng {r.code}</strong>, {r.buildingName}
+                          </span>
+                          <RoomPhotosDialog size="sm" room={{ ownerId, roomId: r.id, code: r.code, photos: (r.photo_paths ?? []).map((path) => ({ path, url: photoUrls[path] })) }} />
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
               </Card>
             </li>
           ))}

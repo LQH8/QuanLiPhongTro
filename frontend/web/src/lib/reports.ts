@@ -4,15 +4,25 @@
  * the Vietnam-time month they were received. The debt table lists, per room, what is still owed today on open invoices.
  * No I/O here: callers load owner-scoped rows through SmartHostDataSource (ownerId from the server session).
  */
-import type { InvoiceListItem, PaymentListItem, RevenuePoint, RoomListItem } from "@smarthost/types";
+import type { ExpenseListItem, InvoiceListItem, PaymentListItem, RevenuePoint, RoomListItem } from "@smarthost/types";
 import { addMonthsToPeriod, formatPeriod, periodOf, todayVN } from "@smarthost/shared";
 
 const OPEN = new Set(["issued", "partially_paid", "overdue"]);
 
 /** Drop leading months with nothing issued and nothing collected — the report starts at the first month with data. */
-export function trimLeadingEmpty<T extends Pick<RevenuePoint, "invoicedAmount" | "collectedAmount">>(series: T[]): T[] {
-  const first = series.findIndex((p) => p.invoicedAmount > 0 || p.collectedAmount > 0);
+export function trimLeadingEmpty<T extends Pick<RevenuePoint, "invoicedAmount" | "collectedAmount"> & { expenseAmount?: number }>(series: T[]): T[] {
+  const first = series.findIndex((p) => p.invoicedAmount > 0 || p.collectedAmount > 0 || (p.expenseAmount ?? 0) > 0);
   return first < 0 ? [] : series.slice(first);
+}
+
+/** Costs per billing month ("YYYY-MM-01"). */
+export function expensesByPeriod(expenses: ReadonlyArray<Pick<ExpenseListItem, "date" | "amount">>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of expenses) {
+    const k = monthToPeriod(periodToMonth(e.date));
+    out.set(k, (out.get(k) ?? 0) + e.amount);
+  }
+  return out;
 }
 
 /** "2026-03" → "2026-03-01" */
@@ -39,6 +49,9 @@ export interface ReportMonth {
   collectedAmount: number;
   /** collected / invoiced, null when nothing was invoiced */
   rate: number | null;
+  expenseAmount: number;
+  /** Lãi / lỗ = thực thu − chi phí */
+  profitAmount: number;
 }
 
 export interface RoomDebt {
@@ -58,7 +71,7 @@ export interface OwnerReport {
   toPeriod: string;
   propertyName: string | null;
   months: ReportMonth[];
-  totals: { invoicedAmount: number; collectedAmount: number; outstandingAmount: number };
+  totals: { invoicedAmount: number; collectedAmount: number; expenseAmount: number; profitAmount: number; outstandingAmount: number };
   debts: RoomDebt[];
 }
 
@@ -66,6 +79,8 @@ export function buildOwnerReport(args: {
   invoices: InvoiceListItem[];
   payments: PaymentListItem[];
   rooms: RoomListItem[];
+  /** costs shared by every khu trọ (propertyId null) only count in the "all" report */
+  expenses?: ExpenseListItem[];
   fromPeriod: string;
   toPeriod: string;
   propertyId?: string;
@@ -87,11 +102,13 @@ export function buildOwnerReport(args: {
     const k = periodOf(new Date(p.paid_at));
     if (k >= fromPeriod && k <= toPeriod) collected.set(k, (collected.get(k) ?? 0) + p.amount);
   }
+  const spent = expensesByPeriod((args.expenses ?? []).filter((e) => !propertyId || e.propertyId === propertyId));
   const months = trimLeadingEmpty(
     periods.map((period) => {
       const inv = invoiced.get(period) ?? 0;
       const col = collected.get(period) ?? 0;
-      return { period, invoicedAmount: inv, collectedAmount: col, rate: inv > 0 ? col / inv : null };
+      const exp = spent.get(period) ?? 0;
+      return { period, invoicedAmount: inv, collectedAmount: col, rate: inv > 0 ? col / inv : null, expenseAmount: exp, profitAmount: col - exp };
     }),
   );
 
@@ -128,6 +145,8 @@ export function buildOwnerReport(args: {
     totals: {
       invoicedAmount: months.reduce((s, m) => s + m.invoicedAmount, 0),
       collectedAmount: months.reduce((s, m) => s + m.collectedAmount, 0),
+      expenseAmount: months.reduce((s, m) => s + m.expenseAmount, 0),
+      profitAmount: months.reduce((s, m) => s + m.profitAmount, 0),
       outstandingAmount: debts.reduce((s, d) => s + d.outstandingAmount, 0),
     },
     debts,
@@ -162,11 +181,12 @@ export function reportCsvRows(report: OwnerReport, opts: { generatedAt: string; 
   rows.push(["Xuất lúc", opts.generatedAt]);
   rows.push(["Đơn vị tiền", "đồng (VND)"]);
   rows.push([]);
-  rows.push(["Kỳ", "Phát sinh", "Thực thu", "Tỷ lệ thu (%)"]);
+  rows.push(["Kỳ", "Phát sinh", "Thực thu", "Tỷ lệ thu (%)", "Chi phí", "Lãi / lỗ"]);
   for (const m of report.months) {
-    rows.push([formatPeriod(m.period), m.invoicedAmount, m.collectedAmount, m.rate === null ? null : Math.round(m.rate * 1000) / 10]);
+    rows.push([formatPeriod(m.period), m.invoicedAmount, m.collectedAmount, m.rate === null ? null : Math.round(m.rate * 1000) / 10, m.expenseAmount, m.profitAmount]);
   }
-  rows.push(["Tổng", report.totals.invoicedAmount, report.totals.collectedAmount, report.totals.invoicedAmount ? Math.round((report.totals.collectedAmount / report.totals.invoicedAmount) * 1000) / 10 : null]);
+  rows.push(["Tổng", report.totals.invoicedAmount, report.totals.collectedAmount, report.totals.invoicedAmount ? Math.round((report.totals.collectedAmount / report.totals.invoicedAmount) * 1000) / 10 : null, report.totals.expenseAmount, report.totals.profitAmount]);
+  if (report.propertyName) rows.push(["Chi phí dùng chung cho mọi khu trọ không nằm trong bảng này"]);
   rows.push([]);
   rows.push(["Công nợ theo phòng"]);
   rows.push(["Khu trọ", "Tòa", "Phòng", "Người thuê", "Số hóa đơn còn nợ", "Quá hạn", "Kỳ nợ cũ nhất", "Còn nợ"]);

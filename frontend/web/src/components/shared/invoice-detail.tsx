@@ -1,5 +1,5 @@
 import type { InvoiceDetail, InvoiceItemType } from "@smarthost/types";
-import { displayInvoiceStatus, formatDate, formatDateTime, formatNumber, formatPeriod, formatVND, INVOICE_STATUS, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
+import { displayInvoiceStatus, formatDate, formatDateTime, formatNumber, formatInvoicePeriod, formatVND, INVOICE_STATUS, PAYMENT_METHOD_LABEL } from "@smarthost/shared";
 import { BadgePercent, Banknote, Droplets, History, Home, Landmark, Layers, PiggyBank, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { HeroCard } from "@/components/ui/hero-card";
 import { Receipt, ReceiptDivider } from "@/components/ui/receipt";
@@ -50,8 +50,11 @@ export async function InvoiceDetailView({
   // Partly paid: show how much of the total is in (truthful: paid_amount / total_amount from the invoice row).
   const paidPct = invoice.total_amount > 0 ? Math.round((invoice.paid_amount / invoice.total_amount) * 100) : 0;
   const partial = invoice.paid_amount > 0 && invoice.outstandingAmount > 0;
-  const period = formatPeriod(invoice.period).replace(/^Tháng/, "tháng");
+  const period = formatInvoicePeriod(invoice).replace(/^(Tháng|Bổ sung)/, (w) => w.toLocaleLowerCase("vi-VN"));
   const due = invoice.outstandingAmount > 0;
+  // a draft or void invoice owes nothing, but nothing was collected either
+  const neutral = invoice.status === "draft" || invoice.status === "void";
+  const settledLabel = invoice.status === "draft" ? "Chưa phát hành" : invoice.status === "void" ? "Đã hủy" : "Đã thu đủ";
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -123,10 +126,10 @@ export async function InvoiceDetailView({
               </div>
             ) : null}
           </dl>
-          <div className={cn("mt-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3", due ? "bg-danger-soft" : "bg-success-soft")}>
-            <span className={cn("font-semibold", due ? "text-danger-strong" : "text-success-strong")}>{due ? "Còn phải thu" : "Đã thu đủ"}</span>
-            <span className={cn("font-display text-[24px] font-extrabold tabular-nums", due ? "text-danger-strong" : "text-success-strong")}>
-              {formatVND(Math.max(invoice.outstandingAmount, 0))}
+          <div className={cn("mt-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3", due ? "bg-danger-soft" : neutral ? "bg-surface-muted" : "bg-success-soft")}>
+            <span className={cn("font-semibold", due ? "text-danger-strong" : neutral ? "text-foreground" : "text-success-strong")}>{due ? "Còn phải thu" : settledLabel}</span>
+            <span className={cn("font-display text-[24px] font-extrabold tabular-nums", due ? "text-danger-strong" : neutral ? "text-foreground" : "text-success-strong")}>
+              {formatVND(neutral ? invoice.total_amount : Math.max(invoice.outstandingAmount, 0))}
             </span>
           </div>
         </div>
@@ -175,7 +178,7 @@ export async function InvoiceDetailView({
                 <ShieldCheck className="size-8" aria-hidden />
               </span>
               <p role="status" className="font-display text-[22px] font-extrabold">
-                {invoice.status === "paid" ? "Đã thanh toán đủ" : "Không cần thanh toán"}
+                {invoice.status === "paid" ? "Đã thanh toán đủ" : invoice.status === "draft" ? "Phát hành để nhận thanh toán" : "Không cần thanh toán"}
               </p>
               {lastBank ? (
                 <VerifiedBadge tone="brand" label={`Đã thu đủ, chuyển khoản khớp ngân hàng lúc ${formatDateTime(lastBank.paid_at)}`} className="bg-surface">
