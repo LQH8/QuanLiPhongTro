@@ -35,7 +35,7 @@ test.describe("owner overview", () => {
     await loginAs(page, "OWNER");
     await page.getByRole("button", { name: /^Thu tiền phòng / }).first().click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: /^Thu tiền mặt · phòng / })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: /^Thu tiền · phòng / })).toBeVisible();
     await expect(dialog.getByLabel(/Số tiền/)).not.toHaveValue("");
     await dialog.getByRole("button", { name: "Xác nhận đã thu" }).click();
     await expect(page.getByText(DEMO_REFUSAL).first()).toBeVisible();

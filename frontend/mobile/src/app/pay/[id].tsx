@@ -195,7 +195,7 @@ function PayContent({ inv }: { inv: InvoiceDetail }) {
       <View style={[styles.note, { backgroundColor: colors.infoSoft, borderRadius: radius.lg }]} accessible accessibilityRole="text">
         <ShieldCheck size={22} strokeWidth={2} color={colors.infoStrong} />
         <AppText variant="body" style={{ flex: 1, color: colors.infoStrong }}>
-          Tiền về, ngân hàng báo cho Homi và hóa đơn tự chuyển sang “Đã thanh toán”.
+          Khi ngân hàng báo tiền về hoặc chủ nhà xác nhận, hóa đơn sẽ chuyển sang “Đã thanh toán”.
         </AppText>
       </View>
 

@@ -57,6 +57,19 @@ export const generateInvoicesSchema = z.object({
 export const issueInvoiceSchema = z.object({ invoiceId: uuidSchema, dueDate: isoDateSchema });
 /** Issue many drafts at once; each due date comes from its own contract. */
 export const issueInvoicesSchema = z.object({ invoiceIds: z.array(uuidSchema).min(1).max(200) });
+/** Lines a person adds to a draft; rent, meters and services stay as generated. Totals are recomputed in the database. */
+export const draftInvoiceEditSchema = z.object({
+  invoiceId: uuidSchema,
+  extras: z
+    .array(z.object({ description: nonEmpty("Nội dung khoản thu", 255), amount: positiveAmountSchema.refine((v) => v <= 1_000_000_000, "Số tiền quá lớn") }))
+    .max(10, "Tối đa 10 khoản thu thêm"),
+  discountAmount: amountSchema.default(0),
+  discountReason: optionalText(255),
+});
+export type DraftInvoiceEditInput = z.input<typeof draftInvoiceEditSchema>;
+
+export const planChangeSchema = z.object({ planCode: z.string().trim().min(1).max(50) });
+
 export const voidInvoiceSchema = z.object({ invoiceId: uuidSchema, reason: nonEmpty("Lý do hủy", 500) });
 
 /** Reversal = a compensating entry via reverse_payment(); the payment row is never deleted. */
@@ -65,6 +78,8 @@ export const reversePaymentSchema = z.object({ paymentId: uuidSchema, reason: no
 export const cashPaymentSchema = z.object({
   invoiceId: uuidSchema,
   amount: positiveAmountSchema,
+  /** typed by a person: a transfer recorded here is never shown as matched by the bank */
+  method: z.enum(["cash", "bank_transfer"]).default("cash"),
   paidAt: z.string().datetime({ offset: true }),
   notes: optionalText(500),
   /** Client-generated UUID so a double-submit cannot record the payment twice. */

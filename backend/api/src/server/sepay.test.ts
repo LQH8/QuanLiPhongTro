@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { FakeDb } from "../testing/fake-supabase";
-import { parseSepayDate, processSepayWebhook, verifySepayAuthorization } from "./sepay";
+import { ownerOfSepayKey, parseSepayDate, processSepayWebhook, verifySepayAuthorization } from "./sepay";
 
 const OWNER = "owner-a";
 const INVOICE = "inv-1";
@@ -50,6 +50,26 @@ describe("verifySepayAuthorization", () => {
     expect(verifySepayAuthorization("Bearer secret-123", "secret-123")).toBe(false);
     expect(verifySepayAuthorization(null, "secret-123")).toBe(false);
     expect(verifySepayAuthorization("Apikey ", "")).toBe(false);
+  });
+});
+
+describe("ownerOfSepayKey", () => {
+  const key = "k".repeat(43);
+  it("asks the database with the hash only and tells an unknown key from a failure", async () => {
+    db.rpcHandlers.use_sepay_key = () => ({ data: OWNER });
+    expect(await ownerOfSepayKey(db.client(), `Apikey ${key}`)).toEqual({ ownerId: OWNER, failed: false });
+    expect(db.rpcCalls[0]!.args.p_key_hash).toMatch(/^[0-9a-f]{64}$/);
+    db.rpcHandlers.use_sepay_key = () => ({ data: null });
+    expect(await ownerOfSepayKey(db.client(), `Apikey ${key}`)).toEqual({ ownerId: null, failed: false });
+    db.rpcHandlers.use_sepay_key = () => ({ error: { code: "PGRST202", message: "missing" } });
+    expect(await ownerOfSepayKey(db.client(), `Apikey ${key}`)).toEqual({ ownerId: null, failed: false });
+    db.rpcHandlers.use_sepay_key = () => ({ error: { message: "timeout" } });
+    expect(await ownerOfSepayKey(db.client(), `Apikey ${key}`)).toEqual({ ownerId: null, failed: true });
+  });
+  it("does not query for a missing or short key", async () => {
+    await ownerOfSepayKey(db.client(), null);
+    await ownerOfSepayKey(db.client(), "Apikey short");
+    expect(db.rpcCalls).toHaveLength(0);
   });
 });
 
@@ -142,6 +162,43 @@ describe("processSepayWebhook", () => {
     const r = await processSepayWebhook(db.client(), body());
     expect(r.matchStatus).toBe("manual");
     expect(db.rpcCalls).toHaveLength(0);
+  });
+
+  describe("with a landlord's own key", () => {
+    it("matches that landlord's invoice under a namespaced event id", async () => {
+      const r = await processSepayWebhook(db.client(), body(), OWNER);
+      expect(r.matchStatus).toBe("matched");
+      expect(db.rows("payment_webhook_events")[0]).toMatchObject({ owner_id: OWNER, provider_event_id: `own:${OWNER}:92704` });
+    });
+
+    it("drops transfers into an account that is not theirs without storing them", async () => {
+      const r = await processSepayWebhook(db.client(), body(), "owner-b");
+      expect(r).toMatchObject({ httpStatus: 200, body: { success: true }, matchStatus: "ignored" });
+      expect(db.rows("payment_webhook_events")).toHaveLength(0);
+      expect(db.rpcCalls).toHaveLength(0);
+    });
+
+    it("cannot occupy the id of another landlord's transfer", async () => {
+      db.tables.bank_accounts!.push({ owner_id: "owner-b", account_number: "555" });
+      await processSepayWebhook(db.client(), body({ accountNumber: "555" }), "owner-b");
+      expect((await processSepayWebhook(db.client(), body())).matchStatus).toBe("matched");
+    });
+
+    it.each([
+      ["platform first", null, OWNER],
+      ["own key first", OWNER, null],
+    ])("counts a transfer delivered through both keys once (%s)", async (_n, first, second) => {
+      await processSepayWebhook(db.client(), body(), first);
+      const again = await processSepayWebhook(db.client(), body({ id: 5 }), second);
+      expect(again.matchStatus).toBe("ignored");
+      expect(db.rows("payments")).toHaveLength(1);
+    });
+
+    it("still counts two separate equal transfers sent through the same key", async () => {
+      await processSepayWebhook(db.client(), body(), OWNER);
+      await processSepayWebhook(db.client(), body({ id: 6 }), OWNER);
+      expect(db.rows("payments")).toHaveLength(2);
+    });
   });
 
   it("returns 500 on transient database errors so SePay retries", async () => {

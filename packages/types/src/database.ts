@@ -545,6 +545,15 @@ export interface PaymentWebhookEvent {
   received_at: ISODateTime;
 }
 
+/** A landlord's own SePay webhook key (20270103000100). Only its SHA-256 is stored; the hash is not readable by clients. */
+export interface SepayConnection {
+  owner_id: UUID;
+  key_last4: string;
+  created_at: ISODateTime;
+  /** SePay called the webhook with this key at least once */
+  last_used_at: ISODateTime | null;
+}
+
 export interface MaintenanceRequest extends OwnedRow {
   room_id: UUID;
   tenant_id: UUID | null;
@@ -784,6 +793,7 @@ export interface Tables {
   invoice_items: InvoiceItem;
   payments: Payment;
   payment_webhook_events: PaymentWebhookEvent;
+  sepay_connections: SepayConnection;
   maintenance_requests: MaintenanceRequest;
   employees: Employee;
   employee_assignments: EmployeeAssignment;

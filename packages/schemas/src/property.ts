@@ -20,6 +20,10 @@ export const buildingInputSchema = z.object({
 });
 export type BuildingInput = z.input<typeof buildingInputSchema>;
 
+/** The complex a building belongs to never changes (contracts, invoices); floors are added or dropped at the top. */
+export const buildingUpdateSchema = buildingInputSchema.omit({ propertyId: true }).extend({ buildingId: uuidSchema });
+export type BuildingUpdateInput = z.input<typeof buildingUpdateSchema>;
+
 export const roomInputSchema = z.object({
   buildingId: uuidSchema,
   floorId: uuidSchema.nullable().optional(),

@@ -85,6 +85,11 @@ export function fromPostgrestError(error: { code?: string; message?: string } | 
     DEPOSIT_OFFSET_LOCKED: ["CONFLICT", "Khoản trừ tiền cọc thuộc bản quyết toán nên không đảo được."],
     TERMINATION_IN_FUTURE: ["VALIDATION_ERROR", "Ngày trả phòng chưa tới. Ghi nhận trả phòng vào đúng ngày khách trả."],
     AMENDMENT_RENT_DATE_PASSED: ["CONFLICT", "Ngày áp dụng giá mới đã qua. Chủ nhà cần gửi lại phụ lục với ngày mới."],
+    // owner workflow fixes (20270103000100)
+    AMOUNT_EXCEEDS_REMAINING: ["VALIDATION_ERROR", "Số tiền lớn hơn số còn phải thu của hóa đơn. Tải lại trang để xem số còn thiếu."],
+    INVOICE_LOCKED: ["CONFLICT", "Chỉ sửa được hóa đơn nháp. Hóa đơn đã phát hành thì hủy rồi lập lại."],
+    DISCOUNT_TOO_LARGE: ["VALIDATION_ERROR", "Số tiền giảm lớn hơn tổng hóa đơn."],
+    FLOOR_HAS_ROOMS: ["CONFLICT", "Tầng bị bỏ đang có phòng. Chuyển hoặc xóa các phòng đó trước khi giảm số tầng."],
     BANK_ACCOUNT_TAKEN: ["CONFLICT", "Số tài khoản này đã được đăng ký trên Homi. Liên hệ hỗ trợ nếu đây là tài khoản của bạn."],
   };
   if (isSchemaMissing(error)) {

@@ -12,6 +12,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { WebhookMatchStatus } from "@smarthost/types";
 import { sepayWebhookSchema } from "@smarthost/schemas";
+import { isSchemaMissing } from "../errors";
 import { bankMatchesGateway, extractPaymentCode, isPaymentCode } from "@smarthost/shared";
 
 export interface SepayProcessResult {
@@ -22,16 +23,34 @@ export interface SepayProcessResult {
   duplicate?: boolean;
 }
 
+const apiKeyOf = (header: string | null) => /^Apikey\s+(.+)$/i.exec(header?.trim() ?? "")?.[1] ?? "";
+
 /** Constant-time check of `Authorization: Apikey <key>` (xác minh định dạng header với tài liệu SePay). */
 export function verifySepayAuthorization(header: string | null, expectedKey: string): boolean {
   if (!header || !expectedKey) return false;
-  const match = /^Apikey\s+(.+)$/i.exec(header.trim());
-  const provided = match?.[1] ?? "";
+  const provided = apiKeyOf(header);
   const a = new TextEncoder().encode(provided);
   const b = new TextEncoder().encode(expectedKey);
   let diff = a.length ^ b.length;
   for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
   return diff === 0;
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * The landlord whose own key (sepay_connections) this is, or null. Looked up by SHA-256 of a 256-bit random key, so the
+ * comparison leaks nothing useful. A database without that table (migration pending) has no such keys → null.
+ */
+export async function ownerOfSepayKey(admin: SupabaseClient, header: string | null): Promise<{ ownerId: string | null; failed: boolean }> {
+  const key = apiKeyOf(header);
+  if (key.length < 32 || key.length > 200) return { ownerId: null, failed: false };
+  const { data, error } = await admin.rpc("use_sepay_key", { p_key_hash: await sha256Hex(key) });
+  if (error) return { ownerId: null, failed: !isSchemaMissing(error) };
+  return { ownerId: (data as string | null) ?? null, failed: false };
 }
 
 /** SePay sends "YYYY-MM-DD HH:mm:ss" in Vietnam time without an offset. */
@@ -51,13 +70,19 @@ const ok = (matchStatus?: WebhookMatchStatus, extra: Partial<SepayProcessResult>
   ...extra,
 });
 
+const DUPLICATE_DELIVERY = "DUPLICATE_DELIVERY";
+
 type EventRow = { id: string; owner_id: string | null; match_status: WebhookMatchStatus; processed_at: string | null };
 
 /**
  * `admin` must be a service-role client (server only). It bypasses RLS, so every query here filters
  * explicitly and the owner is derived from data, never from the request.
+ *
+ * `keyOwnerId`: the call was made with that landlord's own key. It can only speak for that landlord: a receiving
+ * account that is not theirs is acknowledged and dropped (never stored: it may be private money), the owner is fixed,
+ * and event ids live in their own namespace so nobody can occupy another landlord's transaction id.
  */
-export async function processSepayWebhook(admin: SupabaseClient, rawBody: string): Promise<SepayProcessResult> {
+export async function processSepayWebhook(admin: SupabaseClient, rawBody: string, keyOwnerId: string | null = null): Promise<SepayProcessResult> {
   let json: unknown;
   try {
     json = JSON.parse(rawBody);
@@ -88,9 +113,11 @@ export async function processSepayWebhook(admin: SupabaseClient, rawBody: string
   const rows = (accounts.data ?? []) as Array<{ owner_id: string; bank_code: string; bank_name: string }>;
   const candidates = rows.length > 1 ? rows.filter((r) => bankMatchesGateway(body.gateway, r)) : rows;
   const owners = new Set(candidates.map((r) => r.owner_id));
-  const ownerId = owners.size === 1 ? ([...owners][0] ?? null) : null;
+  if (keyOwnerId && !rows.some((r) => r.owner_id === keyOwnerId)) return ok("ignored");
+  const ownerId = keyOwnerId ? keyOwnerId : owners.size === 1 ? ([...owners][0] ?? null) : null;
 
-  const providerEventId = String(body.id);
+  const ownPrefix = "own:";
+  const providerEventId = keyOwnerId ? `${ownPrefix}${keyOwnerId}:${body.id}` : String(body.id);
   const inserted = await admin
     .from("payment_webhook_events")
     .upsert(
@@ -139,6 +166,26 @@ export async function processSepayWebhook(admin: SupabaseClient, rawBody: string
 
   if (body.transferType !== "in" || body.transferAmount <= 0) return mark("ignored");
   if (!event.owner_id) return mark("manual", owners.size > 1 ? "AMBIGUOUS_ACCOUNT" : "UNKNOWN_ACCOUNT");
+
+  // The same transfer may arrive twice under different ids: through the platform key and through the landlord's own.
+  const twins = await admin
+    .from("payment_webhook_events")
+    .select("id, provider_event_id, content, reference_code, match_status, error")
+    .eq("owner_id", event.owner_id)
+    .eq("account_number", body.accountNumber)
+    .eq("amount", body.transferAmount)
+    .eq("transaction_at", transactionAt)
+    .limit(20);
+  if (twins.error) return { httpStatus: 500, body: { success: false, message: "Temporary error" } };
+  const seen = ((twins.data ?? []) as Array<{ id: string; provider_event_id: string; content: string; reference_code: string | null; error: string | null }>).some(
+    (t) =>
+      t.id !== event.id &&
+      t.error !== DUPLICATE_DELIVERY &&
+      t.provider_event_id.startsWith(ownPrefix) !== Boolean(keyOwnerId) &&
+      t.content === (body.content ?? "") &&
+      (t.reference_code ?? null) === (body.referenceCode ?? null),
+  );
+  if (seen) return mark("ignored", DUPLICATE_DELIVERY);
 
   const fromField = body.code && isPaymentCode(body.code) ? body.code.trim().toUpperCase() : null;
   const code = fromField ?? extractPaymentCode(`${body.content ?? ""} ${body.description ?? ""}`);

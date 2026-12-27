@@ -11,6 +11,11 @@ describe("notificationHref", () => {
     expect(notificationHref("portal", { type: "contract_document_issued", data: { contractId: ID } })).toBe(`/portal/contract?c=${ID}`);
     expect(notificationHref("dashboard", { type: "viewing_request", data: {} })).toBe("/dashboard/vacancy");
   });
+  it("opens the owner list for a plan request, for admins only", () => {
+    expect(notificationHref("admin", { type: "plan_change_requested" })).toBe("/admin/owners");
+    expect(notificationHref("dashboard", { type: "plan_change_requested" })).toBeNull();
+    expect(notificationHref("dashboard", { type: "transfer_needs_match" })).toBe("/dashboard/payments");
+  });
   it("gives no link where the reader has no such page", () => {
     expect(notificationHref("portal", { type: "viewing_request" })).toBeNull();
     expect(notificationHref("portal", { type: "announcement" })).toBeNull();

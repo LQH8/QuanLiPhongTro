@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarClock, FileSignature, Users } from "lucide-react";
 import { CONTRACT_STATUSES, type ContractStatus } from "@smarthost/types";
 import { CONTRACT_STATUS, currentRent, displayContractStatus, formatDate, formatVND, todayVN } from "@smarthost/shared";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { HeroCard, HeroChip } from "@/components/ui/hero-card";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/badge";
 import { VerifiedBadge } from "@/components/ui/seal";
-import { CreateContractDialog, InviteTenantDialog } from "@/components/forms/people-forms";
+import { CreateContractDialog, CreateTenantDialog, InviteTenantDialog } from "@/components/forms/people-forms";
 import { CoTenantsButton, MoveOutButton } from "@/components/owner/move-out";
 import { HandoverButton } from "@/components/owner/handover/handover-dialog";
 import { RenewContractDialog } from "@/components/forms/contract-renew-form";
@@ -75,10 +75,22 @@ export default async function ContractsPage({ searchParams }: { searchParams: Se
   );
   return (
     <>
-      <PageHeader title="Hợp đồng" actions={createBtn} />
+      <PageHeader title="Hợp đồng" actions={
+          <>
+            {createBtn}
+            {rooms.length === 0 ? (
+              <Link href="/dashboard/rooms" className={buttonVariants({ variant: "secondary" })}>
+                Xem phòng
+              </Link>
+            ) : freeTenants.length === 0 ? (
+              <CreateTenantDialog />
+            ) : null}
+          </>
+        }
+      />
       {!canCreate ? (
         <p id="contract-create-hint" className="-mt-3 mb-4 text-[15px] text-muted-foreground-subtle">
-          {rooms.length === 0 ? "Chưa có phòng trống" : "Chưa có khách nào chờ ký hợp đồng"}
+          {rooms.length === 0 ? "Chưa có phòng trống. Thêm phòng hoặc làm trả phòng trước khi tạo hợp đồng." : "Thêm người thuê trước, rồi tạo hợp đồng cho họ."}
         </p>
       ) : null}
 

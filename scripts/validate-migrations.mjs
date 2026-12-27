@@ -34,6 +34,7 @@ import { runStaffScopeChecks } from "./lib/staff-scope-checks.mjs";
 import { runRenterHistoryChecks } from "./lib/renter-history-checks.mjs";
 import { runQrWorkplaceChecks } from "./lib/qr-workplace-checks.mjs";
 import { runPushChecks } from "./lib/push-checks.mjs";
+import { runOwnerWorkflowChecks } from "./lib/owner-workflow-checks.mjs";
 import { runReviewFixChecks } from "./lib/review-fix-checks.mjs";
 
 
@@ -526,6 +527,7 @@ await runAuditFixChecks({ db, log, one, check, assertEq, expectError, asUser, as
   await runRenterHistoryChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
   await runQrWorkplaceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
   await runPushChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runOwnerWorkflowChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

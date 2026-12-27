@@ -51,20 +51,20 @@ export async function runContractAmendmentChecks(t) {
   await check("unilateral termination needs a legal ground and the notice period (notice_days, default 30)", async () => {
     await asUser(U.ownerA);
     const c = await contract("TM3", "0987000703");
-    await expectError(term(c.id, "current_date", "owner_unilateral", "wrong_use"), [], "NOTICE_REQUIRED");
-    await expectError(term(c.id, "current_date", "owner_unilateral", null, "current_date - 30"), [], "INVALID_GROUND");
-    await expectError(term(c.id, "current_date", "owner_unilateral", "no_repair", "current_date - 30"), [], "INVALID_GROUND");
-    await expectError(term(c.id, "current_date", "owner_unilateral", "wrong_use", "current_date + 1"), [], "INVALID_INPUT");
-    await expectError(term(c.id, "current_date - 1", "owner_unilateral", "wrong_use", "current_date - 30"), [], "NOTICE_TOO_SHORT");
-    await db.query(term(c.id, "current_date", "owner_unilateral", "wrong_use", "current_date - 30"));
+    await expectError(term(c.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date", "owner_unilateral", "wrong_use"), [], "NOTICE_REQUIRED");
+    await expectError(term(c.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date", "owner_unilateral", null, "(now() at time zone 'Asia/Ho_Chi_Minh')::date - 30"), [], "INVALID_GROUND");
+    await expectError(term(c.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date", "owner_unilateral", "no_repair", "(now() at time zone 'Asia/Ho_Chi_Minh')::date - 30"), [], "INVALID_GROUND");
+    await expectError(term(c.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date", "owner_unilateral", "wrong_use", "(now() at time zone 'Asia/Ho_Chi_Minh')::date + 1"), [], "INVALID_INPUT");
+    await expectError(term(c.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date - 1", "owner_unilateral", "wrong_use", "(now() at time zone 'Asia/Ho_Chi_Minh')::date - 30"), [], "NOTICE_TOO_SHORT");
+    await db.query(term(c.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date", "owner_unilateral", "wrong_use", "(now() at time zone 'Asia/Ho_Chi_Minh')::date - 30"));
     assertEq(
-      await one(`select termination_notice_on = current_date - 30 from public.rental_contracts where id = $1`, [c.id]),
+      await one(`select termination_notice_on = (now() at time zone 'Asia/Ho_Chi_Minh')::date - 30 from public.rental_contracts where id = $1`, [c.id]),
       true,
       "notice day stored",
     );
     const d = await contract("TM4", "0987000704");
-    await expectError(term(d.id, "current_date", "tenant_unilateral", "disorder", "current_date - 30"), [], "INVALID_GROUND");
-    await db.query(term(d.id, "current_date", "tenant_unilateral", "no_repair", "current_date - 30"));
+    await expectError(term(d.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date", "tenant_unilateral", "disorder", "(now() at time zone 'Asia/Ho_Chi_Minh')::date - 30"), [], "INVALID_GROUND");
+    await db.query(term(d.id, "(now() at time zone 'Asia/Ho_Chi_Minh')::date", "tenant_unilateral", "no_repair", "(now() at time zone 'Asia/Ho_Chi_Minh')::date - 30"));
   });
 
   await check("rent arrears ground needs 3 unpaid months before the notice", async () => {

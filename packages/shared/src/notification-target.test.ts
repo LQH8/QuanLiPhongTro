@@ -7,6 +7,9 @@ describe("notificationTarget", () => {
   it("opens the invoice or contract it is about", () => {
     expect(notificationTarget({ type: "invoice_due_soon", data: { invoiceId: ID } })).toEqual({ screen: "invoice", id: ID });
     expect(notificationTarget({ type: "payment_received", data: { invoiceId: ID } })).toEqual({ screen: "invoice", id: ID });
+    expect(notificationTarget({ type: "owner_payment_received", data: { invoiceId: ID } })).toEqual({ screen: "invoice", id: ID });
+    expect(notificationTarget({ type: "transfer_needs_match" })?.screen).toBe("payments");
+    expect(notificationTarget({ type: "plan_change_requested" })?.screen).toBe("plan_requests");
     expect(notificationTarget({ type: "contract_amendment_proposed", data: { contractId: ID } })).toEqual({ screen: "contract", id: ID });
     expect(notificationTarget({ type: "handover_completed", data: { contractId: ID } })?.screen).toBe("contract");
   });

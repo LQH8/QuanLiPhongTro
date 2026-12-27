@@ -29,6 +29,7 @@ import {
   voidInvoiceAction,
 } from "@/lib/server/owner-actions";
 import { cn } from "@/lib/utils";
+import { DraftInvoiceDialog, type DraftInvoiceValues } from "./draft-invoice-dialog";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberValue, toastResult, useActionForm } from "./use-action-form";
 
@@ -263,7 +264,22 @@ export function IssueDraftsButton({ drafts }: { drafts: Array<{ id: string; peri
   );
 }
 
-export function InvoiceActions({ invoiceId, status, outstanding, paid, dueDays = 5 }: { invoiceId: string; status: string; outstanding: number; paid: number; dueDays?: number }) {
+export function InvoiceActions({
+  invoiceId,
+  status,
+  outstanding,
+  paid,
+  dueDays = 5,
+  draft,
+}: {
+  invoiceId: string;
+  status: string;
+  outstanding: number;
+  paid: number;
+  dueDays?: number;
+  /** current hand-typed lines + discount of a draft */
+  draft?: DraftInvoiceValues;
+}) {
   const [pending, start] = useTransition();
   const canPay = ["issued", "partially_paid", "overdue"].includes(status) && outstanding > 0;
   // same rule as void_invoice(): any invoice nothing has been paid on, overdue included
@@ -278,6 +294,7 @@ export function InvoiceActions({ invoiceId, status, outstanding, paid, dueDays =
           <Send /> Phát hành
         </Button>
       ) : null}
+      {status === "draft" && draft ? <DraftInvoiceDialog invoiceId={invoiceId} values={draft} /> : null}
       {canPay ? <CashPaymentDialog invoiceId={invoiceId} outstanding={outstanding} /> : null}
       {canVoid ? (
         <ConfirmDialog
@@ -300,7 +317,7 @@ export function InvoiceActions({ invoiceId, status, outstanding, paid, dueDays =
 
 function CashPaymentDialog({ invoiceId, outstanding }: { invoiceId: string; outstanding: number }) {
   return (
-    <FormDialog triggerLabel="Ghi nhận tiền mặt" title="Ghi nhận thanh toán tiền mặt" description={`Còn phải thu: ${formatVND(outstanding)}`} variant="secondary" icon={false} size="sm">
+    <FormDialog triggerLabel="Ghi nhận đã thu" title="Ghi nhận tiền đã thu" description={`Còn phải thu: ${formatVND(outstanding)}`} variant="secondary" icon={false} size="sm">
       {(close) => <CashForm invoiceId={invoiceId} outstanding={outstanding} onDone={close} />}
     </FormDialog>
   );
@@ -314,7 +331,7 @@ export function QuickCashPaymentButton({ invoiceId, outstanding, roomCode, tenan
   return (
     <FormDialog
       triggerLabel="Thu tiền"
-      title={`Thu tiền mặt · phòng ${roomCode}`}
+      title={`Thu tiền · phòng ${roomCode}`}
       description={`${tenantName} · còn phải thu ${formatVND(outstanding)}`}
       variant="soft"
       triggerSize="sm"
@@ -331,16 +348,29 @@ export function QuickCashPaymentButton({ invoiceId, outstanding, roomCode, tenan
 function CashForm({ invoiceId, outstanding, onDone }: { invoiceId: string; outstanding: number; onDone: () => void }) {
   // One idempotency key per opened form → a double submit cannot record the payment twice.
   const [key] = useState(() => crypto.randomUUID());
-  const { form, onSubmit, pending, errorOf } = useActionForm<CashPaymentInput, { id: string }>(cashPaymentSchema, recordCashPaymentAction, {
+  // Never cut the amount down silently: more than the debt is stopped here (and again by apply_payment).
+  const [schema] = useState(() =>
+    cashPaymentSchema.refine((v) => v.amount <= outstanding, {
+      path: ["amount"],
+      message: `Hóa đơn chỉ còn thiếu ${formatVND(outstanding)}. Ghi đúng số này và trả lại khách phần dư.`,
+    }),
+  );
+  const { form, onSubmit, pending, errorOf } = useActionForm<CashPaymentInput, { id: string }>(schema, recordCashPaymentAction, {
     successMessage: "Đã ghi nhận thanh toán",
     onSuccess: onDone,
-    defaultValues: { invoiceId, amount: outstanding, idempotencyKey: key, paidAt: new Date().toISOString() },
+    defaultValues: { invoiceId, amount: outstanding, method: "cash", idempotencyKey: key, paidAt: new Date().toISOString() },
   });
   const r = form.register;
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4">
       <FormField id="cp-amount" label="Số tiền (đồng)" required error={errorOf("amount")}>
         <Input type="number" step={1000} inputMode="numeric" {...r("amount", numberValue)} />
+      </FormField>
+      <FormField id="cp-method" label="Khách trả bằng" required error={errorOf("method")}>
+        <Select {...r("method")}>
+          <option value="cash">Tiền mặt</option>
+          <option value="bank_transfer">Chuyển khoản (bạn đã thấy tiền vào tài khoản)</option>
+        </Select>
       </FormField>
       <FormField id="cp-notes" label="Ghi chú" error={errorOf("notes")}>
         <Textarea {...r("notes")} placeholder="Người nộp, biên nhận số…" />

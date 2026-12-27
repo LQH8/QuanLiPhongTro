@@ -17,6 +17,7 @@ import { ReversePaymentButton } from "@/components/forms/billing-forms";
 import { PaymentMatchQueue } from "@/components/forms/payment-match-forms";
 import { CardHeader, CardTitle } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
+import { ownerAutoMatch } from "@/lib/auto-match";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
 import { isBankMatched } from "@/lib/payments";
 import { cn } from "@/lib/utils";
@@ -29,10 +30,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const from = sp(params, "from");
   const to = sp(params, "to");
   const canMatch = can(user.roles, "payment.record");
-  const [payments, queue, openInvoices] = await Promise.all([
+  const [payments, queue, openInvoices, autoMatch] = await Promise.all([
     ds.listPayments(ownerId, { from, to }),
     canMatch ? ds.listPaymentMatchQueue(ownerId) : Promise.resolve([]),
     canMatch ? ds.listInvoices(ownerId) : Promise.resolve([]),
+    ownerAutoMatch(ownerId),
   ]);
   // candidates for manual matching: invoices still waiting for money
   const candidates = openInvoices
@@ -60,7 +62,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
 
   return (
     <>
-      <PageHeader title="Thu tiền" description="Chuyển khoản tự khớp qua SePay; tiền mặt ghi tại từng hóa đơn." />
+      <PageHeader title="Thu tiền" description={autoMatch ? "Chuyển khoản tự khớp qua SePay; tiền mặt ghi tại từng hóa đơn." : "Homi chưa nhận được tin báo từ ngân hàng của bạn. Khi tiền về, ghi nhận tại từng hóa đơn, hoặc nối SePay trong Cài đặt."} />
 
       <HeroCard className="mb-5">
         <div className="relative flex flex-wrap items-start justify-between gap-3">

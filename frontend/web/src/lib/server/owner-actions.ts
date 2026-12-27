@@ -7,9 +7,11 @@ import { z } from "zod";
 import { mutations, fail, fromPostgrestError } from "@smarthost/api-client";
 import {
   buildingInputSchema,
+  buildingUpdateSchema,
   cashPaymentSchema,
   confirmReadingsSchema,
   contractInputSchema,
+  draftInvoiceEditSchema,
   employeeIdSchema,
   employeeInviteSchema,
   employeeUpdateSchema,
@@ -19,6 +21,7 @@ import {
   issueInvoicesSchema,
   maintenanceUpdateSchema,
   ownerVerificationSchema,
+  planChangeSchema,
   propertyInputSchema,
   propertyUpdateSchema,
   reversePaymentSchema,
@@ -90,6 +93,12 @@ export async function createBuildingAction(input: unknown): Promise<ActionResult
   );
 }
 
+export async function updateBuildingAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "property.manage", schema: buildingUpdateSchema, input }, ({ user, supabase }, raw) =>
+    mutations.updateBuilding(supabase, requireOwnerId(user), raw).then(done(["/dashboard/buildings", "/dashboard/rooms"])),
+  );
+}
+
 export async function createRoomAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "room.manage", schema: roomCreateSchema, input }, ({ user, supabase }, raw) =>
     mutations.createRoom(supabase, requireOwnerId(user), raw).then(done(["/dashboard/rooms", "/dashboard"])),
@@ -116,7 +125,7 @@ export async function createTenantAction(input: unknown): Promise<ActionResult<I
     if (parsed.idNumber && !serverEnv().ID_NUMBER_HMAC_KEY) {
       return fail("NOT_CONFIGURED", "Chưa cấu hình khóa mã hóa CCCD (ID_NUMBER_HMAC_KEY) — không thể lưu số CCCD.");
     }
-    return mutations.createTenant(supabase, requireOwnerId(user), raw, { hashIdNumber }).then(done(["/dashboard/tenants"]));
+    return mutations.createTenant(supabase, requireOwnerId(user), raw, { hashIdNumber }).then(done(["/dashboard/tenants", "/dashboard/contracts"]));
   });
 }
 
@@ -179,6 +188,35 @@ export async function issueInvoicesAction(input: unknown): Promise<ActionResult<
 export async function issueInvoiceAction(input: unknown): Promise<ActionResult<Id>> {
   return guardedAction({ capability: "invoice.manage", schema: issueInvoiceSchema, input }, ({ user, supabase }, _raw, parsed) =>
     mutations.issueInvoice(supabase, requireOwnerId(user), parsed).then(done(["/dashboard/invoices", `/dashboard/invoices/${parsed.invoiceId}`])),
+  );
+}
+
+export async function updateDraftInvoiceAction(input: unknown): Promise<ActionResult<Id>> {
+  return guardedAction({ capability: "invoice.manage", schema: draftInvoiceEditSchema, input }, ({ user, supabase }, raw, parsed) =>
+    mutations.updateDraftInvoice(supabase, requireOwnerId(user), raw).then(done(["/dashboard/invoices", `/dashboard/invoices/${parsed.invoiceId}`])),
+  );
+}
+
+export async function requestPlanChangeAction(input: unknown): Promise<ActionResult<{ planCode: string }>> {
+  return guardedAction({ capability: (u) => u.roles.includes("OWNER"), schema: planChangeSchema, input }, ({ supabase }, raw) =>
+    mutations.requestPlanChange(supabase, raw),
+  );
+}
+
+/** A new SePay key for this landlord. The raw key exists only in this response; an earlier key stops working at once. */
+export async function createSepayKeyAction(): Promise<ActionResult<{ key: string }>> {
+  return guardedAction({ capability: (u) => u.roles.includes("OWNER"), schema: z.object({}), input: {} }, async ({ supabase }) => {
+    const key = randomBytes(32).toString("base64url");
+    const saved = await mutations.saveSepayKey(supabase, { keyHash: createHash("sha256").update(key).digest("hex"), last4: key.slice(-4) });
+    if (!saved.ok) return saved;
+    revalidatePath("/dashboard/settings");
+    return { ok: true, data: { key } };
+  });
+}
+
+export async function deleteSepayKeyAction(): Promise<ActionResult<null>> {
+  return guardedAction({ capability: (u) => u.roles.includes("OWNER"), schema: z.object({}), input: {} }, ({ supabase }) =>
+    mutations.deleteSepayKey(supabase).then(done(["/dashboard/settings"])),
   );
 }
 

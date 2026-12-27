@@ -80,7 +80,11 @@ Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared /
 
 ### 4.1 `POST /api/webhooks/sepay`
 - Runtime Node.js; đọc raw body `await req.text()` trước khi parse.
-- Header: `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>` (xác minh với tài liệu SePay) — so sánh constant-time.
+- Header: `Authorization: Apikey <khóa>`. Có hai loại khóa:
+  - Khóa chung `SEPAY_WEBHOOK_API_KEY` của nền tảng (so sánh constant-time): nhận giao dịch của mọi tài khoản đã đăng ký.
+  - Khóa riêng chủ nhà tạo ở Cài đặt → Tự khớp chuyển khoản (tra theo SHA-256 qua `use_sepay_key`): chỉ tính cho tài khoản nhận tiền
+    và hóa đơn của chính họ. Giao dịch vào tài khoản khác trả 200 nhưng không lưu. `provider_event_id` = `own:<owner_id>:<id>`.
+  - Một giao dịch đến qua cả hai khóa chỉ tính một lần; bản sau ghi `ignored` / `DUPLICATE_DELIVERY`.
 - Body (xác minh với tài liệu SePay):
 ```json
 { "id": 92704, "gateway": "Vietcombank", "transactionDate": "2026-12-07 10:15:00", "accountNumber": "0011001234567",

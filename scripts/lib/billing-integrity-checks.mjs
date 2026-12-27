@@ -30,7 +30,7 @@ export async function runBillingIntegrityChecks(t) {
     await asUser(U.ownerA);
     const zero = (await one(`select public.create_invoice_with_items($1, $2::date, $3::jsonb)`, [ctx.c5, prevPeriod, rent(500000, 500000)])).invoice_id;
     assertEq(await one(`select total_amount from public.invoices where id = $1`, [zero]), 0, "total");
-    await db.query(`select public.issue_invoice($1, current_date)`, [zero]);
+    await db.query(`select public.issue_invoice($1, (now() at time zone 'Asia/Ho_Chi_Minh')::date)`, [zero]);
     assertEq(await one(`select status from public.invoices where id = $1`, [zero]), "paid", "status after issue");
     await asServiceRole();
     await db.query(`select public.mark_overdue_invoices()`);

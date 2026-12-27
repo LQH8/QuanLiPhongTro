@@ -43,11 +43,11 @@ export function pushConfig(): PushConfig | null {
 
 /** The landlord and staff notices open the management pages, everything else is for the renter. */
 export function pushPayload(n: Omit<PushRow, "devices">): PushPayload {
-  const area = n.owner_id === n.recipient_user_id || n.type.startsWith("employee") || n.type === "maintenance_assigned" ? "dashboard" : "portal";
+  const area = n.type.startsWith("plan_change") ? "admin" : n.owner_id === n.recipient_user_id || n.type.startsWith("employee") || n.type === "maintenance_assigned" ? "dashboard" : "portal";
   return {
     title: n.title.slice(0, 120),
     body: n.body.slice(0, 400),
-    url: notificationHref(area, n) ?? (area === "dashboard" ? "/dashboard" : "/portal/notifications"),
+    url: notificationHref(area, n) ?? (area === "portal" ? "/portal/notifications" : `/${area}`),
     tag: n.notification_id,
   };
 }

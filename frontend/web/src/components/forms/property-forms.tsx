@@ -1,13 +1,13 @@
 "use client";
 
-import { buildingInputSchema, propertyInputSchema, type BuildingInput, type PropertyInput } from "@smarthost/schemas";
+import { buildingInputSchema, buildingUpdateSchema, propertyInputSchema, type BuildingInput, type BuildingUpdateInput, type PropertyInput } from "@smarthost/schemas";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { useTransition } from "react";
 import { Archive, ArchiveRestore, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { archivePropertyAction, createBuildingAction, createPropertyAction, restorePropertyAction, updatePropertyAction } from "@/lib/server/owner-actions";
+import { archivePropertyAction, createBuildingAction, createPropertyAction, restorePropertyAction, updateBuildingAction, updatePropertyAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
 
@@ -94,6 +94,37 @@ export function CreateBuildingDialog({ properties }: { properties: Array<{ id: s
     <FormDialog triggerLabel="Thêm tòa nhà" title="Thêm tòa nhà" description="Hệ thống tự tạo các tầng theo số tầng bạn nhập.">
       {(close) => <BuildingForm properties={properties} onDone={close} />}
     </FormDialog>
+  );
+}
+
+export function EditBuildingDialog({ building }: { building: BuildingUpdateInput }) {
+  return (
+    <FormDialog triggerLabel="Sửa" triggerAriaLabel={`Sửa ${building.name}`} title={`Sửa ${building.name}`} variant="ghost" icon={<Pencil />} size="sm">
+      {(close) => <EditBuildingForm building={building} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+function EditBuildingForm({ building, onDone }: { building: BuildingUpdateInput; onDone: () => void }) {
+  const { form, onSubmit, pending, errorOf } = useActionForm<BuildingUpdateInput, { id: string }>(buildingUpdateSchema, updateBuildingAction, {
+    successMessage: "Đã lưu tòa nhà",
+    onSuccess: onDone,
+    defaultValues: building,
+  });
+  const r = form.register;
+  return (
+    <form onSubmit={onSubmit} noValidate className="grid gap-4">
+      <FormField id="be-name" label="Tên tòa nhà" required error={errorOf("name")}>
+        <Input {...r("name")} />
+      </FormField>
+      <FormField id="be-code" label="Mã tòa" required error={errorOf("code")} hint="Chữ, số, gạch ngang">
+        <Input {...r("code")} />
+      </FormField>
+      <FormField id="be-floors" label="Số tầng" required error={errorOf("floorsCount")} hint="Tăng số này để thêm tầng ở trên cùng. Chỉ bớt được tầng chưa có phòng.">
+        <Input type="number" min={1} max={100} inputMode="numeric" {...r("floorsCount", numberValue)} />
+      </FormField>
+      <FormActions pending={pending} submitLabel="Lưu tòa nhà" onCancel={onDone} />
+    </form>
   );
 }
 

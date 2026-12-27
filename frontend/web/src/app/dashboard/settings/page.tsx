@@ -1,6 +1,7 @@
-import { BadgeCheck, Droplets, FileCheck2, Landmark, ListChecks, Mail, Palette, ShieldCheck, Sparkles, Trash2, UserRound, Users, Wifi, Zap } from "lucide-react";
-import { formatDate, formatVND, ROLE_LABEL, todayVN, type StatusMeta } from "@smarthost/shared";
-import type { OwnerVerificationListItem } from "@smarthost/types";
+import { headers } from "next/headers";
+import { BadgeCheck, Droplets, FileCheck2, Landmark, Link2, ListChecks, Mail, Palette, ShieldCheck, Sparkles, Trash2, UserRound, Users, Wifi, Zap } from "lucide-react";
+import { formatDate, formatDateTime, formatVND, ROLE_LABEL, todayVN, type StatusMeta } from "@smarthost/shared";
+import type { OwnerVerificationListItem, SepayConnection } from "@smarthost/types";
 import { StatusBadge } from "@/components/ui/badge";
 import { OwnerVerificationForm } from "@/components/owner/verification-form";
 import { VerificationDocs } from "@/components/shared/verification-docs";
@@ -15,7 +16,9 @@ import { currentOwnerRate } from "@/lib/current-rates";
 import { ownerContext } from "@/lib/page";
 import { MotionPreferenceControl } from "./motion-preference";
 import { OwnerProfileDialog, type OwnerProfileValues } from "@/components/owner/owner-profile-form";
-import { isDemoMode } from "@/lib/env";
+import { SepayConnect } from "@/components/owner/sepay-connect";
+import { isDemoMode, serverEnv } from "@/lib/env";
+import { siteOrigin } from "@/lib/server/origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** The landlord's printed details (profiles.address is new in 20261228000100). Demo: from the session only. */
@@ -24,6 +27,53 @@ async function ownerProfile(userId: string, fullName: string): Promise<OwnerProf
   const supabase = await createSupabaseServerClient();
   const { data } = supabase ? await supabase.from("profiles").select("full_name, phone, address").eq("id", userId).maybeSingle() : { data: null };
   return { fullName: (data?.full_name as string | undefined) ?? fullName, phone: (data?.phone as string | null) ?? null, address: (data?.address as string | null) ?? null };
+}
+
+type SepayState = { connection: SepayConnection | null; webhookUrl: string };
+
+/** null = hide the card (the table is not there yet, 20270103000100). Demo: the card with nothing connected. */
+async function sepayState(ownerId: string): Promise<SepayState | null> {
+  const webhookUrl = `${siteOrigin(serverEnv().SITE_URL, await headers())}/api/webhooks/sepay`;
+  if (isDemoMode()) return { connection: null, webhookUrl };
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.from("sepay_connections").select("owner_id, key_last4, created_at, last_used_at").eq("owner_id", ownerId).maybeSingle<SepayConnection>();
+  return error ? null : { connection: data, webhookUrl };
+}
+
+const SEPAY_STATUS: Record<"none" | "waiting" | "live", StatusMeta> = {
+  none: { label: "Chưa kết nối", tone: "neutral" },
+  waiting: { label: "Chờ tín hiệu đầu tiên", tone: "warning" },
+  live: { label: "Đã nhận tín hiệu", tone: "success" },
+};
+
+function SepayCard({ connection, webhookUrl, hasAccount }: SepayState & { hasAccount: boolean }) {
+  return (
+    <Card id="ket-noi-sepay" role="region" aria-labelledby="sepay-title" className="scroll-mt-24 lg:col-span-5">
+      <CardHeader>
+        <CardTitle id="sepay-title">
+          <IconTile icon={Link2} tone="green" size="sm" /> Tự khớp chuyển khoản
+        </CardTitle>
+        <StatusBadge status={!connection ? "none" : connection.last_used_at ? "live" : "waiting"} map={SEPAY_STATUS} />
+      </CardHeader>
+      <div className="grid gap-4 px-5 pb-5 pt-3">
+        <p className="text-[15px] text-muted-foreground-subtle">
+          Nối ngân hàng qua SePay (dịch vụ ngoài Homi, có thể tính phí riêng) để hóa đơn tự chuyển “Đã thanh toán” khi khách chuyển khoản đúng nội dung. Chưa nối thì bạn tự ghi nhận khi tiền về.
+        </p>
+        {connection ? (
+          <p className="text-[14px] text-muted-foreground-subtle">
+            Khóa kết thúc bằng <strong className="font-semibold text-foreground">{connection.key_last4}</strong>, tạo ngày {formatDate(connection.created_at)}.
+            {connection.last_used_at ? ` Tín hiệu gần nhất: ${formatDateTime(connection.last_used_at)}.` : ""}
+          </p>
+        ) : null}
+        {hasAccount ? (
+          <SepayConnect webhookUrl={webhookUrl} connected={Boolean(connection)} />
+        ) : (
+          <p className="rounded-xl bg-warning-soft px-3.5 py-3 text-[15px] text-warning-strong">Thêm tài khoản nhận tiền ở trên trước, rồi quay lại đây.</p>
+        )}
+      </div>
+    </Card>
+  );
 }
 
 export const metadata = { title: "Cài đặt" };
@@ -137,12 +187,13 @@ function VerificationCard({ ownerId, latest }: { ownerId: string; latest: OwnerV
 export default async function SettingsPage() {
   const { user, ds, ownerId } = await ownerContext("settings.manage");
   const isOwner = user.roles.includes("OWNER");
-  const [accounts, services, rates, verifications, profile] = await Promise.all([
+  const [accounts, services, rates, verifications, profile, sepay] = await Promise.all([
     ds.listBankAccounts(ownerId),
     ds.listServices(ownerId),
     ds.listUtilityRates(ownerId),
     isOwner ? ds.listOwnerVerifications() : Promise.resolve([]),
     isOwner ? ownerProfile(user.id, user.fullName) : Promise.resolve(null),
+    isOwner ? sepayState(ownerId) : Promise.resolve(null),
   ]);
   // RLS already limits an owner to their own rows; the filter also keeps the demo (all owners) correct
   const latestVerification = verifications
@@ -243,6 +294,8 @@ export default async function SettingsPage() {
             )}
           </div>
         </Card>
+
+        {sepay ? <SepayCard {...sepay} hasAccount={accounts.length > 0} /> : null}
 
         {/* Electricity + water rates */}
         <Card className="lg:col-span-2 lg:self-start">

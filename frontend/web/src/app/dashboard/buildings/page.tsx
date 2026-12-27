@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/states";
-import { CreateBuildingDialog } from "@/components/forms/property-forms";
+import { CreateBuildingDialog, EditBuildingDialog } from "@/components/forms/property-forms";
 import { FilterChips } from "@/components/owner/filter-chips";
 import { Stagger } from "@/components/motion/stagger";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
@@ -112,8 +112,9 @@ export default async function BuildingsPage({ searchParams }: { searchParams: Se
                   </ul>
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3">
-                    <span className="text-[15px] font-semibold text-secondary">
+                    <span className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap text-[15px] font-semibold text-secondary">
                       {b.occupiedCount}/{b.roomCount} phòng đang thuê
+                      {canManage ? <EditBuildingDialog building={{ buildingId: b.id, name: b.name, code: b.code, floorsCount: b.floors_count }} /> : null}
                     </span>
                     <span className="flex items-center gap-1">
                       <Button asChild variant="soft" className="px-3">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowRight, CalendarClock, MapPinCheck, ChevronRight, DoorOpen, Gauge, ReceiptText, TrendingDown, TrendingUp, TriangleAlert, UserPlus, Wallet, Wrench,
+  ArrowRight, CalendarClock, MapPinCheck, ChevronRight, ClipboardCheck, DoorOpen, Gauge, Inbox, Link2, ReceiptText, TrendingDown, TrendingUp, TriangleAlert, UserPlus, Wallet, Wrench,
 } from "lucide-react";
 import {
   addMonthsToPeriod,
@@ -53,7 +53,7 @@ const SEE_ALL = "inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-
 export default async function OwnerHomePage() {
   const { user, ds, ownerId } = await ownerContext("dashboard.view");
   const period = periodOf();
-  const [o, periodReadings, invoices, payments, rooms, contracts, repairs, bankAccounts, readingHistory, tenants] = await Promise.all([
+  const [o, periodReadings, invoices, payments, rooms, contracts, repairs, bankAccounts, readingHistory, tenants, transfers, contractRequests] = await Promise.all([
     ds.getOwnerOverview(ownerId),
     ds.listUtilityReadings(ownerId, { period }),
     ds.listInvoices(ownerId),
@@ -66,6 +66,8 @@ export default async function OwnerHomePage() {
     // usage history → "đồng hồ dùng bất thường" (same rule as the Điện nước page)
     ds.listReadingsBetween(ownerId, addMonthsToPeriod(period, -BASELINE_MONTHS), addMonthsToPeriod(period, -1)),
     ds.listTenants(ownerId),
+    can(user.roles, "payment.record") ? ds.listPaymentMatchQueue(ownerId).catch(() => []) : Promise.resolve([]),
+    can(user.roles, "contract.manage") ? ds.listContractRequests(ownerId, { status: "pending" }).catch(() => []) : Promise.resolve([]),
   ]);
   const account = bankAccounts.find((a) => a.is_default) ?? bankAccounts[0];
   const bank: ReminderBankInfo | null = account
@@ -79,6 +81,7 @@ export default async function OwnerHomePage() {
   const phoneByRoom = new Map(contracts.map((c) => [c.room_id, c.primaryTenantPhone]));
   const readings = periodReadings.filter((r) => r.utility_type === "electricity");
   const toRead = Math.max(o.occupiedRooms - new Set(readings.map((r) => r.room_id)).size, 0);
+  const toApprove = periodReadings.filter((r) => !r.confirmed_at).length;
   const occupiedIds = new Set(rooms.filter((r) => r.status === "occupied").map((r) => r.id));
   const odd = periodAnomalies({ readings: periodReadings, history: readingHistory, period, occupiedRoomIds: occupiedIds }).size;
   // Displayed status (overdue as soon as the due date has passed, before the nightly job) — display only, never written back.
@@ -103,7 +106,11 @@ export default async function OwnerHomePage() {
 
   // "Việc hôm nay": each row is one job with its own colour + icon + words (never colour alone).
   const allTasks: Array<{ href: string; label: string; count: number; icon: typeof Gauge; tone: TileTone; done: string; cap?: Capability }> = [
-    { href: "/dashboard/utilities", label: "phòng chưa ghi điện nước", count: toRead, icon: Gauge, tone: "coral", done: "Đã ghi đủ điện nước" },
+    // someone is waiting for an answer: listed only while there is something to do
+    ...(transfers.length ? [{ href: "/dashboard/payments", label: "khoản tiền vào chờ ghép hóa đơn", count: transfers.length, icon: Link2, tone: "coral" as const, done: "" }] : []),
+    ...(contractRequests.length ? [{ href: "/dashboard/contracts", label: "yêu cầu gia hạn hoặc trả phòng", count: contractRequests.length, icon: Inbox, tone: "navy" as const, done: "" }] : []),
+    ...(toApprove ? [{ href: "/dashboard/utilities", label: "chỉ số điện nước chờ duyệt", count: toApprove, icon: ClipboardCheck, tone: "amber" as const, done: "", cap: "invoice.manage" as const }] : []),
+    { href: "/dashboard/utilities", label: "phòng chưa ghi điện nước", count: toRead, icon: Gauge, tone: "coral", done: toApprove ? "Đã ghi đủ, còn chờ duyệt" : "Đã ghi đủ điện nước" },
     { href: "/dashboard/utilities?anomaly=1", label: "đồng hồ dùng bất thường", count: odd, icon: TriangleAlert, tone: "amber", done: "Chưa thấy đồng hồ bất thường" },
     { href: "/dashboard/invoices?status=overdue", label: "hóa đơn quá hạn", count: overdueCount, icon: ReceiptText, tone: "red", done: "Không có hóa đơn quá hạn" },
     ...(lapsed ? [{ href: "/dashboard/contracts?status=expired", label: "hợp đồng đã hết hạn, cần gia hạn hoặc trả phòng", count: lapsed, icon: CalendarClock, tone: "red" as const, done: "", cap: "contract.manage" as const }] : []),
@@ -119,7 +126,7 @@ export default async function OwnerHomePage() {
     { href: "/dashboard/utilities", label: "Ghi điện nước", icon: Gauge, tone: "coral", cap: "utility.record" },
     { href: "/dashboard/invoices", label: "Lập hóa đơn", icon: ReceiptText, tone: "teal", cap: "invoice.manage" },
     { href: "/dashboard/payments", label: "Thu tiền", icon: Wallet, tone: "green", cap: "payment.record" },
-    { href: "/dashboard/contracts", label: "Thêm khách", icon: UserPlus, tone: "sky", cap: "contract.manage" },
+    { href: "/dashboard/tenants", label: "Thêm khách", icon: UserPlus, tone: "sky", cap: "tenant.manage" },
     { href: "/dashboard/maintenance", label: "Sửa chữa", icon: Wrench, tone: "amber", cap: "maintenance.view" },
   ];
   const actions = allActions.filter((a) => can(user.roles, a.cap));
@@ -238,7 +245,7 @@ export default async function OwnerHomePage() {
           </CardHeader>
           <Stagger as="ul" className="space-y-1 px-3 pb-3">
             {tasks.map((t) => (
-              <li key={t.href}>
+              <li key={t.label}>
                 <Link href={t.href} className="group flex min-h-14 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-surface-muted">
                   <IconTile icon={t.icon} tone={t.count ? t.tone : "gray"} size="sm" />
                   <span className={cn("min-w-0 flex-1 text-[15px]", t.count ? "font-semibold text-foreground" : "font-medium text-muted-foreground-subtle")}>

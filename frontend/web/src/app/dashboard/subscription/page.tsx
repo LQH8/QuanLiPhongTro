@@ -8,6 +8,7 @@ import { StatusBadge, StatusIcon } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { Stagger } from "@/components/motion/stagger";
+import { PlanRequestButton } from "@/components/owner/plan-request-button";
 import { ownerContext } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -124,6 +125,7 @@ export default async function SubscriptionPage() {
       )}
 
       <h2 className="mb-3 font-display text-[20px] font-bold text-primary">Các gói của Homi</h2>
+      <p className="mb-3 text-[15px] text-muted-foreground-subtle">Bấm “Yêu cầu đổi gói”, quản trị Homi sẽ liên hệ với bạn rồi mới đổi. Gói hiện tại giữ nguyên cho tới lúc đó.</p>
       <PlanContact />
       <Stagger className="grid gap-4 lg:grid-cols-3">
         {plans.map((p) => {
@@ -152,7 +154,9 @@ export default async function SubscriptionPage() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-auto pt-5 text-[13px] font-medium text-muted-foreground-subtle">{current ? "Gói bạn đang dùng" : "Liên hệ Homi để đổi sang gói này"}</p>
+              <div className="mt-auto pt-5">
+                {current ? <p className="text-[13px] font-medium text-muted-foreground-subtle">Gói bạn đang dùng</p> : <PlanRequestButton planCode={p.code} planName={p.name} />}
+              </div>
             </Card>
           );
         })}

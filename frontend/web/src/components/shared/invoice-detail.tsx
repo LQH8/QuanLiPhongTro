@@ -32,11 +32,16 @@ export async function InvoiceDetailView({
   invoice,
   actions,
   moneyHidden = false,
+  viewer = "tenant",
+  autoMatch,
 }: {
   invoice: InvoiceDetail;
   actions?: React.ReactNode;
   /** STAFF: the database does not give them payments or the bank account, so an empty list must not read as "none" */
   moneyHidden?: boolean;
+  viewer?: "owner" | "tenant";
+  /** bank notices reach Homi for this landlord (ownerAutoMatch): only then may the screen say a transfer confirms itself */
+  autoMatch: boolean;
 }) {
   // "Đã thu đủ · khớp ngân hàng" only when fully paid AND the last money in was bank-matched (system-verified).
   const shown = displayInvoiceStatus(invoice);
@@ -183,7 +188,7 @@ export async function InvoiceDetailView({
           <HeroCard>
             <p className="relative text-[15px] font-semibold text-hero-muted">Còn phải thu</p>
             <p className="relative mt-1 font-display text-[34px] font-extrabold leading-tight tabular-nums">{formatVND(invoice.outstandingAmount)}</p>
-            <p className="relative mt-2 text-[15px] text-hero-muted">Người thuê quét mã QR trong ứng dụng của họ. Chủ nhà hoặc quản lý ghi nhận tiền mặt.</p>
+            <p className="relative mt-2 text-[15px] text-hero-muted">Người thuê quét mã QR trong ứng dụng của họ. Chủ nhà hoặc quản lý ghi nhận khoản đã thu.</p>
           </HeroCard>
         ) : !invoice.bankAccount ? (
           <HeroCard>
@@ -219,7 +224,14 @@ export async function InvoiceDetailView({
         {due && invoice.bankAccount && !moneyHidden ? (
           <p className="flex items-start gap-2.5 rounded-2xl bg-info-soft px-4 py-3 text-sm text-info-strong">
             <ShieldCheck className="mt-0.5 size-5 shrink-0" aria-hidden />
-            Giữ đúng nội dung chuyển khoản. Hệ thống tự xác nhận khi ngân hàng báo tiền về.
+            <span>
+              Giữ đúng nội dung chuyển khoản.{" "}
+              {autoMatch
+                ? "Hệ thống tự xác nhận khi ngân hàng báo tiền về."
+                : viewer === "owner"
+                  ? "Homi chưa nhận được tin báo từ ngân hàng của bạn: khi tiền về, bạn tự ghi nhận, hoặc nối SePay trong Cài đặt."
+                  : "Chủ nhà sẽ xác nhận sau khi nhận được tiền."}
+            </span>
           </p>
         ) : null}
       </div>

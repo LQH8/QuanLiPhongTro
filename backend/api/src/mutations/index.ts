@@ -23,10 +23,12 @@ import type {
 } from "@smarthost/types";
 import {
   buildingInputSchema,
+  buildingUpdateSchema,
   cashPaymentSchema,
   contractInputSchema,
   employeeInviteSchema,
   confirmReadingsSchema,
+  draftInvoiceEditSchema,
   expoPushTokenSchema,
   generateInvoicesSchema,
   issueInvoiceSchema,
@@ -34,6 +36,7 @@ import {
   maintenanceRequestInputSchema,
   maintenanceUpdateSchema,
   ownerVerificationSchema,
+  planChangeSchema,
   propertyInputSchema,
   pushDeviceSchema,
   reviewVerificationSchema,
@@ -47,8 +50,10 @@ import {
   utilityReadingInputSchema,
   voidInvoiceSchema,
   type BuildingInput,
+  type BuildingUpdateInput,
   type CashPaymentInput,
   type ContractInput,
+  type DraftInvoiceEditInput,
   type EmployeeInviteInput,
   type MaintenanceRequestInput,
   type PropertyInput,
@@ -183,6 +188,16 @@ export async function createBuilding(c: Client, ownerId: string, input: Building
       p_code: p.data.code,
       p_floors_count: p.data.floorsCount,
     }),
+  );
+}
+
+/** Renames a building and sets its number of floors (new ones on top; only empty top floors can go). */
+export async function updateBuilding(c: Client, ownerId: string, input: BuildingUpdateInput): Promise<ActionResult<Id>> {
+  void ownerId; // re-checked against the building's owner inside the DB function
+  const p = parse(buildingUpdateSchema, input);
+  if (!p.ok) return p.error;
+  return idResult(
+    c.rpc("update_building", { p_building_id: p.data.buildingId, p_name: p.data.name, p_code: p.data.code, p_floors_count: p.data.floorsCount }),
   );
 }
 
@@ -782,6 +797,21 @@ export async function issueInvoices(c: Client, ownerId: string, input: { invoice
   return ok({ issued, failed });
 }
 
+/** Replaces the hand-typed lines and the discount of a draft; the database recomputes the totals. */
+export async function updateDraftInvoice(c: Client, ownerId: string, input: DraftInvoiceEditInput): Promise<ActionResult<Id>> {
+  void ownerId;
+  const p = parse(draftInvoiceEditSchema, input);
+  if (!p.ok) return p.error;
+  return idResult(
+    c.rpc("update_draft_invoice", {
+      p_invoice_id: p.data.invoiceId,
+      p_extras: p.data.extras,
+      p_discount_amount: p.data.discountAmount,
+      p_discount_reason: p.data.discountReason,
+    }),
+  );
+}
+
 export async function voidInvoice(c: Client, ownerId: string, input: { invoiceId: string; reason: string }): Promise<ActionResult<Id>> {
   void ownerId;
   const p = parse(voidInvoiceSchema, input);
@@ -790,7 +820,7 @@ export async function voidInvoice(c: Client, ownerId: string, input: { invoiceId
 }
 
 // ── payments ───────────────────────────────────────────────────────────────
-/** Calls apply_payment() — idempotent on idempotencyKey. */
+/** Money the landlord received by hand or saw in their account. Calls apply_payment() — idempotent on idempotencyKey. */
 export async function recordCashPayment(c: Client, ownerId: string, input: CashPaymentInput): Promise<ActionResult<Id>> {
   void ownerId;
   const p = parse(cashPaymentSchema, input);
@@ -799,7 +829,7 @@ export async function recordCashPayment(c: Client, ownerId: string, input: CashP
     c.rpc("apply_payment", {
       p_invoice_id: p.data.invoiceId,
       p_amount: p.data.amount,
-      p_method: "cash",
+      p_method: p.data.method,
       p_paid_at: p.data.paidAt,
       p_webhook_event_id: null,
       p_idempotency_key: p.data.idempotencyKey,
@@ -810,6 +840,26 @@ export async function recordCashPayment(c: Client, ownerId: string, input: CashP
   const payment = r.data as { id?: string | null } | null;
   if (!payment?.id) return fail("CONFLICT", "Không ghi nhận được thanh toán cho hóa đơn này.");
   return ok({ id: payment.id });
+}
+
+/** Tells the platform admins; the plan itself is only changed by them. */
+export async function requestPlanChange(c: Client, input: { planCode: string }): Promise<ActionResult<{ planCode: string }>> {
+  const p = parse(planChangeSchema, input);
+  if (!p.ok) return p.error;
+  const r = await run(c.rpc("request_plan_change", { p_plan_code: p.data.planCode }));
+  return r.ok ? ok({ planCode: p.data.planCode }) : r.error;
+}
+
+/** Registers the caller's own SePay key. The raw key stays with the caller; only its sha256 hex is sent here. */
+export async function saveSepayKey(c: Client, input: { keyHash: string; last4: string }): Promise<ActionResult<{ last4: string }>> {
+  if (!/^[0-9a-f]{64}$/.test(input.keyHash) || !/^[A-Za-z0-9_-]{4}$/.test(input.last4)) return fail("VALIDATION_ERROR", "Khóa không hợp lệ.");
+  const r = await run(c.rpc("save_sepay_key", { p_key_hash: input.keyHash, p_last4: input.last4 }));
+  return r.ok ? ok({ last4: input.last4 }) : r.error;
+}
+
+export async function deleteSepayKey(c: Client): Promise<ActionResult<null>> {
+  const r = await run(c.rpc("delete_sepay_key"));
+  return r.ok ? ok(null) : r.error;
 }
 
 /** New export: reverse a confirmed payment (keeps history; recomputes the invoice). */

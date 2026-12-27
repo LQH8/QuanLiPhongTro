@@ -138,7 +138,7 @@ test.describe("OWNER journey", () => {
     await expect(page.getByRole("img", { name: /Mã VietQR/ })).toBeVisible();
     await expect(page.locator("main").getByText(/^SH[0-9A-Z]{8}$/).first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Ghi nhận tiền mặt" }).click();
+    await page.getByRole("button", { name: "Ghi nhận đã thu" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Số tiền (đồng)").fill("0");
     await dialog.getByRole("button", { name: "Xác nhận đã thu" }).click();
