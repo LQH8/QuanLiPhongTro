@@ -40,10 +40,12 @@ import { RoomQrButton } from "@/components/forms/room-forms";
 import { RoomAssetsPanel } from "@/components/owner/room-assets-panel";
 import { RoomLifecycleButton } from "@/components/owner/room-lifecycle";
 import { Skeleton } from "@/components/ui/skeleton";
+import { safeAction } from "@/lib/safe-action";
 import { listRoomAssetsAction } from "@/lib/server/room-actions";
 import type { RoomAsset } from "@smarthost/types";
 import { useMotionPreference } from "@/components/motion/motion-provider";
 import { cn } from "@/lib/utils";
+import { MAX_FIGURES } from "./interior";
 import { computeBuildingLayout, type LayoutBuildingInput } from "./layout";
 import { PAYMENT_STATE, roomLabel, UTILITY_STATE, type PaymentState, type Room3D, type Room3DMeter, type UtilityState } from "./model";
 import { KIND_COLOR, PAYMENT_COLOR, UTILITY_COLOR, type Mood } from "./colors";
@@ -532,6 +534,9 @@ export default function Building3DView({ buildings, rooms, matchIds, canManage, 
             </li>
           ))}
         </ul>
+        {(slice !== null || exploded || roofLifted) && (wide || slice !== null) ? (
+          <p className="mt-1 text-[12px] text-muted-foreground-subtle">Mỗi hình người là một người đang ở (tối đa {MAX_FIGURES}). Đồ đạc chỉ để minh họa.</p>
+        ) : null}
       </Glass>
 
       <div className="absolute right-3 bottom-3 z-10">
@@ -705,7 +710,7 @@ function DrawerAssets({ roomId, roomCode, canManage }: { roomId: string; roomCod
   const [state, setState] = React.useState<{ assets: RoomAsset[]; available: boolean } | { error: string } | null>(null);
   React.useEffect(() => {
     let live = true;
-    void listRoomAssetsAction({ roomId }).then((r) => {
+    void safeAction(listRoomAssetsAction({ roomId })).then((r) => {
       if (live) setState(r.ok ? r.data : { error: r.error.message });
     });
     return () => {

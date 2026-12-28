@@ -30,10 +30,28 @@ function finish(canvas: HTMLCanvasElement) {
   return t;
 }
 
-/** Room plate: one bold line ("P.101"), rounded plate with a coloured left stripe (the room's state). */
-export function labelTexture(text: string, o: { bg: string; fg: string; accent: string }) {
+/** Status symbols on the room plates, so a state never depends on colour alone. Lucide outlines (24 × 24), as in the legend. */
+export type Glyph = "check" | "money" | "info" | "empty" | "tool" | "clock" | "warning" | "add" | "none" | "up" | "down" | "pen";
+const GLYPH: Record<Glyph, string> = {
+  check: "M20 6 9 17l-5-5",
+  money: "M3 6h18v12H3z M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M6 12h.01 M18 12h.01",
+  info: "M12 11v7 M12 6h.01",
+  empty: "M5 5h3 M16 5h3v3 M19 16v3h-3 M8 19H5v-3 M5 8V5",
+  tool: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
+  clock: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2",
+  warning: "M12 4v10 M12 19h.01",
+  add: "M12 5v14 M5 12h14",
+  none: "M6 12h12",
+  up: "M4 17l6-6 4 4 7-8 M15 7h6v6",
+  down: "M12 4v13 M6 12l6 6 6-6",
+  pen: "M4 20h4L19 9l-4-4L4 16z",
+};
+
+/** Room plate: one bold line ("P.101") next to a coloured tab with the symbol of the room's state. */
+export function labelTexture(text: string, o: { bg: string; fg: string; accent: string; glyph: Glyph; onAccent: string }) {
   const W = 400;
   const H = 112;
+  const TAB = 92;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -44,18 +62,27 @@ export function labelTexture(text: string, o: { bg: string; fg: string; accent: 
   ctx.save();
   ctx.clip();
   ctx.fillStyle = o.accent;
-  ctx.fillRect(4, 4, 18, H - 8);
+  ctx.fillRect(4, 4, TAB, H - 8);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(4 + TAB / 2 - 30, H / 2 - 30);
+  ctx.scale(2.5, 2.5);
+  ctx.strokeStyle = o.onAccent;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke(new Path2D(GLYPH[o.glyph]));
   ctx.restore();
   ctx.fillStyle = o.fg;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   let size = 64;
   ctx.font = `800 ${size}px ${appFont()}`;
-  while (ctx.measureText(text).width > W - 56 && size > 30) {
+  while (ctx.measureText(text).width > W - TAB - 36 && size > 30) {
     size -= 4;
     ctx.font = `800 ${size}px ${appFont()}`;
   }
-  ctx.fillText(text, W / 2 + 8, H / 2 + 3);
+  ctx.fillText(text, (W + TAB) / 2, H / 2 + 3);
   return { texture: finish(canvas), aspect: W / H };
 }
 

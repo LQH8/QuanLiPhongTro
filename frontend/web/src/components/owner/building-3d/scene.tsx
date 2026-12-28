@@ -4,6 +4,10 @@
  * The three.js scene of Phòng › 3D (react-three-fiber). Everything is procedural (boxes, a prism roof, canvas-text
  * plates) — no .glb, no font or HDR download (CSP: connect-src / font-src 'self').
  *
+ * Opened floors (one chosen floor, a lifted roof, or floors pulled apart) lose their ceilings: interior.ts decides what
+ * each room shows from its real state. Light: a sun from the front right (the side the camera sees, so walls keep the
+ * legend's colours) plus three's procedural RoomEnvironment for soft shading.
+ *
  * Performance: one InstancedMesh per kind of part *per building* (rooms, slabs, stairs, railings, windows, doors,
  * AC units, plants), so a 300-room campus is ~10 draw calls per tòa. Floors are not separate meshes: an animator per
  * building computes each floor's height offset (explode) and visibility (slice) and re-writes the instance matrices
@@ -15,9 +19,11 @@ import * as THREE from "three";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { DIM, fitDistance, focusFrame, ISO_DIRECTION, type Box, type BuildingLayout, type RoomSlot, type SceneLayout } from "./layout";
-import { KIND_COLOR, PAYMENT_COLOR, SCENE, UTILITY_COLOR, type Mood, type ScenePalette } from "./colors";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { KIND_COLOR, KIND_GLYPH, PAYMENT_COLOR, PAYMENT_GLYPH, SCENE, UTILITY_COLOR, UTILITY_GLYPH, type Mood, type ScenePalette } from "./colors";
+import { emptyInterior, furnishRoom, OPEN_WALL } from "./interior";
 import { roomLabel, type Room3D } from "./model";
-import { labelTexture, signTexture } from "./textures";
+import { labelTexture, signTexture, type Glyph } from "./textures";
 import { KayKitStreet } from "./kaykit";
 
 export type Lens = "status" | "payment" | "utility";
@@ -80,6 +86,8 @@ interface Piece extends Box {
 }
 interface RoomPiece extends RoomSlot {
   f: number;
+  /** ceiling removed: drawn as a floor pad + low walls + interior */
+  open?: boolean;
 }
 interface Plate {
   roomId: string;
@@ -87,7 +95,8 @@ interface Plate {
   f: number;
   front: { p: [number, number, number]; ry: number };
   back: { p: [number, number, number]; ry: number };
-  top: [number, number, number];
+  /** the label when looking down at one floor: lying just inside the door */
+  floorLabel: [number, number, number];
   width: number;
   topWidth: number;
 }
@@ -97,18 +106,31 @@ interface Pieces {
   rooms: RoomPiece[];
   stairs: Piece[];
   rails: Piece[];
+  /** feet of the ground-floor label boards */
+  posts: Piece[];
   windows: Array<Piece & { roomId: string }>;
+  frames: Piece[];
   doors: Piece[];
   acs: Piece[];
   pots: Piece[];
   leaves: Piece[];
   roof: Piece[];
+  parapets: Piece[];
+  caps: Piece[];
+  /** lying steel water tanks and their legs ("bồn inox") */
   tanks: Piece[];
+  legs: Piece[];
   plates: Plate[];
   /** rooftop sign anchor (flat roof) */
   sign: { p: [number, number, number]; w: number } | null;
 }
 
+const SIDES: ReadonlyArray<[number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 type Rect = { x: number; z: number; w: number; d: number };
 const inside = (r: Rect, x: number, z: number) => Math.abs(x - r.x) < r.w / 2 - 0.01 && Math.abs(z - r.z) < r.d / 2 - 0.01;
 
@@ -127,8 +149,8 @@ function railEdge(out: Piece[], x1: number, z1: number, x2: number, z2: number, 
   }
 }
 
-function piecesOf(b: BuildingLayout, small: boolean): Pieces {
-  const out: Pieces = { floors: b.floors.length, slabs: [], rooms: [], stairs: [], rails: [], windows: [], doors: [], acs: [], pots: [], leaves: [], roof: [], tanks: [], plates: [], sign: null };
+export function piecesOf(b: BuildingLayout, small: boolean): Pieces {
+  const out: Pieces = { floors: b.floors.length, slabs: [], rooms: [], stairs: [], rails: [], posts: [], windows: [], frames: [], doors: [], acs: [], pots: [], leaves: [], roof: [], parapets: [], caps: [], tanks: [], legs: [], plates: [], sign: null };
   const plateW = small ? 2.6 : 2.4;
   const PLATE_ASPECT = 400 / 112; // labelTexture canvas
   b.floors.forEach((fl) => {
@@ -138,6 +160,17 @@ function piecesOf(b: BuildingLayout, small: boolean): Pieces {
     for (const r of rects) out.slabs.push({ x: r.x, y: slabY, z: r.z, w: r.w, h: DIM.slab, d: r.d, f });
     for (const s of fl.stairs) out.stairs.push({ ...s, f });
     const solid = (x: number, z: number, self?: Rect) => rects.some((r) => r !== self && inside(r, x, z));
+
+    // the stair core is a wall, not a blind block: a tall window on every outer side
+    for (const s of fl.stairs) {
+      for (const [sx, sz] of SIDES) {
+        const half = sx ? s.w / 2 : s.d / 2;
+        if (solid(s.x + sx * (half + 0.3), s.z + sz * (half + 0.3), s)) continue;
+        const box = (grow: number, t: number): Piece => ({ x: s.x + sx * (half + t / 2), y: s.y + 0.1, z: s.z + sz * (half + t / 2), w: sx ? t : 0.8 + grow, h: 1.7 + grow, d: sx ? 0.8 + grow : t, f });
+        out.frames.push(box(0.16, 0.05));
+        out.windows.push({ ...box(0, 0.08), roomId: "" });
+      }
+    }
 
     // railings: open corridor edges + free ends, terraces (never on the ground floor: that is the yard / entrance)
     if (f > 0) {
@@ -163,13 +196,7 @@ function piecesOf(b: BuildingLayout, small: boolean): Pieces {
       }
       for (const t of fl.terraces) {
         const [fx, fz] = t.facing;
-        const sides: Array<[number, number]> = [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ];
-        for (const [sx, sz] of sides) {
+        for (const [sx, sz] of SIDES) {
           if (sx === fx && sz === fz) continue; // side towards the corridor stays open
           const px = t.x + sx * (t.w / 2 + 0.3);
           const pz = t.z + sz * (t.d / 2 + 0.3);
@@ -214,8 +241,11 @@ function piecesOf(b: BuildingLayout, small: boolean): Pieces {
         d: facesX ? w : t,
       });
       out.doors.push({ ...front(-hw * 0.46, 0.02, bottom + 0.95, 0.92, 1.9, 0.06), f });
-      out.windows.push({ ...front(hw * 0.42, 0.02, bottom + 1.4, 1.05, 0.9, 0.06), f, roomId: r.roomId });
-      out.windows.push({ ...back(0, 0.02, bottom + 1.4, Math.min(1.6, hw * 1.1), 0.95, 0.06), f, roomId: r.roomId });
+      out.frames.push({ ...front(hw * 0.42, 0.02, bottom + 1.4, 1.21, 1.06, 0.05), f }, { ...front(hw * 0.42, 0.06, bottom + 1.4, 0.06, 0.9, 0.05), f }, { ...front(hw * 0.42, 0.08, bottom + 0.88, 1.3, 0.07, 0.18), f });
+      out.windows.push({ ...front(hw * 0.42, 0.03, bottom + 1.4, 1.05, 0.9, 0.08), f, roomId: r.roomId });
+      const bw = Math.min(1.6, hw * 1.1);
+      out.frames.push({ ...back(0, 0.02, bottom + 1.4, bw + 0.16, 1.11, 0.05), f }, { ...back(0, 0.06, bottom + 1.4, 0.06, 0.95, 0.05), f }, { ...back(0, 0.08, bottom + 0.86, bw + 0.24, 0.07, 0.18), f });
+      out.windows.push({ ...back(0, 0.03, bottom + 1.4, bw, 0.95, 0.08), f, roomId: r.roomId });
       if (!small) out.acs.push({ ...back(hw * 0.62, 0.16, bottom + 0.6, 0.78, 0.5, 0.3), f });
       const ry = Math.atan2(fx, fz);
       const width = Math.min(plateW, hw * 1.55);
@@ -236,7 +266,7 @@ function piecesOf(b: BuildingLayout, small: boolean): Pieces {
         frontP = [ex, cy, ez];
         if (f === 0) {
           for (const sgn of [-1, 1]) {
-            out.rails.push({ x: ex - fx * 0.04 + ax * sgn * width * 0.38, y: base + 0.2, z: ez - fz * 0.04 + az * sgn * width * 0.38, w: 0.07, h: 0.4, d: 0.07, f });
+            out.posts.push({ x: ex - fx * 0.04 + ax * sgn * width * 0.38, y: base + 0.2, z: ez - fz * 0.04 + az * sgn * width * 0.38, w: 0.07, h: 0.4, d: 0.07, f });
           }
         }
       }
@@ -246,7 +276,7 @@ function piecesOf(b: BuildingLayout, small: boolean): Pieces {
         f,
         front: { p: frontP, ry },
         back: { p: [r.x - fx * (hd + 0.04), plateY, r.z - fz * (hd + 0.04)], ry: Math.atan2(-fx, -fz) },
-        top: [r.x, top + 0.03, r.z],
+        floorLabel: [r.x + fx * (facesX ? 0.95 : 1.55), bottom + 0.13, r.z + fz * 1.55],
         width,
         topWidth: Math.min(small ? 2.8 : 2.2, hw * 1.7),
       });
@@ -259,12 +289,29 @@ function piecesOf(b: BuildingLayout, small: boolean): Pieces {
   if (last && b.roof === "flat") {
     const topY = n * DIM.floorH;
     for (const r of [...last.rooms, ...last.terraces, ...last.corridors, ...last.stairs]) out.roof.push({ x: r.x, y: topY + 0.17, z: r.z, w: r.w + 0.12, h: 0.34, d: r.d + 0.12, f: n });
+    // low wall around the roof, on outer edges only
+    const top: Rect[] = [...last.rooms, ...last.terraces, ...last.corridors, ...last.stairs];
+    for (const r of top) {
+      for (const [sx, sz] of SIDES) {
+        const half = sx ? r.w / 2 : r.d / 2;
+        // 0.2 m off the middle: the middle of a corridor can be the seam between two rooms, which counts as neither
+        if (top.some((o) => o !== r && inside(o, r.x + sx * (half + 0.3) + (sx ? 0 : 0.2), r.z + sz * (half + 0.3) + (sx ? 0.2 : 0)))) continue;
+        out.parapets.push({ x: r.x + sx * (half - 0.02), y: topY + 0.6, z: r.z + sz * (half - 0.02), w: sx ? 0.18 : r.w + 0.14, h: 0.55, d: sx ? r.d + 0.14 : 0.18, f: n });
+      }
+    }
+    // one lying steel tank per five rooms of the top floor (at least one)
+    const anchors = [...last.rooms, ...last.terraces].filter((_, i) => i % 5 === 1 || last.rooms.length + last.terraces.length === 1);
+    for (const r of anchors) {
+      const y = topY + 0.34;
+      out.tanks.push({ x: r.x, y: y + 1.05, z: r.z, w: 1.9, h: 1.1, d: 1.1, f: n });
+      for (const lx of [-0.55, 0.55]) out.legs.push({ x: r.x + lx, y: y + 0.28, z: r.z, w: 0.1, h: 0.56, d: 0.9, f: n });
+    }
     const core = last.stairs[0];
     if (core) {
       const cw = Math.min(core.w, DIM.stair + 0.4);
       const cd = Math.min(core.d, DIM.stair + 0.6);
       out.stairs.push({ x: core.x, y: topY + 0.34 + 1.1, z: core.z, w: cw, h: 2.2, d: cd, f: n });
-      out.tanks.push({ x: core.x, y: topY + 0.34 + 2.2 + 0.6, z: core.z - cd * 0.15, w: 1.2, h: 1.2, d: 1.2, f: n });
+      out.caps.push({ x: core.x, y: topY + 0.34 + 2.26, z: core.z, w: cw + 0.3, h: 0.12, d: cd + 0.3, f: n });
       out.sign = { p: [core.x, topY + 0.34 + 2.2 + 0.05, core.z + cd / 2 + 0.05], w: Math.max(4.2, cw * 1.6) };
     }
   }
@@ -283,8 +330,14 @@ function roomAnchor(layout: SceneLayout, roomId: string, exploded: boolean) {
 }
 
 // ───────────────────────── shared assets ─────────────────────────
-interface Assets {
+export interface Assets {
   box: THREE.BoxGeometry;
+  /** room walls: a soft shade under the slab above and at the foot (cheap ambient occlusion) */
+  shaded: THREE.BoxGeometry;
+  /** cylinder lying along x */
+  lying: THREE.CylinderGeometry;
+  ball: THREE.SphereGeometry;
+  glow: THREE.Texture;
   edges: THREE.EdgesGeometry;
   cyl: THREE.CylinderGeometry;
   leaf: THREE.IcosahedronGeometry;
@@ -313,18 +366,62 @@ interface Assets {
     | "room"
     | "ghost"
     | "halo"
-    | "pin",
+    | "pin"
+    | "frame"
+    | "parapet"
+    | "steel"
+    | "wood"
+    | "fabric"
+    | "white"
+    | "tile"
+    | "carton"
+    | "body"
+    | "head"
+    | "trunk"
+    | "leaves"
+    | "pool",
     THREE.Material
   >;
   hoverLine: THREE.LineBasicMaterial;
   selectedLine: THREE.LineBasicMaterial;
 }
 
+function shadedBox() {
+  const g = new THREE.BoxGeometry(1, 1, 1, 1, 6, 1);
+  const { position, normal } = g.attributes;
+  const c = new Float32Array(position!.count * 3);
+  for (let i = 0; i < position!.count; i++) {
+    const y = position!.getY(i);
+    const side = Math.abs(normal!.getY(i)) < 0.5;
+    c.fill(!side ? 1 : y > 0.4 ? 0.72 : y < -0.4 ? 0.82 : 1, i * 3, i * 3 + 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  return g;
+}
+
+/** Soft round spot (white → transparent) for the light pools under street lamps at night. */
+function glowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "white");
+  grad.addColorStop(1, "transparent");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
 function createAssets(mood: Mood): Assets {
   const p = SCENE[mood];
   const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.86, metalness: 0, ...o });
+  const glow = glowTexture();
   return {
     box: new THREE.BoxGeometry(1, 1, 1),
+    shaded: shadedBox(),
+    lying: new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateZ(Math.PI / 2),
+    ball: new THREE.SphereGeometry(0.5, 14, 10),
+    glow,
     edges: new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
     cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
     leaf: new THREE.IcosahedronGeometry(0.5, 1),
@@ -350,10 +447,23 @@ function createAssets(mood: Mood): Assets {
       path: std(p.path),
       lot: std(p.lot),
       ground: std(p.ground, { roughness: 1 }),
-      room: new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0 }),
+      room: new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0, vertexColors: true }),
       ghost: new THREE.MeshStandardMaterial({ color: p.dimmed, transparent: true, opacity: mood === "dark" ? 0.28 : 0.32, depthWrite: false, roughness: 1 }),
       halo: new THREE.MeshBasicMaterial({ color: p.hover, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.BackSide, toneMapped: false }),
       pin: new THREE.MeshStandardMaterial({ color: p.hover, emissive: p.hover, emissiveIntensity: 0.35, roughness: 0.4 }),
+      frame: std(p.frame, { roughness: 0.6 }),
+      parapet: std(p.parapet),
+      steel: std(p.steel, { roughness: 0.28, metalness: 0.75 }),
+      wood: std(p.wood, { roughness: 0.75 }),
+      fabric: std(p.fabric, { roughness: 1 }),
+      white: std(p.frame),
+      tile: std(p.tile, { roughness: 0.4 }),
+      carton: std(p.carton),
+      body: std(p.body),
+      head: std(p.head),
+      trunk: std(p.trunk),
+      leaves: std(p.leaves, { flatShading: true }),
+      pool: new THREE.MeshBasicMaterial({ color: p.lamp, map: glow, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
     },
     hoverLine: new THREE.LineBasicMaterial({ color: p.hover, toneMapped: false }),
     selectedLine: new THREE.LineBasicMaterial({ color: p.selected, toneMapped: false }),
@@ -361,7 +471,8 @@ function createAssets(mood: Mood): Assets {
 }
 
 function disposeAssets(a: Assets) {
-  for (const g of [a.box, a.edges, a.cyl, a.leaf, a.plane, a.disk, a.pinHead, a.pinTip]) g.dispose();
+  a.glow.dispose();
+  for (const g of [a.shaded, a.lying, a.ball, a.box, a.edges, a.cyl, a.leaf, a.plane, a.disk, a.pinHead, a.pinTip]) g.dispose();
   for (const m of Object.values(a.m)) m.dispose();
   a.hoverLine.dispose();
   a.selectedLine.dispose();
@@ -475,7 +586,8 @@ function Parts({ items, material, geometry, shadows = true }: { items: readonly 
 
 // ───────────────────────── rooms (coloured, interactive) ─────────────────────────
 interface RoomsProps {
-  items: RoomPiece[];
+  /** whole rooms, or the walls of opened ones */
+  items: Array<Piece & { roomId: string; open?: boolean }>;
   colors: Float32Array;
   ghost: boolean;
   hoveredId: string | null;
@@ -498,7 +610,7 @@ function Rooms({ items, colors, ghost, hoveredId, selectedId, onHover, onPointer
     hovered.current = hoveredIndex;
     chosen.current = selectedIndex;
   }, [hoveredIndex, selectedIndex]);
-  const liftOf = React.useCallback((i: number) => (i === hovered.current || i === chosen.current ? HOVER_LIFT : 0), []);
+  const liftOf = React.useCallback((i: number) => (!items[i]?.open && (i === hovered.current || i === chosen.current) ? HOVER_LIFT : 0), [items]);
 
   React.useLayoutEffect(() => {
     const mesh = ref.current;
@@ -530,7 +642,7 @@ function Rooms({ items, colors, ghost, hoveredId, selectedId, onHover, onPointer
     <instancedMesh
       key={`${items.length}-${ghost}`}
       ref={ref}
-      args={[a.box, ghost ? a.m.ghost : a.m.room, items.length]}
+      args={[ghost ? a.box : a.shaded, ghost ? a.m.ghost : a.m.room, items.length]}
       castShadow={!ghost}
       receiveShadow={!ghost}
       onPointerMove={(e) => {
@@ -560,7 +672,7 @@ function Highlight({ room, line, halo, pin }: { room: RoomPiece; line: THREE.Lin
     if (!g) return;
     return anim.register((o, v) => {
       g.visible = Boolean(v[room.f]);
-      g.position.set(room.x, room.y + (o[room.f] ?? 0) + HOVER_LIFT, room.z);
+      g.position.set(room.x, room.y + (o[room.f] ?? 0) + (room.open ? 0 : HOVER_LIFT), room.z);
     });
   }, [anim, room]);
   return (
@@ -584,9 +696,14 @@ function useDispose(o: { dispose: () => void }) {
   React.useEffect(() => () => o.dispose(), [o]);
 }
 
-function RoomPlate({ plate, accent, palette, showTop }: { plate: Plate; accent: string; palette: ScenePalette; showTop: boolean }) {
+interface Accent {
+  color: string;
+  glyph: Glyph;
+}
+
+function RoomPlate({ plate, accent, glyph, palette, open, flat }: { plate: Plate; accent: string; glyph: Glyph; palette: ScenePalette; open: boolean; flat: boolean }) {
   const a = useAssets();
-  const t = React.useMemo(() => labelTexture(roomLabel(plate.code), { bg: palette.labelBg, fg: palette.labelText, accent }), [plate.code, accent, palette.labelBg, palette.labelText]);
+  const t = React.useMemo(() => labelTexture(roomLabel(plate.code), { bg: palette.labelBg, fg: palette.labelText, accent, glyph, onAccent: palette.onAccent }), [plate.code, accent, glyph, palette.labelBg, palette.labelText, palette.onAccent]);
   const mat = React.useMemo(() => new THREE.MeshBasicMaterial({ map: t.texture, transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), [t]);
   useDispose(t.texture);
   useDispose(mat);
@@ -594,15 +711,15 @@ function RoomPlate({ plate, accent, palette, showTop }: { plate: Plate; accent: 
   const th = plate.topWidth / t.aspect;
   return (
     <>
-      <mesh geometry={a.plane} material={mat} position={plate.front.p} rotation={[0, plate.front.ry, 0]} scale={[plate.width, h, 1]} />
-      <mesh geometry={a.plane} material={mat} position={plate.back.p} rotation={[0, plate.back.ry, 0]} scale={[plate.width, h, 1]} />
-      {showTop ? <mesh geometry={a.plane} material={mat} position={plate.top} rotation={[-Math.PI / 2, 0, 0]} scale={[plate.topWidth, th, 1]} /> : null}
+      {flat ? null : <mesh geometry={a.plane} material={mat} position={plate.front.p} rotation={[0, plate.front.ry, 0]} scale={[plate.width, h, 1]} />}
+      {open ? null : <mesh geometry={a.plane} material={mat} position={plate.back.p} rotation={[0, plate.back.ry, 0]} scale={[plate.width, h, 1]} />}
+      {flat ? <mesh geometry={a.plane} material={mat} position={plate.floorLabel} rotation={[-Math.PI / 2, 0, 0]} scale={[plate.topWidth, th, 1]} /> : null}
     </>
   );
 }
 
 /** Room plates grouped per floor so each floor group follows its explode offset; hidden by distance (LOD). */
-function Plates({ plates, floors, accents, palette, topFloor, lodDistance, centre }: { plates: Plate[]; floors: number; accents: Map<string, string>; palette: ScenePalette; topFloor: number | null; lodDistance: number; centre: THREE.Vector3 }) {
+function Plates({ plates, floors, accents, palette, isOpen, topFloor, lodDistance, centre }: { plates: Plate[]; floors: number; accents: Map<string, Accent>; palette: ScenePalette; isOpen: (f: number) => boolean; topFloor: number | null; lodDistance: number; centre: THREE.Vector3 }) {
   const anim = React.use(AnimatorContext)!;
   const root = React.useRef<THREE.Group>(null);
   const groups = React.useRef<Array<THREE.Group | null>>([]);
@@ -612,10 +729,11 @@ function Plates({ plates, floors, accents, palette, topFloor, lodDistance, centr
         groups.current.forEach((g, i) => {
           if (!g) return;
           g.position.y = o[i] ?? 0;
-          g.visible = Boolean(v[i]);
+          // looking down at one floor: its labels lie on the floor, the ones below would only clutter
+          g.visible = Boolean(v[i]) && (topFloor === null || topFloor === i);
         });
       }),
-    [anim, floors],
+    [anim, floors, topFloor],
   );
   useFrame(({ camera }) => {
     if (root.current) root.current.visible = camera.position.distanceTo(centre) < lodDistance;
@@ -630,7 +748,7 @@ function Plates({ plates, floors, accents, palette, topFloor, lodDistance, centr
       {byFloor.map((list, i) => (
         <group key={i} ref={(g) => void (groups.current[i] = g)}>
           {list.map((p) => (
-            <RoomPlate key={p.roomId} plate={p} accent={accents.get(p.roomId) ?? palette.labelBg} palette={palette} showTop={topFloor === i} />
+            <RoomPlate key={p.roomId} plate={p} accent={accents.get(p.roomId)?.color ?? palette.labelBg} glyph={accents.get(p.roomId)?.glyph ?? "none"} palette={palette} open={isOpen(i)} flat={topFloor === i} />
           ))}
         </group>
       ))}
@@ -727,8 +845,8 @@ function GableRoof({ b }: { b: BuildingLayout }) {
   );
   return (
     <group ref={ref}>
-      <mesh geometry={a.box} material={a.m.roofEdge} position={[0, 0.09, 0]} scale={[geo.len + 0.1, 0.18, geo.half * 2 + 0.1]} castShadow receiveShadow />
-      <mesh geometry={geo.g} material={a.m.roof} position={[0, 0.18, 0]} castShadow receiveShadow />
+      <mesh geometry={a.box} material={a.m.parapet} position={[0, 0.09, 0]} scale={[geo.len + 0.1, 0.18, geo.half * 2 + 0.1]} castShadow receiveShadow />
+      <mesh geometry={geo.g} material={a.m.roofEdge} position={[0, 0.18, 0]} castShadow receiveShadow />
       <mesh geometry={a.box} material={a.m.roofEdge} position={[0, 0.18 + geo.rise, 0]} scale={[geo.len + 0.12, 0.16, 0.3]} castShadow />
     </group>
   );
@@ -761,8 +879,8 @@ function Yard({ b, palette }: { b: BuildingLayout; palette: ScenePalette }) {
       <mesh geometry={a.box} material={a.m.brick} position={[y.path.x, y.path.y + 0.02, y.path.z]} scale={[y.path.w, y.path.h, y.path.d]} receiveShadow />
       {/* gate shaped like the Homi "H": two posts + a crossbar, the name plate on top */}
       <group position={[y.gate.x, 0, y.gate.z]}>
-        <mesh geometry={a.box} material={a.m.roof} position={[-postX, 1.1, 0]} scale={[0.3, 2.2, 0.3]} castShadow />
-        <mesh geometry={a.box} material={a.m.roof} position={[postX, 1.1, 0]} scale={[0.3, 2.2, 0.3]} castShadow />
+        <mesh geometry={a.box} material={a.m.roofEdge} position={[-postX, 1.1, 0]} scale={[0.3, 2.2, 0.3]} castShadow />
+        <mesh geometry={a.box} material={a.m.roofEdge} position={[postX, 1.1, 0]} scale={[0.3, 2.2, 0.3]} castShadow />
         <mesh geometry={a.box} material={a.m.roofEdge} position={[0, 2.05, 0]} scale={[y.gate.w + 0.4, 0.22, 0.32]} castShadow />
       </group>
       <SignPlane title={b.name} position={[y.gate.x, 2.2, y.gate.z + 0.18]} width={Math.max(2.6, y.gate.w + 0.6)} palette={palette} />
@@ -779,6 +897,8 @@ interface BuildingProps extends Pick<Building3DSceneProps, "rooms" | "mood" | "l
   small: boolean;
   ghost: boolean;
   labels: boolean;
+  /** campus view: a floating sign already names the tòa */
+  overview: boolean;
   lodDistance: number;
   slice: number | null;
   exploded: boolean;
@@ -793,12 +913,36 @@ function lensColor(room: Room3D | undefined, mood: Mood, lens: Lens) {
   return KIND_COLOR[mood][room.kind];
 }
 
+function lensGlyph(room: Room3D | undefined, lens: Lens): Glyph {
+  if (!room) return "none";
+  if (lens === "payment") return PAYMENT_GLYPH[room.payment];
+  if (lens === "utility") return UTILITY_GLYPH[room.utility.state];
+  return KIND_GLYPH[room.kind];
+}
+
 const Building = React.memo(function Building(p: BuildingProps) {
   const { b, small, ghost, mood } = p;
   const a = useAssets();
   const palette = SCENE[mood];
   const pieces = React.useMemo(() => piecesOf(b, small), [b, small]);
   const anim = useFloorAnimator(pieces.floors, p.slice, p.exploded, p.roofLifted, p.reducedMotion);
+
+  // Which floors are open from above: the chosen one, the top one under a lifted roof, or all of them when pulled apart
+  const topFloor = p.slice !== null ? p.slice : p.roofLifted ? pieces.floors - 1 : null;
+  const { exploded } = p;
+  const isOpen = React.useCallback((f: number) => !ghost && (topFloor !== null ? f === topFloor : exploded), [ghost, topFloor, exploded]);
+  const rooms = React.useMemo<RoomPiece[]>(() => pieces.rooms.map((r) => (isOpen(r.f) ? { ...r, open: true, y: r.y - r.h / 2 + 0.05, h: 0.1 } : r)), [pieces.rooms, isOpen]);
+  const inside = React.useMemo(() => {
+    const out = emptyInterior();
+    for (const r of pieces.rooms) {
+      if (!isOpen(r.f)) continue;
+      const data = p.rooms.get(r.roomId);
+      furnishRoom(out, r, { kind: data?.kind ?? "vacant", occupants: data?.occupantCount ?? 0 });
+    }
+    return out;
+  }, [pieces.rooms, p.rooms, isOpen]);
+  const closed = React.useCallback((items: Piece[]) => items.filter((x) => !isOpen(x.f)), [isOpen]);
+  const [frames, doors, acs] = React.useMemo(() => [closed(pieces.frames), closed(pieces.doors), closed(pieces.acs)], [closed, pieces]);
 
   const colors = React.useMemo(() => {
     const arr = new Float32Array(pieces.rooms.length * 3);
@@ -814,23 +958,34 @@ const Building = React.memo(function Building(p: BuildingProps) {
     return arr;
   }, [pieces.rooms, p.rooms, mood, p.lens, p.matchIds, palette.dimmed]);
 
-  const accents = React.useMemo(() => new Map(pieces.rooms.map((r) => [r.roomId, lensColor(p.rooms.get(r.roomId), mood, p.lens)])), [pieces.rooms, p.rooms, mood, p.lens]);
+  const wallColors = React.useMemo(() => {
+    const index = new Map(pieces.rooms.map((r, i) => [r.roomId, i]));
+    const arr = new Float32Array(inside.walls.length * 3);
+    inside.walls.forEach((w, i) => arr.set(colors.subarray(index.get(w.roomId)! * 3, index.get(w.roomId)! * 3 + 3), i * 3));
+    return arr;
+  }, [inside.walls, pieces.rooms, colors]);
+
+  const accents = React.useMemo(() => new Map<string, Accent>(pieces.rooms.map((r) => [r.roomId, { color: lensColor(p.rooms.get(r.roomId), mood, p.lens), glyph: lensGlyph(p.rooms.get(r.roomId), p.lens) }])), [pieces.rooms, p.rooms, mood, p.lens]);
 
   // windows of occupied rooms glow (amber at night); the rest are plain glass
   const [glass, lit] = React.useMemo(() => {
     const g: Piece[] = [];
     const l: Piece[] = [];
-    for (const w of pieces.windows) {
+    for (const w of closed(pieces.windows) as typeof pieces.windows) {
       const k = p.rooms.get(w.roomId)?.kind;
       (k === "rented" || k === "debt" ? l : g).push(w);
     }
     return [g, l];
-  }, [pieces.windows, p.rooms]);
+  }, [closed, pieces, p.rooms]);
 
-  const hovered = p.hoveredId ? pieces.rooms.find((r) => r.roomId === p.hoveredId) : undefined;
-  const selected = p.selectedId ? pieces.rooms.find((r) => r.roomId === p.selectedId) : undefined;
+  // an opened room is outlined at wall height, a closed one at full height
+  const outline = (id: string | null) => {
+    const r = id ? rooms.find((x) => x.roomId === id) : undefined;
+    return r?.open ? { ...r, y: r.y - 0.05 + OPEN_WALL / 2, h: OPEN_WALL } : r;
+  };
+  const hovered = outline(p.hoveredId);
+  const selected = outline(p.selectedId);
   const centre = React.useMemo(() => new THREE.Vector3(b.origin[0], b.size.h / 2, b.origin[1]), [b]);
-  const topFloor = p.slice !== null ? p.slice : p.roofLifted ? pieces.floors - 1 : null;
   const onClick = (id: string) => p.onRoomClick(id, b.id);
 
   return (
@@ -838,23 +993,37 @@ const Building = React.memo(function Building(p: BuildingProps) {
       <group>
         <Parts items={pieces.slabs} material={ghost ? a.m.ghost : a.m.slab} shadows={!ghost} />
         <Parts items={pieces.stairs} material={ghost ? a.m.ghost : a.m.stair} shadows={!ghost} />
-        <Rooms items={pieces.rooms} colors={colors} ghost={ghost} hoveredId={ghost ? null : (p.hoveredId ?? null)} selectedId={ghost ? null : (p.selectedId ?? null)} onHover={p.onHover} onPointer={p.onPointer} onClick={onClick} />
+        <Rooms items={rooms} colors={colors} ghost={ghost} hoveredId={ghost ? null : (p.hoveredId ?? null)} selectedId={ghost ? null : (p.selectedId ?? null)} onHover={p.onHover} onPointer={p.onPointer} onClick={onClick} />
+        {inside.walls.length ? <Rooms items={inside.walls} colors={wallColors} ghost={false} hoveredId={null} selectedId={null} onHover={p.onHover} onPointer={p.onPointer} onClick={onClick} /> : null}
         {pieces.roof.length ? <Parts items={pieces.roof} material={ghost ? a.m.ghost : a.m.roof} shadows={!ghost} /> : null}
         {!ghost ? (
           <>
             <Parts items={pieces.rails} material={a.m.rail} shadows={false} />
+            {p.labels && topFloor === null ? <Parts items={pieces.posts} material={a.m.rail} shadows={false} /> : null}
             <Parts items={glass} material={a.m.glass} shadows={false} />
             <Parts items={lit} material={a.m.lit} shadows={false} />
-            <Parts items={pieces.doors} material={a.m.door} shadows={false} />
-            <Parts items={pieces.acs} material={a.m.ac} shadows={false} />
+            <Parts items={doors} material={a.m.door} shadows={false} />
+            <Parts items={acs} material={a.m.ac} shadows={false} />
             <Parts items={pieces.pots} material={a.m.pot} geometry={a.cyl} />
             <Parts items={pieces.leaves} material={a.m.plant} geometry={a.leaf} />
-            <Parts items={pieces.tanks} material={a.m.tank} geometry={a.cyl} />
+            <Parts items={pieces.tanks} material={a.m.steel} geometry={a.lying} />
+            <Parts items={pieces.legs} material={a.m.rail} shadows={false} />
+            <Parts items={pieces.parapets} material={a.m.parapet} />
+            <Parts items={pieces.caps} material={a.m.roofEdge} />
+            <Parts items={frames} material={a.m.frame} shadows={false} />
+            <Parts items={inside.wood} material={a.m.wood} />
+            <Parts items={inside.fabric} material={a.m.fabric} />
+            <Parts items={inside.white} material={a.m.white} />
+            <Parts items={inside.tile} material={a.m.tile} />
+            <Parts items={inside.carton} material={a.m.carton} />
+            <Parts items={inside.metal} material={a.m.rail} />
+            <Parts items={inside.body} material={a.m.body} geometry={a.cyl} />
+            <Parts items={inside.head} material={a.m.head} geometry={a.ball} />
             {b.roof === "gable" ? <GableRoof b={b} /> : null}
             {b.yard ? <Yard b={b} palette={palette} /> : null}
-            {pieces.sign ? <RoofSign b={b} sign={pieces.sign} palette={palette} floors={pieces.floors} /> : null}
+            {pieces.sign && !p.overview ? <RoofSign b={b} sign={pieces.sign} palette={palette} floors={pieces.floors} /> : null}
             {p.labels ? (
-              <Plates plates={pieces.plates} floors={pieces.floors} accents={accents} palette={palette} topFloor={topFloor} lodDistance={p.lodDistance} centre={centre} />
+              <Plates plates={pieces.plates} floors={pieces.floors} accents={accents} palette={palette} isOpen={isOpen} topFloor={topFloor} lodDistance={p.lodDistance} centre={centre} />
             ) : null}
             {hovered && hovered !== selected ? <Highlight room={hovered} line={a.hoverLine} halo /> : null}
             {selected ? <Highlight room={selected} line={a.selectedLine} halo pin /> : null}
@@ -927,7 +1096,7 @@ function CameraRig({ layout, command, focusId, exploded, reducedMotion, sheet, c
       const i = Number(command.id);
       target.y = i * DIM.floorH * 1 + (exploded ? i * EXPLODE_GAP : 0) + DIM.floorH / 2;
       dir = new THREE.Vector3(ISO_DIRECTION[0], 1.25, ISO_DIRECTION[2]).normalize();
-      radius *= 0.92;
+      radius *= radius > 14 ? 0.95 : 0.8; // long L / U floors reach the edges of the picture
     }
     if (command.kind === "room" && command.id) {
       const hit = roomAnchor(layout, command.id, exploded);
@@ -942,8 +1111,10 @@ function CameraRig({ layout, command, focusId, exploded, reducedMotion, sheet, c
         radius = aspect < 1 ? 5.5 : 7.5;
       }
     }
-    // a bounding sphere is a loose fit for a low, wide khu: 0.8 brings the buildings closer without cropping
-    const dist = fitDistance(radius, FOV, aspect) * (command.kind === "room" ? 1 : 0.8);
+    // a bounding sphere is a loose fit for a low, wide khu: come closer without cropping
+    const wide = layout.scale === "large" && !focus && command.kind !== "building";
+    const dist = fitDistance(radius, FOV, aspect) * (command.kind === "room" ? 1 : wide ? 0.78 : 0.9);
+    if (command.kind !== "room") target.y += dist * Math.tan((FOV * Math.PI) / 360) * (wide ? 0.06 : 0.16); // the toolbar covers the top edge
     const pos = target.clone().addScaledVector(dir, dist);
     pos.y = Math.max(pos.y, 1.2);
     if (command.kind === "room" && sheet > 0) {
@@ -1033,6 +1204,71 @@ function KeepRendering({ active }: { active: boolean }) {
   return null;
 }
 
+/** Soft light from all around (three's own procedural room, no HDR download): white walls and steel get gentle shading. */
+function Surroundings({ intensity }: { intensity: number }) {
+  const get = useThree((s) => s.get);
+  React.useLayoutEffect(() => {
+    const { gl, scene, invalidate } = get();
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const target = pmrem.fromScene(room, 0.04);
+    scene.environment = target.texture;
+    scene.environmentIntensity = intensity;
+    invalidate();
+    return () => {
+      scene.environment = null;
+      target.dispose();
+      room.dispose();
+      pmrem.dispose();
+    };
+  }, [get, intensity]);
+  return null;
+}
+
+/** Trees behind and beside the khu trọ — never between the default camera (front right) and the rooms. */
+function Trees({ layout }: { layout: SceneLayout }) {
+  const a = useAssets();
+  const trunks = React.useRef<THREE.InstancedMesh>(null);
+  const crowns = React.useRef<THREE.InstancedMesh>(null);
+  const spots = React.useMemo(() => {
+    const [minX, , minZ] = layout.bounds.min;
+    const [maxX, , maxZ] = layout.bounds.max;
+    const out: Array<[number, number, number]> = [];
+    const wobble = (i: number) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1; // same garden on every visit
+    let i = 0;
+    for (let x = minX - 3; x <= maxX + 3; x += 4.6) out.push([x + wobble(i) * 2, minZ - 3 - wobble(i + 50) * 3, 0.8 + wobble(i++ + 90) * 0.6]);
+    for (let z = minZ; z <= maxZ - 3; z += 4.6) out.push([minX - 3.4 - wobble(i) * 2.4, z + wobble(i + 50) * 2, 0.8 + wobble(i++ + 90) * 0.6]);
+    return out;
+  }, [layout.bounds]);
+  React.useLayoutEffect(() => {
+    spots.forEach(([x, z, s], i) => {
+      tmp.rotation.set(0, i, 0);
+      tmp.position.set(x, 0.8 * s, z);
+      tmp.scale.set(0.35 * s, 1.8 * s, 0.35 * s);
+      tmp.updateMatrix();
+      trunks.current?.setMatrixAt(i, tmp.matrix);
+      for (const [k, dy, r] of [[0, 2.5, 2.7], [1, 3.8, 1.8]] as const) {
+        tmp.position.set(x + (k ? 0.3 * s : 0), dy * s, z);
+        tmp.scale.setScalar(r * s);
+        tmp.updateMatrix();
+        crowns.current?.setMatrixAt(i * 2 + k, tmp.matrix);
+      }
+    });
+    tmp.rotation.set(0, 0, 0);
+    for (const m of [trunks.current, crowns.current]) {
+      if (!m) continue;
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+  }, [spots]);
+  return (
+    <group key={spots.length}>
+      <instancedMesh ref={trunks} args={[a.cyl, a.m.trunk, spots.length]} castShadow />
+      <instancedMesh ref={crowns} args={[a.leaf, a.m.leaves, spots.length * 2]} castShadow receiveShadow />
+    </group>
+  );
+}
+
 // ───────────────────────── world ─────────────────────────
 function World(p: Building3DSceneProps) {
   const { layout, mood } = p;
@@ -1056,7 +1292,7 @@ function World(p: Building3DSceneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const sun = React.useMemo(() => new THREE.Vector3(cx - R * 0.9, R * 1.7 + 12, cz + R * 1.1), [cx, cz, R]);
+  const sun = React.useMemo(() => new THREE.Vector3(cx + R * 0.75, R * 1.45 + 8, cz + R * 1.5), [cx, cz, R]);
   const light = React.useRef<THREE.DirectionalLight>(null);
   React.useLayoutEffect(() => {
     const l = light.current;
@@ -1088,13 +1324,13 @@ function World(p: Building3DSceneProps) {
     <AssetsContext value={assets}>
       <color attach="background" args={[palette.sky]} />
       <fog attach="fog" args={[palette.fog, overview * 1.5, overview * 3.2]} />
-      <hemisphereLight args={[palette.hemiSky, palette.hemiGround, mood === "dark" ? 0.95 : 1.05]} />
-      <ambientLight intensity={mood === "dark" ? 0.4 : 0.18} />
+      <hemisphereLight args={[palette.hemiSky, palette.hemiGround, mood === "dark" ? 1.1 : 0.9]} />
+      <Surroundings intensity={mood === "dark" ? 0.18 : 0.42} />
       <directionalLight
         ref={light}
         position={sun}
         color={palette.sun}
-        intensity={mood === "dark" ? 1.15 : 2.1}
+        intensity={mood === "dark" ? 0.9 : 2}
         castShadow
         shadow-mapSize={[layout.detail.shadowMapSize, layout.detail.shadowMapSize]}
         shadow-bias={-0.0004}
@@ -1117,7 +1353,8 @@ function World(p: Building3DSceneProps) {
           ))
         : null}
 
-      {p.street ? <KayKitStreet layout={layout} /> : null}
+      <Trees layout={layout} />
+      {p.street ? <KayKitStreet layout={layout} night={mood === "dark"} assets={assets} /> : null}
 
       {layout.buildings.map((b) => {
         const ghost = p.focusId !== null && p.focusId !== b.id;
@@ -1129,6 +1366,7 @@ function World(p: Building3DSceneProps) {
             small={small}
             ghost={ghost}
             labels={active && (layout.detail.roomLabelsInOverview || p.focusId === b.id)}
+            overview={large && p.focusId === null}
             lodDistance={Math.max(overview * 2.2, 40)}
             rooms={p.rooms}
             mood={mood}

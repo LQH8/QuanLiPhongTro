@@ -8,6 +8,7 @@
 import { brand, palette } from "@smarthost/config";
 import type { RoomKind } from "../room-kind";
 import type { PaymentState, UtilityState } from "./model";
+import type { Glyph } from "./textures";
 
 export type Mood = "light" | "dark";
 
@@ -38,6 +39,21 @@ export interface ScenePalette {
   signText: string;
   labelBg: string;
   labelText: string;
+  /** symbol on the coloured tab of a room plate */
+  onAccent: string;
+  frame: string;
+  parapet: string;
+  steel: string;
+  wood: string;
+  fabric: string;
+  tile: string;
+  carton: string;
+  body: string;
+  head: string;
+  trunk: string;
+  /** trees: duller than the emerald of "Đang thuê" so the garden never reads as a room state */
+  leaves: string;
+  lamp: string;
   hemiSky: string;
   hemiGround: string;
   sun: string;
@@ -51,7 +67,7 @@ export const SCENE: Record<Mood, ScenePalette> = {
   light: {
     sky: palette.amber[50],
     fog: palette.amber[50],
-    ground: palette.gray[100],
+    ground: palette.ink[100],
     lot: palette.gray[50],
     path: palette.gray[200],
     yard: palette.emerald[100],
@@ -62,7 +78,7 @@ export const SCENE: Record<Mood, ScenePalette> = {
     stair: palette.gray[200],
     corridor: palette.gray[100],
     railing: palette.ink[500],
-    roof: brand.teal,
+    roof: palette.gray[200],
     roofEdge: brand.tealDeep,
     glass: palette.sky[100],
     glassLit: palette.amber[100],
@@ -75,6 +91,19 @@ export const SCENE: Record<Mood, ScenePalette> = {
     signText: palette.white,
     labelBg: palette.white,
     labelText: brand.ink,
+    onAccent: brand.ink,
+    frame: palette.white,
+    parapet: palette.white,
+    steel: palette.gray[200],
+    wood: palette.amber[700],
+    fabric: palette.teal[300],
+    tile: palette.sky[100],
+    carton: palette.coral[300],
+    body: palette.ink[600],
+    head: palette.coral[100],
+    trunk: palette.gray[600],
+    leaves: palette.ink[300],
+    lamp: palette.amber[100],
     hemiSky: palette.amber[50],
     hemiGround: palette.gray[300],
     sun: palette.amber[100],
@@ -85,19 +114,19 @@ export const SCENE: Record<Mood, ScenePalette> = {
   dark: {
     sky: palette.gray[900],
     fog: palette.gray[900],
-    ground: palette.ink[900],
-    lot: palette.ink[800],
+    ground: palette.ink[800],
+    lot: palette.ink[700],
     path: palette.ink[700],
     yard: palette.ink[700],
     brick: palette.coral[700],
-    slab: palette.ink[600],
+    slab: palette.gray[600],
     slabEdge: palette.ink[400],
-    wall: palette.ink[500],
-    stair: palette.ink[700],
+    wall: palette.gray[500],
+    stair: palette.gray[500],
     corridor: palette.ink[700],
     railing: palette.teal[300],
-    roof: palette.teal[700],
-    roofEdge: palette.teal[900],
+    roof: palette.gray[700],
+    roofEdge: palette.teal[700],
     glass: palette.ink[700],
     glassLit: brand.warning,
     door: palette.ink[300],
@@ -109,9 +138,22 @@ export const SCENE: Record<Mood, ScenePalette> = {
     signText: palette.white,
     labelBg: palette.ink[800],
     labelText: palette.white,
-    hemiSky: palette.teal[300],
-    hemiGround: palette.ink[900],
-    sun: palette.teal[200],
+    onAccent: palette.ink[900],
+    frame: palette.gray[400],
+    parapet: palette.gray[500],
+    steel: palette.gray[400],
+    wood: palette.amber[700],
+    fabric: palette.teal[500],
+    tile: palette.sky[300],
+    carton: palette.coral[600],
+    body: palette.ink[100],
+    head: palette.coral[100],
+    trunk: palette.ink[900],
+    leaves: palette.ink[600],
+    lamp: palette.amber[300],
+    hemiSky: palette.sky[100],
+    hemiGround: palette.ink[700],
+    sun: palette.sky[100],
     dimmed: palette.ink[600],
     hover: palette.teal[300],
     selected: palette.white,
@@ -171,3 +213,8 @@ export const UTILITY_COLOR: Record<Mood, Record<UtilityState, string>> = {
     none: palette.ink[500],
   },
 };
+
+/** The same states as symbols, for the room plates. */
+export const KIND_GLYPH: Record<RoomKind, Glyph> = { rented: "check", debt: "money", vacant: "empty", reserved: "info", maintenance: "tool" };
+export const PAYMENT_GLYPH: Record<PaymentState, Glyph> = { paid: "check", pending: "clock", overdue: "warning", unbilled: "add", none: "none" };
+export const UTILITY_GLYPH: Record<UtilityState, Glyph> = { alert: "up", low: "down", normal: "check", missing: "pen", none: "none" };

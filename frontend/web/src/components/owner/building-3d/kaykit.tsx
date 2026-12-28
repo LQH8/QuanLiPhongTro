@@ -10,6 +10,7 @@ import * as React from "react";
 import type * as THREE from "three";
 import { Clone, useGLTF } from "@react-three/drei";
 import type { SceneLayout } from "./layout";
+import type { Assets } from "./scene";
 
 const BASE = "/models/kaykit-city/";
 const K = 4; // road tile 2 → 8 m
@@ -30,7 +31,13 @@ function Prop({ m, p, r = 0, s = K }: { m: THREE_Object; p: [number, number, num
   return <Clone object={m} position={p} rotation={[0, r, 0]} scale={s} castShadow receiveShadow />;
 }
 
-function Street({ layout }: { layout: SceneLayout }) {
+interface StreetProps {
+  layout: SceneLayout;
+  night: boolean;
+  assets: Assets;
+}
+
+function Street({ layout, night, assets }: StreetProps) {
   const m = useModels();
   const [minX, , minZ] = layout.bounds.min;
   const [maxX, , maxZ] = layout.bounds.max;
@@ -63,6 +70,11 @@ function Street({ layout }: { layout: SceneLayout }) {
       {lights.map((x, i) => (
         <Prop key={`l${i}`} m={m.streetlight} p={[x, y, sidewalkZ + 1.2]} r={Math.PI / 2} />
       ))}
+      {night
+        ? lights.map((x, i) => (
+            <mesh key={`g${i}`} geometry={assets.plane} material={assets.m.pool} position={[x, 0.12, sidewalkZ + 2.4]} rotation={[-Math.PI / 2, 0, 0]} scale={[9, 9, 1]} />
+          ))
+        : null}
       {lights.slice(0, -1).map((x, i) => (
         <React.Fragment key={`b${i}`}>
           <Prop m={m.bush} p={[x + 3, y, sidewalkZ]} />
@@ -78,10 +90,10 @@ function Street({ layout }: { layout: SceneLayout }) {
   );
 }
 
-export function KayKitStreet({ layout }: { layout: SceneLayout }) {
+export function KayKitStreet(props: StreetProps) {
   return (
     <React.Suspense fallback={null}>
-      <Street layout={layout} />
+      <Street {...props} />
     </React.Suspense>
   );
 }
