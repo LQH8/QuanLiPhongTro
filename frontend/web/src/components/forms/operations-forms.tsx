@@ -11,6 +11,7 @@ import { FormField } from "@/components/ui/form-field";
 import { MAINTENANCE_CATEGORY_LOOK } from "@/components/owner/maintenance-category";
 import { cn } from "@/lib/utils";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import { updateMaintenanceAction } from "@/lib/server/owner-actions";
 import { createMaintenanceRequestAction } from "@/lib/server/portal-actions";
 import { FormActions, FormDialog } from "./form-dialog";
@@ -51,7 +52,7 @@ function MaintenanceUpdateForm({ requestId, current, employees, onDone }: Update
     current.assigneeId && !employees.some((e) => e.id === current.assigneeId)
       ? [{ id: current.assigneeId, name: current.assigneeName ?? "Người đang phụ trách" }, ...employees]
       : employees;
-  const save = (v: UpdateInput) => updateMaintenanceAction(changedMaintenance(v, current));
+  const save = (v: UpdateInput) => safeAction(updateMaintenanceAction(changedMaintenance(v, current)));
   const { form, onSubmit, pending, errorOf } = useActionForm<UpdateInput, { id: string }>(maintenanceUpdateSchema, save, {
     successMessage: "Đã cập nhật yêu cầu",
     onSuccess: onDone,
@@ -128,10 +129,10 @@ function MaintenanceRequestForm({ rooms, onDone }: { rooms: RepairRoom[]; onDone
   const send = async (input: MaintenanceRequestInput): Promise<ActionResult<{ id: string }>> => {
     const ownerId = rooms.find((x) => x.id === input.roomId)?.ownerId;
     // demo: nothing is uploaded, the action itself refuses the request
-    if (!photos.length || !ownerId || process.env.NEXT_PUBLIC_DATA_MODE === "demo") return createMaintenanceRequestAction(input);
+    if (!photos.length || !ownerId || process.env.NEXT_PUBLIC_DATA_MODE === "demo") return safeAction(createMaintenanceRequestAction(input));
     const photoPaths = await uploadRepairPhotos(ownerId, input.roomId, photos, uploaded.current);
     if (!photoPaths) return { ok: false, error: { code: "EXTERNAL_SERVICE_ERROR", message: "Không tải được ảnh lên. Thử lại, hoặc bỏ ảnh rồi gửi." } };
-    return createMaintenanceRequestAction({ ...input, photoPaths });
+    return safeAction(createMaintenanceRequestAction({ ...input, photoPaths }));
   };
   const { form, onSubmit, pending, errorOf } = useActionForm<MaintenanceRequestInput, { id: string }>(maintenanceRequestInputSchema, send, {
     successMessage: "Đã gửi yêu cầu sửa chữa",

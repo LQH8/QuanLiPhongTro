@@ -5,6 +5,7 @@ import { RefreshCw, Sunrise } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
+import { safeAction } from "@/lib/safe-action";
 import { morningBriefAction, type MorningBrief } from "@/lib/server/brief-actions";
 
 /** Read on request, so an AI use is only spent when the landlord wants it. Kept for the tab's visit, not stored. */
@@ -14,7 +15,7 @@ export function MorningBriefCard() {
   const [pending, start] = React.useTransition();
   const load = () =>
     start(async () => {
-      const r = await morningBriefAction();
+      const r = await safeAction(morningBriefAction());
       if (r.ok) {
         setBrief(r.data);
         setError(null);

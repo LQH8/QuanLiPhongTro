@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { PillIndicator, usePill } from "@/components/motion/pill";
+import { safeAction } from "@/lib/safe-action";
 import { signOutAction } from "@/lib/server/auth-actions";
 import { switchWorkplaceAction } from "@/lib/server/workplace-actions";
 import { markNotificationReadAction } from "@/lib/server/portal-actions";
@@ -135,7 +136,7 @@ function NotificationBell({ items, href }: { items: ShellNotification[]; href?: 
     const ids = items.filter((n) => wanted.includes(n.id) && !n.read && !readIds.has(n.id)).map((n) => n.id);
     if (!ids.length) return;
     setReadIds((prev) => new Set([...prev, ...ids]));
-    void Promise.all(ids.map((notificationId) => markNotificationReadAction({ notificationId }))).then((results) => {
+    void Promise.all(ids.map((notificationId) => safeAction(markNotificationReadAction({ notificationId })))).then((results) => {
       // Demo mode refuses writes (DEMO_READ_ONLY): keep the local "read" state, no error toast.
       const failed = ids.filter((_, i) => {
         const r = results[i];

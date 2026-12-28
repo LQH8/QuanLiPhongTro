@@ -10,6 +10,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ThinkingDots } from "@/components/motion/celebrate";
 import { ProgressFill } from "@/components/motion/progress-fill";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { recordUtilityReadingAction } from "@/lib/server/owner-actions";
 import { recognizeMeterAction, type MeterSuggestion } from "@/lib/server/meter-ocr-actions";
 import { PhotoUnreadableError, shrinkPhoto } from "@/lib/photo";
@@ -127,7 +128,7 @@ function ScanFlow({ rooms, period, demo, options, onDone }: { rooms: ScanRoom[];
       if (up && !up.ok) setNotice(up.message);
       if (up?.ok) setPhotoPath(up.path);
       if (up?.ok && auto) {
-        const r = await recognizeMeterAction({ roomId, utilityType: type, period, photoPath: up.path, previousValue: previous });
+        const r = await safeAction(recognizeMeterAction({ roomId, utilityType: type, period, photoPath: up.path, previousValue: previous }));
         if (run !== attempt.current) return;
         if (r.ok) {
           setSuggestion(r.data);
@@ -174,7 +175,7 @@ function ScanFlow({ rooms, period, demo, options, onDone }: { rooms: ScanRoom[];
   const save = () =>
     start(async () => {
       const ok = toastResult(
-        await recordUtilityReadingAction({
+        await safeAction(recordUtilityReadingAction({
           roomId,
           utilityType: type,
           period,
@@ -184,7 +185,7 @@ function ScanFlow({ rooms, period, demo, options, onDone }: { rooms: ScanRoom[];
           source: fromOcr ? "ocr" : "manual",
           ocrConfidence: fromOcr ? suggestion!.confidence : undefined,
           photoPath: photoPath ?? undefined,
-        }),
+        })),
         `Đã lưu chỉ số ${room?.label.split(" · ")[0] ?? ""}`,
       );
       if (ok) onDone();

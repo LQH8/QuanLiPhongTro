@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { toast } from "sonner";
 import type { ActionResult } from "@smarthost/types";
+import { safeAction } from "@/lib/safe-action";
 
 /** Show an ActionResult to the user. Demo / not-configured results are warnings, not crashes. */
 export function toastResult<T>(result: ActionResult<T>, successMessage: string): boolean {
@@ -42,7 +43,7 @@ export function useActionForm<TInput extends FieldValues, TData>(
     (values) =>
       new Promise<void>((resolve) => {
         startTransition(async () => {
-          const result = await action(values);
+          const result = await safeAction(action(values));
           if (!result.ok && result.error.fieldErrors) {
             for (const [field, messages] of Object.entries(result.error.fieldErrors)) {
               if (messages[0]) form.setError(field as Path<TInput>, { message: messages[0] });

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
+import { safeAction } from "@/lib/safe-action";
 import { createRoomsBatchAction, type RoomSetupContext } from "@/lib/server/room-actions";
 import { cn } from "@/lib/utils";
 import { toastResult } from "./use-action-form";
@@ -130,7 +131,7 @@ export function RoomBatchWizard({ buildings, setup, onDone }: { buildings: Build
   const submit = () => {
     if (firstBlocked !== -1) return go(firstBlocked);
     startTransition(async () => {
-      const result = await createRoomsBatchAction({
+      const result = await safeAction(createRoomsBatchAction({
         buildingId,
         services,
         rooms: rows.map((r) => ({
@@ -142,7 +143,7 @@ export function RoomBatchWizard({ buildings, setup, onDone }: { buildings: Build
           maxOccupants: r.maxOccupants,
           assets: (roomAssets[r.key] ?? commonAssets).map(toAssetInput),
         })),
-      });
+      }));
       if (!result.ok && result.error.fieldErrors) {
         const errs: Record<string, string> = {};
         for (const [path, msgs] of Object.entries(result.error.fieldErrors)) {

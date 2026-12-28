@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import { cancelEmployeeInviteAction, inviteEmployeeAction, updateEmployeeAction, updateInvitedEmailAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { toastResult, useActionForm } from "./use-action-form";
@@ -260,7 +261,7 @@ export function CancelInviteButton({ employeeId, name }: { employeeId: string; n
       description="Người này chưa nhận lời mời nên không mất dữ liệu nào. Sau khi hủy, link đã gửi không dùng được nữa."
       confirmLabel="Hủy lời mời"
       onConfirm={async () => {
-        const ok = toastResult(await cancelEmployeeInviteAction({ employeeId }), `Đã hủy lời mời ${name}`);
+        const ok = toastResult(await safeAction(cancelEmployeeInviteAction({ employeeId })), `Đã hủy lời mời ${name}`);
         if (ok) router.refresh();
         return ok;
       }}

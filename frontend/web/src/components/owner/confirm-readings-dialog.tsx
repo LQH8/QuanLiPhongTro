@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/input";
 import { MeterIcon } from "@/components/forms/billing-forms";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { confirmReadingsAction } from "@/lib/server/owner-actions";
 
 export interface WaitingReading {
@@ -49,7 +50,7 @@ export function ConfirmReadingsDialog({ items, periodLabel }: { items: WaitingRe
       // newest version among the rows on screen: anything staff change after this is not approved unseen
       // (compared as text: the database sends microseconds, which Date would cut off)
       const seenAt = shown.reduce((m, i) => (i.updatedAt > m ? i.updatedAt : m), "");
-      const r = await confirmReadingsAction({ readingIds: chosen.map((i) => i.id), seenAt });
+      const r = await safeAction(confirmReadingsAction({ readingIds: chosen.map((i) => i.id), seenAt }));
       if (r.ok && r.data.confirmed === 0) {
         toast.warning("Các chỉ số này vừa được sửa hoặc đã duyệt. Tải lại trang để xem số mới.");
         return;

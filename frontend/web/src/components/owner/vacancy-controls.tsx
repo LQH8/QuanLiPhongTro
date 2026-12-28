@@ -10,6 +10,7 @@ import { toastResult, useActionForm } from "@/components/forms/use-action-form";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Textarea } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import { savePropertyListingAction, updateViewingStatusAction } from "@/lib/server/vacancy-actions";
 
 interface Listing {
@@ -84,7 +85,7 @@ export function ViewingStatusButtons({ id, status, visitor }: { id: string; stat
           aria-label={`${n.label}: lịch hẹn của ${visitor}`}
           onClick={() =>
             start(async () => {
-              if (toastResult(await updateViewingStatusAction({ id, status: n.to }), "Đã cập nhật lịch hẹn")) router.refresh();
+              if (toastResult(await safeAction(updateViewingStatusAction({ id, status: n.to })), "Đã cập nhật lịch hẹn")) router.refresh();
             })
           }
         >

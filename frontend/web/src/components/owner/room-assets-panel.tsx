@@ -21,6 +21,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { AssetConditionBadge, CategorySelect } from "@/components/forms/room-extras";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { addRoomAssetAction, deleteRoomAssetAction, setRoomAssetConditionAction, updateRoomAssetAction } from "@/lib/server/room-actions";
 import { cn } from "@/lib/utils";
 
@@ -47,13 +48,13 @@ export function RoomAssetsPanel({ roomId, roomCode, initial, available, canManag
   const changeCondition = async (a: RoomAsset, condition: RoomAssetCondition) => {
     if (condition === a.condition) return;
     setAssets((list) => list.map((x) => (x.id === a.id ? { ...x, condition } : x))); // optimistic
-    const r = await setRoomAssetConditionAction({ assetId: a.id, condition, note: a.note ?? undefined });
+    const r = await safeAction(setRoomAssetConditionAction({ assetId: a.id, condition, note: a.note ?? undefined }));
     if (r.ok) replace(r.data);
     else setAssets((list) => list.map((x) => (x.id === a.id ? a : x)));
     toastResult(r, `${a.name}: ${ROOM_ASSET_CONDITION[condition].label}`);
   };
   const remove = async (a: RoomAsset) => {
-    const r = await deleteRoomAssetAction({ assetId: a.id });
+    const r = await safeAction(deleteRoomAssetAction({ assetId: a.id }));
     if (r.ok) setAssets((list) => list.filter((x) => x.id !== a.id));
     return toastResult(r, `Đã xóa ${a.name}`);
   };
@@ -232,7 +233,7 @@ function AssetForm({ roomId, asset, onSaved, onCancel }: { roomId: string; asset
     }
     setErrors({});
     start(async () => {
-      const r = asset ? await updateRoomAssetAction({ assetId: asset.id, data }) : await addRoomAssetAction({ roomId, data });
+      const r = asset ? await safeAction(updateRoomAssetAction({ assetId: asset.id, data })) : await safeAction(addRoomAssetAction({ roomId, data }));
       if (!r.ok && r.error.fieldErrors) {
         const errs: Record<string, string> = {};
         for (const [k, m] of Object.entries(r.error.fieldErrors)) if (m[0]) errs[k.replace(/^data\./, "")] = m[0];

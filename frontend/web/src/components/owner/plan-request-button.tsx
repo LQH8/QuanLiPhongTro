@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { requestPlanChangeAction } from "@/lib/server/owner-actions";
 
 export function PlanRequestButton({ planCode, planName }: { planCode: string; planName: string }) {
@@ -22,7 +23,7 @@ export function PlanRequestButton({ planCode, planName }: { planCode: string; pl
       className="w-full"
       loading={pending}
       aria-label={`Yêu cầu đổi sang gói ${planName}`}
-      onClick={() => start(async () => setSent(toastResult(await requestPlanChangeAction({ planCode }), `Đã gửi yêu cầu đổi sang gói ${planName}`)))}
+      onClick={() => start(async () => setSent(toastResult(await safeAction(requestPlanChangeAction({ planCode })), `Đã gửi yêu cầu đổi sang gói ${planName}`)))}
     >
       Yêu cầu đổi gói
     </Button>

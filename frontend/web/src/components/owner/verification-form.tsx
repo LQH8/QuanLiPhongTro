@@ -9,6 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { toastResult } from "@/components/forms/use-action-form";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { safeAction } from "@/lib/safe-action";
 import { submitOwnerVerificationAction } from "@/lib/server/owner-actions";
 
 const BUCKET = "verification-documents";
@@ -79,7 +80,7 @@ export function OwnerVerificationForm({ ownerId, resubmit = false }: { ownerId: 
         paths.push(path);
       }
       setStatus("Đang gửi hồ sơ…");
-      const r = await submitOwnerVerificationAction({ businessName: businessName.trim() || undefined, taxCode: tax || undefined, documentPaths: paths });
+      const r = await safeAction(submitOwnerVerificationAction({ businessName: businessName.trim() || undefined, taxCode: tax || undefined, documentPaths: paths }));
       setStatus("");
       if (toastResult(r, "Đã gửi hồ sơ xác minh — Homi sẽ duyệt sớm") && r.ok) setFiles([]);
     });

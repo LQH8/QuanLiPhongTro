@@ -9,6 +9,7 @@ import { formatPeriod, formatVND, type DraftInvoiceItem } from "@smarthost/share
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import { createSupplementaryInvoiceAction, moveOutExtraUsageAction, updateDraftInvoiceAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberValue, useActionForm } from "./use-action-form";
@@ -132,7 +133,7 @@ function SupplementaryForm({ contractId, period, onDone }: { contractId: string;
   });
   useEffect(() => {
     let live = true;
-    void moveOutExtraUsageAction({ contractId, period }).then((r) => {
+    void safeAction(moveOutExtraUsageAction({ contractId, period })).then((r) => {
       if (!live) return;
       if (!r.ok) return setMeterError(r.error.message);
       if (r.data.length === 0) return;

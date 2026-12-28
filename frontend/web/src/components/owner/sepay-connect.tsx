@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CopyValue } from "@/components/ui/copy-value";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { createSepayKeyAction, deleteSepayKeyAction } from "@/lib/server/owner-actions";
 
 const GUIDE = "[&_strong]:font-semibold [&_strong]:text-foreground";
@@ -16,7 +17,7 @@ export function SepayConnect({ webhookUrl, connected }: { webhookUrl: string; co
   const [key, setKey] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const create = async () => {
-    const r = await createSepayKeyAction();
+    const r = await safeAction(createSepayKeyAction());
     if (r.ok) setKey(r.data.key);
     return toastResult(r, "Đã tạo khóa kết nối");
   };
@@ -53,7 +54,7 @@ export function SepayConnect({ webhookUrl, connected }: { webhookUrl: string; co
               description="Tiền chuyển khoản sẽ không tự khớp qua khóa này nữa. Các khoản đã ghi nhận vẫn giữ nguyên."
               confirmLabel="Ngắt kết nối"
               onConfirm={async () => {
-                const done = toastResult(await deleteSepayKeyAction(), "Đã ngắt kết nối SePay");
+                const done = toastResult(await safeAction(deleteSepayKeyAction()), "Đã ngắt kết nối SePay");
                 if (done) setKey(null);
                 return done;
               }}

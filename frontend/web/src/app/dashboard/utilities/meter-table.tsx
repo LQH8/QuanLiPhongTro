@@ -7,6 +7,7 @@ import { detectUsageAnomaly, formatNumber, UTILITY_LABEL, type UsageAnomaly } fr
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MeterIcon } from "@/components/forms/billing-forms";
+import { safeAction } from "@/lib/safe-action";
 import { recordUtilityReadingAction } from "@/lib/server/owner-actions";
 import { cn } from "@/lib/utils";
 
@@ -170,7 +171,7 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
       const done: string[] = [];
       const failed: string[] = [];
       for (const p of valid) {
-        const result = await recordUtilityReadingAction({
+        const result = await safeAction(recordUtilityReadingAction({
           roomId: p.row.id,
           utilityType: p.t,
           period,
@@ -178,7 +179,7 @@ export function MeterTable({ rows, shownIds, types, period }: { rows: MeterTable
           currentValue: p.check.value,
           meterReset: false,
           source: "manual",
-        });
+        }));
         if (result.ok) {
           done.push(p.key);
           continue;

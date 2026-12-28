@@ -8,6 +8,7 @@ import { Logo } from "@/components/layout/logo";
 import { PrintButton } from "@/components/owner/print-button";
 import { isDemoMode } from "@/lib/env";
 import { ownerContext, sp, type SearchParams } from "@/lib/page";
+import { defaultExportRange } from "@/lib/reports";
 import { loadOwnerReport } from "@/lib/reports-server";
 import { cn, formatPercent } from "@/lib/utils";
 
@@ -33,7 +34,9 @@ const td = "border-b border-border px-2 py-1.5 text-[13px]";
 async function PrintBody({ searchParams }: { searchParams: SearchParams }) {
   const { ds, ownerId } = await ownerContext("report.view");
   const params = await searchParams;
-  const loaded = await loadOwnerReport(ds, ownerId, { from: sp(params, "from"), to: sp(params, "to"), property: sp(params, "property") });
+  // Opened by hand without months → the same 12 months the report page starts with
+  const range = sp(params, "from") || sp(params, "to") ? { from: sp(params, "from"), to: sp(params, "to") } : defaultExportRange(12);
+  const loaded = await loadOwnerReport(ds, ownerId, { ...range, property: sp(params, "property") });
   if (!loaded.ok) {
     return (
       <div className="rounded-2xl bg-danger-soft p-5 text-danger-strong">

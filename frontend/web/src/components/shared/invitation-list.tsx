@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { IconTile } from "@/components/ui/icon-tile";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { acceptInvitationAction } from "@/lib/server/invitation-actions";
 
 /** Serializable invitation (from lib/invitations.ts getMyInvitations — server only). */
@@ -51,7 +52,7 @@ function InvitationCard({ item, ownerAccount }: { item: InvitationCardItem; owne
   const router = useRouter();
   const owner = item.ownerName || "chủ nhà";
   const accept = async () => {
-    const r = await acceptInvitationAction({ kind: item.kind, invitationId: item.invitationId });
+    const r = await safeAction(acceptInvitationAction({ kind: item.kind, invitationId: item.invitationId }));
     if (toastResult(r, "Đã nhận lời mời") && r.ok) {
       router.push(r.data.next);
       router.refresh();

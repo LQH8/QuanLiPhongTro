@@ -6,6 +6,7 @@ import { ROOM_STATUS } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import { createRoomAction, createRoomQrAction, revokeRoomQrAction, updateRoomAction, updateRoomStatusAction } from "@/lib/server/owner-actions";
 import { Ban, DoorOpen, Download, Layers, Pencil, Printer, QrCode } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ function CreateRoomTabs({ buildings, onDone }: { buildings: BuildingOption[]; on
   const [loadError, setLoadError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void roomSetupContextAction().then((r) => {
+    void safeAction(roomSetupContextAction()).then((r) => {
       if (!live) return;
       if (r.ok) setSetup(r.data);
       else setLoadError(r.error.message);
@@ -118,11 +119,11 @@ function RoomForm({ buildings, onDone, edit, setup }: { buildings: BuildingOptio
   const [services, setServices] = useState<RoomServicePick[]>([]);
   const [assets, setAssets] = useState<AssetDraft[]>([]);
   const action = edit
-    ? async (values: RoomInput) => unwrapDataErrors(await updateRoomAction({ roomId: edit.roomId, data: values }))
+    ? async (values: RoomInput) => unwrapDataErrors(await safeAction(updateRoomAction({ roomId: edit.roomId, data: values })))
     : async (values: RoomInput) => {
         const problem = assetProblem(assets);
         if (problem) return { ok: false as const, error: { code: "VALIDATION_ERROR" as const, message: problem } };
-        const r = await createRoomAction({ ...values, services, assets: assets.map(toAssetInput) });
+        const r = await safeAction(createRoomAction({ ...values, services, assets: assets.map(toAssetInput) }));
         if (r.ok) router.refresh();
         return r;
       };
@@ -248,7 +249,7 @@ export function RoomStatusControl({ roomId, current }: { roomId: string; current
           variant="outline"
           size="sm"
           loading={pending}
-          onClick={() => start(async () => void toastResult(await updateRoomStatusAction({ roomId, status }), "Đã cập nhật trạng thái phòng"))}
+          onClick={() => start(async () => void toastResult(await safeAction(updateRoomStatusAction({ roomId, status })), "Đã cập nhật trạng thái phòng"))}
         >
           Chuyển sang “{ROOM_STATUS[status].label}”
         </Button>
@@ -266,7 +267,7 @@ export function RoomQrButton({ roomId, roomCode, buildingName }: { roomId: strin
   const [card, setCard] = useState<{ id: string | null; url: string; qr: string; sample: boolean } | null>(null);
   const create = () =>
     start(async () => {
-      const r = await createRoomQrAction({ roomId, purpose: "room_info" });
+      const r = await safeAction(createRoomQrAction({ roomId, purpose: "room_info" }));
       if (r.ok) setCard(r.data);
       else toastResult(r, "");
     });
@@ -319,7 +320,7 @@ export function RoomQrButton({ roomId, roomCode, buildingName }: { roomId: strin
                   description="Mã vừa tạo vẫn dùng được. Các mã đã in trước đó sẽ báo “Mã QR không hợp lệ” khi quét, không khôi phục lại được."
                   confirmLabel="Hủy mã cũ"
                   onConfirm={async () => {
-                    const r = await revokeRoomQrAction({ roomId, ...(card.id ? { keepId: card.id } : {}) });
+                    const r = await safeAction(revokeRoomQrAction({ roomId, ...(card.id ? { keepId: card.id } : {}) }));
                     return toastResult(r, r.ok && r.data.revoked === 0 ? "Phòng này không có mã cũ nào" : `Đã hủy ${r.ok ? r.data.revoked : 0} mã cũ`);
                   }}
                 />

@@ -30,6 +30,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastResult } from "@/components/forms/use-action-form";
 import { HandoverButton } from "@/components/owner/handover/handover-dialog";
+import { safeAction } from "@/lib/safe-action";
 import {
   addContractTenantAction,
   endContractTenantAction,
@@ -53,7 +54,7 @@ export function useContractInfo(contractId: string) {
   const load = async () => {
     setInfo(null);
     setError(null);
-    const r = await moveOutInfoAction({ contractId });
+    const r = await safeAction(moveOutInfoAction({ contractId }));
     if (r.ok) setInfo(r.data);
     else setError(r.error.message);
   };
@@ -189,14 +190,14 @@ function MoveOutForm({ info, onSettled }: { info: MoveOutInfo; onSettled: (r: Mo
     setErrors(next);
     if (Object.keys(next).length) return;
     setBusy(true);
-    const r = await settleMoveOutAction({
+    const r = await safeAction(settleMoveOutAction({
       contractId: info.contractId,
       terminatedOn: date,
       reason: reason.trim(),
       finalReadings,
       terminationType: type,
       ...(unilateral ? { ground, noticeOn } : {}),
-    });
+    }));
     setBusy(false);
     if (toastResult(r, `Đã chấm dứt hợp đồng ${info.contractNo}`) && r.ok) onSettled(r.data);
   };
@@ -408,13 +409,13 @@ export function CoTenantsButton({
   const add = async () => {
     if (!selected) return;
     setBusy("add");
-    const r = await addContractTenantAction({ contractId, tenantId: selected, date: joined });
+    const r = await safeAction(addContractTenantAction({ contractId, tenantId: selected, date: joined }));
     setBusy(null);
     if (toastResult(r, "Đã thêm người ở cùng")) await changed();
   };
   const leave = async (id: string, name: string) => {
     setBusy(id);
-    const r = await endContractTenantAction({ contractId, tenantId: id, date: today });
+    const r = await safeAction(endContractTenantAction({ contractId, tenantId: id, date: today }));
     setBusy(null);
     if (toastResult(r, `${name} đã chuyển đi`)) await changed();
   };

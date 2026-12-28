@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/input";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { signContractDocumentAction } from "@/lib/server/contract-doc-actions";
 
 /** The renter accepts one stored version of the contract with their own account (sign_contract_document). */
@@ -14,7 +15,7 @@ export function ContractSignForm({ documentId, version }: { documentId: string; 
   const [pending, start] = React.useTransition();
   const sign = () =>
     start(async () => {
-      const r = await signContractDocumentAction({ documentId, agreed: true });
+      const r = await safeAction(signContractDocumentAction({ documentId, agreed: true }));
       if (toastResult(r, "Đã xác nhận ký hợp đồng")) router.refresh();
     });
   return (

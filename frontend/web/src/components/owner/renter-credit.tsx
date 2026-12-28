@@ -7,6 +7,7 @@ import { formatDateTime, formatVND, matchPreview } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { matchWebhookEventAction } from "@/lib/server/payment-match-actions";
 
 /**
@@ -43,7 +44,7 @@ export function RenterCredit({ credits, invoice }: { credits: PaymentMatchQueueI
                 }
                 confirmLabel="Trừ tiền dư"
                 onConfirm={async () => {
-                  const r = await matchWebhookEventAction({ eventId: e.id, invoiceId: invoice.id, note: "Trừ tiền dư của lần chuyển trước" });
+                  const r = await safeAction(matchWebhookEventAction({ eventId: e.id, invoiceId: invoice.id, note: "Trừ tiền dư của lần chuyển trước" }));
                   const ok = toastResult(r, "Đã trừ tiền dư vào hóa đơn");
                   if (ok) router.refresh();
                   return ok;

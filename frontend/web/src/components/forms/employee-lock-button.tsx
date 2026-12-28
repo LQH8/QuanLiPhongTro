@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Lock, LockOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { safeAction } from "@/lib/safe-action";
 import { setEmployeeLockedAction } from "@/lib/server/lifecycle-actions";
 import { toastResult } from "./use-action-form";
 
@@ -26,7 +27,7 @@ export function EmployeeLockButton({ employeeId, name, locked }: { employeeId: s
         description="Nhân viên đăng nhập và làm việc lại được ngay, với đúng khu trọ được phân công trước đây. Thao tác được ghi nhật ký."
         confirmLabel="Mở khóa"
         onConfirm={async () => {
-          const ok = toastResult(await setEmployeeLockedAction({ employeeId, locked: false }), `Đã mở khóa ${name}`);
+          const ok = toastResult(await safeAction(setEmployeeLockedAction({ employeeId, locked: false })), `Đã mở khóa ${name}`);
           if (ok) router.refresh();
           return ok;
         }}
@@ -46,7 +47,7 @@ export function EmployeeLockButton({ employeeId, name, locked }: { employeeId: s
       reasonLabel="Lý do khóa"
       minReason={3}
       onConfirm={async (reason) => {
-        const ok = toastResult(await setEmployeeLockedAction({ employeeId, locked: true, reason }), `Đã khóa tài khoản ${name}`);
+        const ok = toastResult(await safeAction(setEmployeeLockedAction({ employeeId, locked: true, reason })), `Đã khóa tài khoản ${name}`);
         if (ok) router.refresh();
         return ok;
       }}

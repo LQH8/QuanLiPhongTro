@@ -7,6 +7,7 @@ import { useTransition } from "react";
 import { Archive, ArchiveRestore, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { safeAction } from "@/lib/safe-action";
 import { archivePropertyAction, createBuildingAction, createPropertyAction, restorePropertyAction, updateBuildingAction, updatePropertyAction } from "@/lib/server/owner-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberValue, toastResult, unwrapDataErrors, useActionForm } from "./use-action-form";
@@ -45,7 +46,7 @@ export function EditPropertyDialog({ property }: { property: PropertyEditValues 
 
 function PropertyForm({ onDone, edit }: { onDone: () => void; edit?: PropertyEditValues }) {
   const action = edit
-    ? async (values: PropertyInput) => unwrapDataErrors(await updatePropertyAction({ propertyId: edit.propertyId, data: values }))
+    ? async (values: PropertyInput) => unwrapDataErrors(await safeAction(updatePropertyAction({ propertyId: edit.propertyId, data: values })))
     : createPropertyAction;
   const { form, onSubmit, pending, errorOf } = useActionForm<PropertyInput, { id: string }>(propertyInputSchema, action, {
     successMessage: edit ? "Đã lưu khu trọ" : "Đã thêm khu trọ",
@@ -168,7 +169,7 @@ export function RestorePropertyButton({ propertyId, name }: { propertyId: string
     <Button
       variant="secondary"
       loading={pending}
-      onClick={() => start(async () => void toastResult(await restorePropertyAction({ propertyId }), `Đã khôi phục ${name}`))}
+      onClick={() => start(async () => void toastResult(await safeAction(restorePropertyAction({ propertyId })), `Đã khôi phục ${name}`))}
     >
       <ArchiveRestore /> Khôi phục
     </Button>
@@ -187,7 +188,7 @@ export function ArchivePropertyButton({ propertyId, name }: { propertyId: string
       title={`Lưu trữ ${name}?`}
       description="Khu trọ sẽ chuyển sang trạng thái “Đã lưu trữ” và không hiện trong việc hằng ngày. Dữ liệu phòng, hợp đồng, hóa đơn vẫn được giữ nguyên."
       confirmLabel="Lưu trữ khu trọ"
-      onConfirm={async () => toastResult(await archivePropertyAction({ propertyId }), "Đã lưu trữ khu trọ")}
+      onConfirm={async () => toastResult(await safeAction(archivePropertyAction({ propertyId })), "Đã lưu trữ khu trọ")}
     />
   );
 }

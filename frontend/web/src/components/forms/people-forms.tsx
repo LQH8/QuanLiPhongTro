@@ -15,6 +15,7 @@ import { Button, type ButtonProps } from "@/components/ui/button";
 import { addDays, extendEndDate, formatVND, todayVN } from "@smarthost/shared";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import {
   createContractAction,
   createTenantAction,
@@ -71,7 +72,7 @@ export function EditTenantDialog({ tenant, triggerVariant = "ghost", triggerClas
 
 function TenantForm({ onDone, edit }: { onDone: () => void; edit?: TenantEditValues }) {
   const action = edit
-    ? async (values: TenantInput) => unwrapDataErrors(await updateTenantAction({ tenantId: edit.tenantId, data: values }))
+    ? async (values: TenantInput) => unwrapDataErrors(await safeAction(updateTenantAction({ tenantId: edit.tenantId, data: values })))
     : createTenantAction;
   const { form, onSubmit, pending, errorOf } = useActionForm<TenantInput, { id: string }>(tenantInputSchema, action, {
     successMessage: edit ? "Đã lưu thông tin người thuê" : "Đã thêm người thuê",

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { mutations } from "@smarthost/api-client";
-import { buildContractDocument, can, contractDocumentGaps } from "@smarthost/shared";
+import { buildContractDocument, can, contractDocumentGaps, homePathFor } from "@smarthost/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Logo } from "@/components/layout/logo";
@@ -57,7 +57,7 @@ async function Body({ params, searchParams }: { params: Params; searchParams: Se
   const user = await getSessionUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/print/contract/${id}`)}`);
   const ownerSide = can(user.roles, "contract.manage") && !!user.ownerId;
-  const back = ownerSide ? "/dashboard/contracts" : "/portal/contract";
+  const back = ownerSide ? "/dashboard/contracts" : user.roles.includes("TENANT") ? "/portal/contract" : homePathFor(user.roles);
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <Problem message="Đường dẫn không hợp lệ." back={back} />;
   if (!ownerSide && !user.roles.includes("TENANT")) return <Problem message="Bạn không có quyền xem hợp đồng này." back={back} />;
   const demo = isDemoMode();

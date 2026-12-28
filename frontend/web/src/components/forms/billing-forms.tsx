@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import {
   generateInvoicesAction,
   issueInvoiceAction,
@@ -243,7 +244,7 @@ export function IssueDraftsButton({ drafts }: { drafts: Array<{ id: string; peri
           description={`${periods}, tổng ${formatVND(batch.reduce((s, d) => s + d.amount, 0))}. Người thuê sẽ nhận thông báo và thấy hóa đơn ngay. Hạn đóng tính theo từng hợp đồng.${drafts.length > batch.length ? ` Còn ${drafts.length - batch.length} hóa đơn nháp, phát hành ở lượt sau.` : ""}`}
           confirmLabel="Phát hành"
           onConfirm={async () => {
-            const r = await issueInvoicesAction({ invoiceIds: batch.map((d) => d.id) });
+            const r = await safeAction(issueInvoicesAction({ invoiceIds: batch.map((d) => d.id) }));
             if (r.ok) setFailed(r.data.failed);
             return toastResult(r, r.ok ? `Đã phát hành ${r.data.issued} hóa đơn${r.data.failed.length ? `, ${r.data.failed.length} hóa đơn chưa phát hành được` : ""}` : "");
           }}
@@ -292,7 +293,7 @@ export function InvoiceActions({
       {status === "draft" ? (
         <Button
           loading={pending}
-          onClick={() => start(async () => void toastResult(await issueInvoiceAction({ invoiceId, dueDate: addDays(todayVN(), dueDays) }), "Đã phát hành hóa đơn"))}
+          onClick={() => start(async () => void toastResult(await safeAction(issueInvoiceAction({ invoiceId, dueDate: addDays(todayVN(), dueDays) })), "Đã phát hành hóa đơn"))}
         >
           <Send /> Phát hành
         </Button>
@@ -312,7 +313,7 @@ export function InvoiceActions({
           confirmLabel="Xác nhận hủy"
           reasonLabel="Lý do hủy"
           minReason={3}
-          onConfirm={async (reason) => toastResult(await voidInvoiceAction({ invoiceId, reason }), "Đã hủy hóa đơn")}
+          onConfirm={async (reason) => toastResult(await safeAction(voidInvoiceAction({ invoiceId, reason })), "Đã hủy hóa đơn")}
         />
       ) : null}
     </div>
@@ -616,7 +617,7 @@ export function ReversePaymentButton({ paymentId, amountLabel, who }: { paymentI
       confirmLabel="Đảo giao dịch"
       reasonLabel="Lý do đảo"
       minReason={5}
-      onConfirm={async (reason) => toastResult(await reversePaymentAction({ paymentId, reason }), "Đã đảo giao dịch")}
+      onConfirm={async (reason) => toastResult(await safeAction(reversePaymentAction({ paymentId, reason })), "Đã đảo giao dịch")}
     />
   );
 }

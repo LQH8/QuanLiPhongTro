@@ -24,6 +24,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import {
   completeHandoverAction,
   handoverBundleAction,
@@ -146,13 +147,13 @@ export function HandoverButton({
   const loadUrls = React.useCallback(async (paths: string[]) => {
     const missing = [...new Set(paths)].filter((p) => p && !(p in urls));
     if (!missing.length) return;
-    const r = await handoverFileUrlsAction({ paths: missing.slice(0, 40) });
+    const r = await safeAction(handoverFileUrlsAction({ paths: missing.slice(0, 40) }));
     if (r.ok) setUrls((u) => ({ ...u, ...r.data }));
   }, [urls]);
 
   const load = React.useCallback(async () => {
     setError(null);
-    const r = await handoverBundleAction({ contractId });
+    const r = await safeAction(handoverBundleAction({ contractId }));
     if (!r.ok) return setError(r.error.message);
     setBundle(r.data);
     void loadUrls(allPaths(r.data));
@@ -260,13 +261,13 @@ function Flow({
       toastResult({ ok: false, error: { code: "VALIDATION_ERROR", message: "Số điện nước phải là số không âm." } }, "");
       return null;
     }
-    const r = await saveHandoverAction({
+    const r = await safeAction(saveHandoverAction({
       contractId: bundle.contract.id,
       kind,
       items: toItems(next),
       note: note.trim() || undefined,
       ...(kind === "move_in" ? { meters: typed } : {}),
-    });
+    }));
     if (!r.ok) {
       toastResult(r, "");
       return null;
@@ -643,7 +644,7 @@ function SignStep({
         toastResult({ ok: false, error: { code: "EXTERNAL_SERVICE_ERROR", message } }, "");
         return;
       }
-      const r = await completeHandoverAction({ reportId, tenantSignedName: name.trim(), tenantSignaturePath: tu.path, ownerSignaturePath: ou.path });
+      const r = await safeAction(completeHandoverAction({ reportId, tenantSignedName: name.trim(), tenantSignaturePath: tu.path, ownerSignaturePath: ou.path }));
       if (toastResult(r, "Đã ký biên bản")) await onSigned();
     } finally {
       setBusy(false);
@@ -685,7 +686,7 @@ function SettleStep({ bundle, onDone }: { bundle: HandoverBundle; onDone: () => 
 
   const submit = async () => {
     setBusy(true);
-    const r = await settleDepositAction({ contractId: bundle.contract.id, refundMethod: p.refund > 0 ? method : null, note: note.trim() || undefined });
+    const r = await safeAction(settleDepositAction({ contractId: bundle.contract.id, refundMethod: p.refund > 0 ? method : null, note: note.trim() || undefined }));
     setBusy(false);
     if (toastResult(r, "Đã quyết toán cọc")) await onDone();
   };

@@ -10,6 +10,7 @@ import type { ContractAmendment } from "@smarthost/types";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Textarea } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import { cancelAmendmentAction, confirmPaperAmendmentAction, proposeAmendmentAction } from "@/lib/server/contract-doc-actions";
 import { FormActions, FormDialog } from "./form-dialog";
 import { numberValue, toastResult, useActionForm } from "./use-action-form";
@@ -74,10 +75,10 @@ function PendingAnnex({ amendment: a, onDone }: { amendment: ContractAmendment; 
         Người thuê có tài khoản Homi sẽ thấy phụ lục trong cổng và tự đồng ý. Nếu đã ký phụ lục trên giấy, ghi nhận ở đây để hợp đồng được gia hạn.
       </p>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => cancelAmendmentAction({ amendmentId: a.id }), "Đã hủy phụ lục")}>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => safeAction(cancelAmendmentAction({ amendmentId: a.id })), "Đã hủy phụ lục")}>
           Hủy phụ lục
         </Button>
-        <Button type="button" loading={busy} onClick={() => run(() => confirmPaperAmendmentAction({ amendmentId: a.id }), "Đã gia hạn theo phụ lục giấy")}>
+        <Button type="button" loading={busy} onClick={() => run(() => safeAction(confirmPaperAmendmentAction({ amendmentId: a.id })), "Đã gia hạn theo phụ lục giấy")}>
           Người thuê đã ký bản giấy
         </Button>
       </div>

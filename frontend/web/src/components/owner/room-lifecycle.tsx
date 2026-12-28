@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { archiveRoomAction, deleteRoomAction, restoreRoomAction, roomLifecycleInfoAction, type RoomLifecycleInfo } from "@/lib/server/room-actions";
 
 export type RoomLifecycleOutcome = "deleted" | "archived" | "restored";
@@ -56,7 +57,7 @@ export function RoomLifecycleButton({ roomId, roomCode, archived, onDone, varian
   const run = async (outcome: RoomLifecycleOutcome) => {
     setBusy(outcome);
     const action = outcome === "deleted" ? deleteRoomAction : outcome === "archived" ? archiveRoomAction : restoreRoomAction;
-    const r = await action({ roomId });
+    const r = await safeAction(action({ roomId }));
     setBusy(null);
     const label = outcome === "deleted" ? `Đã xóa phòng ${roomCode}` : outcome === "archived" ? `Phòng ${roomCode} đã ngừng sử dụng` : `Đã mở lại phòng ${roomCode}`;
     if (toastResult(r, label)) finish(outcome);
@@ -74,7 +75,7 @@ export function RoomLifecycleButton({ roomId, roomCode, archived, onDone, varian
     setOpen(true);
     setInfo(null);
     setError(null);
-    const r = await roomLifecycleInfoAction({ roomId });
+    const r = await safeAction(roomLifecycleInfoAction({ roomId }));
     if (r.ok) setInfo(r.data);
     else setError(r.error.message);
   };

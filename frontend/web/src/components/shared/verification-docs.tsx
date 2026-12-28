@@ -5,6 +5,7 @@ import { Eye, FileText, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { openVerificationDocumentAction } from "@/lib/server/owner-actions";
 
 /**
@@ -21,7 +22,7 @@ export function VerificationDocs({ verificationId, count }: { verificationId: st
     start(async () => {
       setBusy(index);
       try {
-        const r = await openVerificationDocumentAction({ verificationId, index });
+        const r = await safeAction(openVerificationDocumentAction({ verificationId, index }));
         if (!r.ok) {
           toastResult(r, "");
           return;

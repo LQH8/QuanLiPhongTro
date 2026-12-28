@@ -5,6 +5,7 @@ import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
+import { safeAction } from "@/lib/safe-action";
 import { requestViewingAction } from "@/lib/server/vacancy-actions";
 
 /** Anonymous "hẹn xem phòng" form. Errors come back per field from the server. */
@@ -19,7 +20,7 @@ export function ViewingForm({ slug, rooms }: { slug: string; rooms: Array<{ id: 
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? "");
     start(async () => {
-      const r = await requestViewingAction({
+      const r = await safeAction(requestViewingAction({
         slug: slug === "demo" ? "0000000000000000" : slug,
         roomId: text("roomId"),
         name: text("name"),
@@ -27,7 +28,7 @@ export function ViewingForm({ slug, rooms }: { slug: string; rooms: Array<{ id: 
         preferredAt: text("preferredAt"),
         note: text("note"),
         consent: f.get("consent") === "on",
-      });
+      }));
       setErrors(r.ok ? {} : (r.error.fieldErrors ?? {}));
       setMessage(r.ok ? null : r.error.message);
       setSent(r.ok);

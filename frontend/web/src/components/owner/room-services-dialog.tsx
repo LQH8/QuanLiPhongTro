@@ -7,6 +7,7 @@ import type { RoomServicePick } from "@smarthost/schemas";
 import { FormActions, FormDialog } from "@/components/forms/form-dialog";
 import { ServicePicker } from "@/components/forms/room-extras";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { saveRoomServicesAction, type RoomSetupService } from "@/lib/server/room-actions";
 
 /** Which services one room is billed for, each with an optional price of its own (blank = price list). */
@@ -35,7 +36,7 @@ function RoomServicesForm({ roomId, services, current, onDone }: { roomId: strin
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     start(async () => {
-      if (toastResult(await saveRoomServicesAction({ roomId, services: picks }), "Đã lưu dịch vụ của phòng")) {
+      if (toastResult(await safeAction(saveRoomServicesAction({ roomId, services: picks })), "Đã lưu dịch vụ của phòng")) {
         router.refresh();
         onDone();
       }

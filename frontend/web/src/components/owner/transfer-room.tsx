@@ -18,6 +18,7 @@ import { Input, Select } from "@/components/ui/input";
 import { toastResult } from "@/components/forms/use-action-form";
 import { ContractDocumentsDialog } from "@/components/owner/contract-documents-dialog";
 import { HandoverButton } from "@/components/owner/handover/handover-dialog";
+import { safeAction } from "@/lib/safe-action";
 import { roomMetersAction, transferContractAction, type MoveOutInfo, type TransferResult } from "@/lib/server/contract-actions";
 import { ContractInfoLoading, lastReadingHint, METER_LABEL, METERS, readMeters, useContractInfo, Warning, type Meter } from "./move-out";
 
@@ -120,7 +121,7 @@ function TransferForm({ info, rooms, onMoved }: { info: MoveOutInfo; rooms: Tran
     if (!room) return;
     setRent(String(room.rent));
     setDeposit(String(Math.max(room.deposit, info.depositAmount)));
-    const r = await roomMetersAction({ roomId: id });
+    const r = await safeAction(roomMetersAction({ roomId: id }));
     if (!r.ok || wanted.current !== id) return;
     setKnown(r.data);
     // the room stood empty, so its meters should still show these values; the landlord corrects them if not
@@ -144,7 +145,7 @@ function TransferForm({ info, rooms, onMoved }: { info: MoveOutInfo; rooms: Tran
     setErrors(next);
     if (Object.keys(next).length) return;
     setBusy(true);
-    const r = await transferContractAction({
+    const r = await safeAction(transferContractAction({
       contractId: info.contractId,
       newRoomId: roomId,
       movedOn: date,
@@ -153,7 +154,7 @@ function TransferForm({ info, rooms, onMoved }: { info: MoveOutInfo; rooms: Tran
       depositAmount: Number(deposit),
       finalReadings,
       startReadings,
-    });
+    }));
     setBusy(false);
     if (toastResult(r, "Đã chuyển phòng") && r.ok) onMoved(r.data);
   };

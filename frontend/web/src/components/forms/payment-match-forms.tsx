@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/badge";
+import { safeAction } from "@/lib/safe-action";
 import { dismissWebhookEventAction, matchWebhookEventAction } from "@/lib/server/payment-match-actions";
 import { cn } from "@/lib/utils";
 import { toastResult } from "./use-action-form";
@@ -114,7 +115,7 @@ function MatchForm({ event, invoices, onDone }: { event: PaymentMatchQueueItem; 
   const submit = () => {
     if (!chosen || pending) return;
     start(async () => {
-      const r = await matchWebhookEventAction({ eventId: event.id, invoiceId: chosen.id, note: note.trim() || undefined });
+      const r = await safeAction(matchWebhookEventAction({ eventId: event.id, invoiceId: chosen.id, note: note.trim() || undefined }));
       if (toastResult(r, `Đã ghép ${formatVND(event.amount)} vào hóa đơn ${chosen.invoiceNo}`)) {
         onDone();
         router.refresh();
@@ -225,7 +226,7 @@ function DismissEventButton({ event }: { event: PaymentMatchQueueItem }) {
       reasonLabel="Lý do"
       minReason={3}
       onConfirm={async (reason) => {
-        const ok = toastResult(await dismissWebhookEventAction({ eventId: event.id, reason }), "Đã bỏ qua giao dịch");
+        const ok = toastResult(await safeAction(dismissWebhookEventAction({ eventId: event.id, reason })), "Đã bỏ qua giao dịch");
         if (ok) router.refresh();
         return ok;
       }}

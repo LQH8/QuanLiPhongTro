@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import {
   contractDocumentsAction,
   issueContractDocumentAction,
@@ -72,13 +73,13 @@ function Panel({ contract, ownerId }: { contract: DocumentContract; ownerId: str
   const [pending, start] = React.useTransition();
 
   const load = React.useCallback(async () => {
-    const r = await contractDocumentsAction({ contractId: contract.id });
+    const r = await safeAction(contractDocumentsAction({ contractId: contract.id }));
     setDocs(r.ok ? r.data : []);
     if (!r.ok) toastResult(r, "");
   }, [contract.id]);
   React.useEffect(() => {
     let live = true;
-    void contractDocumentsAction({ contractId: contract.id }).then((r) => {
+    void safeAction(contractDocumentsAction({ contractId: contract.id })).then((r) => {
       if (!live) return;
       setDocs(r.ok ? r.data : []);
       if (!r.ok) toastResult(r, "");
@@ -99,14 +100,14 @@ function Panel({ contract, ownerId }: { contract: DocumentContract; ownerId: str
 
   const issue = () =>
     start(async () => {
-      const r = await issueContractDocumentAction({ contractId: contract.id });
+      const r = await safeAction(issueContractDocumentAction({ contractId: contract.id }));
       setGaps(!r.ok ? (r.error.fieldErrors?._form ?? []) : []);
       await after(toastResult(r, latest ? "Đã lập lại văn bản từ dữ liệu mới" : "Đã lập văn bản hợp đồng"));
     });
   const signOwner = () =>
     start(async () => {
       if (!latest) return;
-      await after(toastResult(await signContractDocumentAction({ documentId: latest.id, agreed: true }), "Đã ký với tư cách bên cho thuê"));
+      await after(toastResult(await safeAction(signContractDocumentAction({ documentId: latest.id, agreed: true })), "Đã ký với tư cách bên cho thuê"));
       setAgreed(false);
     });
   const paper = () =>
@@ -123,7 +124,7 @@ function Panel({ contract, ownerId }: { contract: DocumentContract; ownerId: str
       }
       await after(
         toastResult(
-          await recordPaperSignatureAction({ documentId: latest.id, party: "tenant", tenantId: contract.primaryTenantId, evidencePath }),
+          await safeAction(recordPaperSignatureAction({ documentId: latest.id, party: "tenant", tenantId: contract.primaryTenantId, evidencePath })),
           "Đã ghi nhận người thuê ký bản giấy",
         ),
       );

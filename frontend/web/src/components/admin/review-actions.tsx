@@ -5,6 +5,7 @@ import { Check, Lock, LockOpen, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { reviewVerificationAction, setOwnerLockAction } from "@/lib/server/admin-actions";
 
 /** Approve / reject a landlord's verification. Both go through a confirm step; rejecting needs a reason (sent to the owner). */
@@ -21,7 +22,7 @@ export function ReviewActions({ verificationId, ownerName }: { verificationId: s
         title="Duyệt hồ sơ xác minh?"
         description={`${ownerName} sẽ được gắn dấu “Chủ nhà đã xác minh” trên hồ sơ và trang phòng.`}
         confirmLabel="Duyệt hồ sơ"
-        onConfirm={async () => toastResult(await reviewVerificationAction({ verificationId, decision: "approved" }), "Đã duyệt hồ sơ")}
+        onConfirm={async () => toastResult(await safeAction(reviewVerificationAction({ verificationId, decision: "approved" })), "Đã duyệt hồ sơ")}
       />
       <ConfirmDialog
         trigger={
@@ -34,7 +35,7 @@ export function ReviewActions({ verificationId, ownerName }: { verificationId: s
         reasonLabel="Lý do từ chối"
         confirmLabel="Từ chối hồ sơ"
         onConfirm={async (reason) =>
-          toastResult(await reviewVerificationAction({ verificationId, decision: "rejected", rejectionReason: reason }), "Đã từ chối hồ sơ")
+          toastResult(await safeAction(reviewVerificationAction({ verificationId, decision: "rejected", rejectionReason: reason })), "Đã từ chối hồ sơ")
         }
       />
     </div>
@@ -61,7 +62,7 @@ export function LockAccountButton({ ownerId, ownerName, locked = false }: { owne
       reasonLabel="Lý do mở khóa"
       confirmLabel="Mở khóa"
       onConfirm={async (reason) => {
-        const ok = toastResult(await setOwnerLockAction({ ownerId, locked: false, reason }), `Đã mở khóa ${ownerName}`);
+        const ok = toastResult(await safeAction(setOwnerLockAction({ ownerId, locked: false, reason })), `Đã mở khóa ${ownerName}`);
         if (ok) router.refresh();
         return ok;
       }}
@@ -78,7 +79,7 @@ export function LockAccountButton({ ownerId, ownerName, locked = false }: { owne
       reasonLabel="Lý do khóa"
       confirmLabel="Khóa tài khoản"
       onConfirm={async (reason) => {
-        const ok = toastResult(await setOwnerLockAction({ ownerId, locked: true, reason }), `Đã khóa ${ownerName}`);
+        const ok = toastResult(await safeAction(setOwnerLockAction({ ownerId, locked: true, reason })), `Đã khóa ${ownerName}`);
         if (ok) router.refresh();
         return ok;
       }}

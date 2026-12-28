@@ -8,6 +8,7 @@ import { FormActions, FormDialog } from "@/components/forms/form-dialog";
 import { toastResult } from "@/components/forms/use-action-form";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { MAX_PHOTO_BYTES, shrinkPhoto } from "@/lib/photo";
+import { safeAction } from "@/lib/safe-action";
 import { saveRoomPhotosAction } from "@/lib/server/vacancy-actions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -90,7 +91,7 @@ function RoomPhotosForm({ room, onDone }: { room: RoomPhotosTarget; onDone: () =
         uploaded.current.add(s.path);
       }
       const paths = shots.map((s) => s.path);
-      if (!toastResult(await saveRoomPhotosAction({ roomId: room.roomId, paths }), "Đã lưu ảnh phòng")) return;
+      if (!toastResult(await safeAction(saveRoomPhotosAction({ roomId: room.roomId, paths })), "Đã lưu ảnh phòng")) return;
       // the room no longer points at these: a failed clean-up leaves a file nobody but the landlord can open
       const dropped = [...room.photos.map((p) => p.path), ...uploaded.current].filter((p) => !paths.includes(p));
       if (dropped.length) await bucket?.remove(dropped).catch(() => undefined);

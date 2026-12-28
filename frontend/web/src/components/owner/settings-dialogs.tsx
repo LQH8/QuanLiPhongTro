@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { toastResult } from "@/components/forms/use-action-form";
 import { BankAccountForm, ServicesForm, UtilityRatesForm, type SetupRate, type SetupServiceRow } from "@/components/public/setup-forms";
+import { safeAction } from "@/lib/safe-action";
 import { saveBankAccountAction } from "@/lib/server/setup-actions";
 
 /** Cài đặt reuses the first-run setup forms in dialogs, so both places save through the same actions. */
@@ -55,7 +56,7 @@ export function MakeDefaultAccountButton({ account }: { account: { bankBin: stri
       aria-label={`Đặt ${account.bankCode} ${account.accountNumber.slice(-4)} làm mặc định`}
       onClick={() =>
         start(async () => {
-          if (toastResult(await saveBankAccountAction({ ...account, isDefault: true }), "Đã đổi tài khoản mặc định")) router.refresh();
+          if (toastResult(await safeAction(saveBankAccountAction({ ...account, isDefault: true })), "Đã đổi tài khoản mặc định")) router.refresh();
         })
       }
     >

@@ -8,6 +8,7 @@ import { Checkbox, Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { FormActions, FormDialog } from "@/components/forms/form-dialog";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { saveFireSafetyAction } from "@/lib/server/owner-actions";
 
 interface Props {
@@ -45,7 +46,7 @@ function ChecklistForm({ propertyId, checklist, today, onDone }: Props & { onDon
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     start(async () => {
-      const r = await saveFireSafetyAction({ propertyId, items, checkedOn });
+      const r = await safeAction(saveFireSafetyAction({ propertyId, items, checkedOn }));
       if (toastResult(r, "Đã lưu kết quả tự kiểm tra PCCC")) {
         onDone();
         router.refresh();

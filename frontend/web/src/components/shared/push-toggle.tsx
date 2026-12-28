@@ -4,6 +4,7 @@ import * as React from "react";
 import { BellRing, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { safeAction } from "@/lib/safe-action";
 import { getPushSetupAction, removePushDeviceAction, savePushDeviceAction } from "@/lib/server/push-actions";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +46,7 @@ export function PushToggle({ className }: { className?: string }) {
     let alive = true;
     void (async () => {
       const subscription = supported() ? await currentSubscription().catch(() => null) : null;
-      const setup = await getPushSetupAction({ endpoint: subscription?.endpoint ?? null }).catch(() => null);
+      const setup = await safeAction(getPushSetupAction({ endpoint: subscription?.endpoint ?? null })).catch(() => null);
       if (!alive) return;
       if (!setup?.ok || !setup.data.publicKey) return setState("hidden");
       setPublicKey(setup.data.publicKey);
@@ -66,7 +67,7 @@ export function PushToggle({ className }: { className?: string }) {
       if (permission !== "granted" || !publicKey) return;
       try {
         const { endpoint, keys } = (await subscribe(publicKey)).toJSON();
-        const result = await savePushDeviceAction({ endpoint, p256dh: keys?.p256dh, auth: keys?.auth });
+        const result = await safeAction(savePushDeviceAction({ endpoint, p256dh: keys?.p256dh, auth: keys?.auth }));
         if (!result.ok) return void toast.error(result.error.message);
         setState("on");
         toast.success("Đã bật thông báo trên thiết bị này");
@@ -80,7 +81,7 @@ export function PushToggle({ className }: { className?: string }) {
       try {
         const subscription = await currentSubscription();
         if (subscription) {
-          const result = await removePushDeviceAction({ endpoint: subscription.endpoint });
+          const result = await safeAction(removePushDeviceAction({ endpoint: subscription.endpoint }));
           if (!result.ok) return void toast.error(result.error.message);
           await subscription.unsubscribe();
         }

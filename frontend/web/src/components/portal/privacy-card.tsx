@@ -7,6 +7,7 @@ import { CONSENT_PURPOSE_TEXT } from "@smarthost/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/input";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { grantMyIdConsentAction, withdrawMyIdConsentAction } from "@/lib/server/contract-doc-actions";
 
 /** The renter's data rights: give / withdraw the CCCD consent and download their own data (Luật 91/2025). */
@@ -16,7 +17,7 @@ export function PrivacyControls({ consented, demo }: { consented: boolean; demo:
   const [sure, setSure] = React.useState(false);
   const run = (grant: boolean) =>
     start(async () => {
-      const r = grant ? await grantMyIdConsentAction() : await withdrawMyIdConsentAction();
+      const r = grant ? await safeAction(grantMyIdConsentAction()) : await safeAction(withdrawMyIdConsentAction());
       if (toastResult(r, grant ? "Đã ghi nhận đồng ý của bạn" : "Đã rút đồng ý, đã xóa thông tin CCCD khỏi hồ sơ")) {
         setSure(false);
         router.refresh();

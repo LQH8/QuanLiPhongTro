@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Textarea } from "@/components/ui/input";
 import { FormActions, FormDialog } from "@/components/forms/form-dialog";
 import { numberOrNull, numberValue, unwrapDataErrors, useActionForm } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { createPlanAction, updatePlanAction } from "@/lib/server/admin-actions";
 
 const editSchema = subscriptionPlanInputSchema.omit({ code: true });
@@ -49,9 +50,9 @@ function PlanForm({ plan, onDone }: { plan?: SubscriptionPlan; onDone: () => voi
         // the code is fixed after creation — never sent on edit
         const data: Partial<SubscriptionPlanInput> = { ...values, features: features() };
         delete data.code;
-        return unwrapDataErrors(await updatePlanAction({ planId: plan.id, data }));
+        return unwrapDataErrors(await safeAction(updatePlanAction({ planId: plan.id, data })));
       }
-    : async (values: SubscriptionPlanInput) => createPlanAction({ ...values, features: features() });
+    : async (values: SubscriptionPlanInput) => safeAction(createPlanAction({ ...values, features: features() }));
   const { form, onSubmit, pending, errorOf } = useActionForm<SubscriptionPlanInput, { id: string }>(
     (plan ? editSchema : subscriptionPlanInputSchema) as unknown as z.ZodType<unknown, SubscriptionPlanInput>,
     action,

@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Label, Select } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { toastResult } from "@/components/forms/use-action-form";
+import { safeAction } from "@/lib/safe-action";
 import { saveBankAccountAction, saveServicesAction, saveUtilityRatesAction } from "@/lib/server/setup-actions";
 
 /**
@@ -106,7 +107,7 @@ export function UtilityRatesForm({ electricity, water, onSaved }: { electricity:
     }
     setError(null);
     startTransition(async () => {
-      const result = await saveUtilityRatesAction(input);
+      const result = await safeAction(saveUtilityRatesAction(input));
       if (toastResult(result, "Đã lưu giá điện nước")) {
         router.refresh();
         onSaved?.();
@@ -304,7 +305,7 @@ export function ServicesForm({ services, applyByDefault = true, onSaved }: { ser
     }
     setError(null);
     startTransition(async () => {
-      const result = await saveServicesAction(input);
+      const result = await safeAction(saveServicesAction(input));
       if (toastResult(result, "Đã lưu dịch vụ")) {
         setRows((rs) => rs.map((r) => (r.enabled ? { ...r, stored: true } : r)));
         router.refresh();
@@ -419,7 +420,7 @@ export function BankAccountForm({ hasAccount, onSaved }: { hasAccount: boolean; 
     }
     setErrors({});
     startTransition(async () => {
-      const result = await saveBankAccountAction(input);
+      const result = await safeAction(saveBankAccountAction(input));
       if (!result.ok && result.error.fieldErrors) {
         setErrors(Object.fromEntries(Object.entries(result.error.fieldErrors).map(([k, v]) => [k, v[0] ?? ""])));
       }

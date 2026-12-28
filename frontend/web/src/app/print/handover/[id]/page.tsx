@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { mutations } from "@smarthost/api-client";
-import { can, formatDateTime, formatVND, meterValuesText, ROOM_ASSET_CONDITION } from "@smarthost/shared";
+import { can, formatDateTime, formatVND, homePathFor, meterValuesText, ROOM_ASSET_CONDITION } from "@smarthost/shared";
 import type { DepositSettlement, HandoverKind } from "@smarthost/types";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,7 +54,7 @@ async function PrintBody({ params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/print/handover/${id}`)}`);
   const ownerSide = can(user.roles, "contract.manage") && !!user.ownerId;
-  const back = ownerSide ? "/dashboard/contracts" : "/portal/contract";
+  const back = ownerSide ? "/dashboard/contracts" : user.roles.includes("TENANT") ? "/portal/contract" : homePathFor(user.roles);
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <Problem message="Đường dẫn không hợp lệ." back={back} />;
   if (isDemoMode()) return <Problem message="Bản demo không có biên bản đã ký để in." back={back} />;
   const supabase = await createSupabaseServerClient();
