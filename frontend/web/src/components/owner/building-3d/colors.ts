@@ -44,10 +44,14 @@ export interface ScenePalette {
   frame: string;
   parapet: string;
   steel: string;
+  /** wood is amber stained with woodShade: plain amber disappears on the coral floor of "Còn nợ" */
   wood: string;
+  woodShade: string;
   fabric: string;
-  tile: string;
   carton: string;
+  /** marks over equipment that is broken / due for maintenance */
+  broken: string;
+  care: string;
   body: string;
   head: string;
   trunk: string;
@@ -96,9 +100,11 @@ export const SCENE: Record<Mood, ScenePalette> = {
     parapet: palette.white,
     steel: palette.gray[200],
     wood: palette.amber[700],
+    woodShade: palette.ink[700],
     fabric: palette.teal[300],
-    tile: palette.sky[100],
     carton: palette.coral[300],
+    broken: palette.ruby[500],
+    care: palette.amber[500],
     body: palette.ink[600],
     head: palette.coral[100],
     trunk: palette.gray[600],
@@ -143,9 +149,11 @@ export const SCENE: Record<Mood, ScenePalette> = {
     parapet: palette.gray[500],
     steel: palette.gray[400],
     wood: palette.amber[700],
+    woodShade: palette.ink[700],
     fabric: palette.teal[500],
-    tile: palette.sky[300],
     carton: palette.coral[600],
+    broken: palette.ruby[500],
+    care: palette.amber[400],
     body: palette.ink[100],
     head: palette.coral[100],
     trunk: palette.ink[900],

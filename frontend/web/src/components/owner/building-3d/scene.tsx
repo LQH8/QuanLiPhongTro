@@ -5,7 +5,7 @@
  * plates) — no .glb, no font or HDR download (CSP: connect-src / font-src 'self').
  *
  * Opened floors (one chosen floor, a lifted roof, or floors pulled apart) lose their ceilings: interior.ts decides what
- * each room shows from its real state. Light: a sun from the front right (the side the camera sees, so walls keep the
+ * each room shows from its real state and its own equipment list. Light: a sun from the front right (the side the camera sees, so walls keep the
  * legend's colours) plus three's procedural RoomEnvironment for soft shading.
  *
  * Performance: one InstancedMesh per kind of part *per building* (rooms, slabs, stairs, railings, windows, doors,
@@ -373,7 +373,8 @@ export interface Assets {
     | "wood"
     | "fabric"
     | "white"
-    | "tile"
+    | "broken"
+    | "care"
     | "carton"
     | "body"
     | "head"
@@ -454,10 +455,11 @@ function createAssets(mood: Mood): Assets {
       frame: std(p.frame, { roughness: 0.6 }),
       parapet: std(p.parapet),
       steel: std(p.steel, { roughness: 0.28, metalness: 0.75 }),
-      wood: std(p.wood, { roughness: 0.75 }),
+      wood: std(`#${new THREE.Color(p.wood).lerp(new THREE.Color(p.woodShade), 0.42).getHexString()}`, { roughness: 0.75 }),
       fabric: std(p.fabric, { roughness: 1 }),
       white: std(p.frame),
-      tile: std(p.tile, { roughness: 0.4 }),
+      broken: std(p.broken, { emissive: p.broken, emissiveIntensity: 0.35 }),
+      care: std(p.care, { emissive: p.care, emissiveIntensity: 0.25 }),
       carton: std(p.carton),
       body: std(p.body),
       head: std(p.head),
@@ -937,7 +939,7 @@ const Building = React.memo(function Building(p: BuildingProps) {
     for (const r of pieces.rooms) {
       if (!isOpen(r.f)) continue;
       const data = p.rooms.get(r.roomId);
-      furnishRoom(out, r, { kind: data?.kind ?? "vacant", occupants: data?.occupantCount ?? 0 });
+      furnishRoom(out, r, { kind: data?.kind ?? "vacant", occupants: data?.occupantCount ?? 0, assets: data?.assets });
     }
     return out;
   }, [pieces.rooms, p.rooms, isOpen]);
@@ -1014,7 +1016,10 @@ const Building = React.memo(function Building(p: BuildingProps) {
             <Parts items={inside.wood} material={a.m.wood} />
             <Parts items={inside.fabric} material={a.m.fabric} />
             <Parts items={inside.white} material={a.m.white} />
-            <Parts items={inside.tile} material={a.m.tile} />
+            <Parts items={inside.steel} material={a.m.tank} />
+            <Parts items={inside.glow} material={a.m.lit} shadows={false} />
+            <Parts items={inside.broken} material={a.m.broken} shadows={false} />
+            <Parts items={inside.care} material={a.m.care} geometry={a.ball} shadows={false} />
             <Parts items={inside.carton} material={a.m.carton} />
             <Parts items={inside.metal} material={a.m.rail} />
             <Parts items={inside.body} material={a.m.body} geometry={a.cyl} />

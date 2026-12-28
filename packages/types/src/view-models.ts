@@ -128,6 +128,9 @@ export interface RoomListItem extends Room {
   outstandingAmount: number;
 }
 
+/** One line of a room's handover list, without the money and notes (3D view). */
+export type RoomEquipmentItem = Pick<RoomAsset, "room_id" | "name" | "category" | "quantity" | "condition">;
+
 export interface RoomDetail extends RoomListItem {
   /** ownPriceAmount: price set for this room; null = follows the price list */
   services: Array<{ service: Service; unitPriceAmount: number; ownPriceAmount?: number | null; quantity: number }>;

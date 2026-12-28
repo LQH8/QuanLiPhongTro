@@ -30,6 +30,7 @@ import type {
   PropertyWithStats,
   RevenuePoint,
   RoomDetail,
+  RoomEquipmentItem,
   RoomFilters,
   RoomListItem,
   Service,
@@ -311,6 +312,11 @@ export class DemoDataSource implements SmartHostDataSource {
       )
       .map((r) => this.toRoomItem(r.id))
       .filter((r) => !q || normalize(`${r.code} ${r.currentTenantName ?? ""} ${r.buildingName}`).includes(q));
+  }
+
+  /** The sample data has no equipment. */
+  async listRoomEquipment(): Promise<RoomEquipmentItem[]> {
+    return [];
   }
 
   async getRoom(ownerId: string, roomId: string): Promise<RoomDetail | null> {

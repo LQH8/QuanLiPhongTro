@@ -38,7 +38,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Search
   };
   const scope = { propertyId: filters.propertyId, buildingId: filters.buildingId };
   const spatial = view === "map" || view === "3d";
-  const [rooms, allRooms, buildings, properties, scopedRooms, invoices, archivedRooms, utility] = await Promise.all([
+  const [rooms, allRooms, buildings, properties, scopedRooms, invoices, archivedRooms, utility, assets] = await Promise.all([
     ds.listRooms(ownerId, filters),
     ds.listRooms(ownerId, { ...scope, search: filters.search }),
     ds.listBuildings(ownerId),
@@ -60,6 +60,8 @@ export default async function RoomsPage({ searchParams }: { searchParams: Search
           ds.listReadingsBetween(ownerId, addMonthsToPeriod(periodOf(), -BASELINE_MONTHS), addMonthsToPeriod(periodOf(), -1)),
         ]).then(([readings, history]) => ({ period: periodOf(), readings, history }))
       : Promise.resolve(undefined),
+    // 3D: the equipment drawn inside opened rooms
+    view === "3d" ? ds.listRoomEquipment(ownerId) : Promise.resolve([]),
   ]);
   const mapRooms = scopedRooms ?? allRooms;
   const filtering = Boolean(filters.status || filters.search);
@@ -161,7 +163,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Search
               buildings={buildings
                 .filter((b) => (!filters.propertyId || b.property_id === filters.propertyId) && (!filters.buildingId || b.id === filters.buildingId))
                 .map((b) => ({ id: b.id, name: b.name, code: b.code, propertyId: b.property_id, propertyName: b.propertyName, floors: b.floors.map((f) => ({ id: f.id, name: f.name, level: f.level })) }))}
-              rooms={toRooms3D(mapRooms, invoices, new Date(), utility)}
+              rooms={toRooms3D(mapRooms, invoices, new Date(), utility, assets)}
               matchIds={matchIds ? [...matchIds] : null}
               canManage={can(user.roles, "room.manage")}
               emptyAction={createBtn}

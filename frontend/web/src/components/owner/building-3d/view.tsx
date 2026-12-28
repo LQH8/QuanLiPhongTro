@@ -45,6 +45,7 @@ import { listRoomAssetsAction } from "@/lib/server/room-actions";
 import type { RoomAsset } from "@smarthost/types";
 import { useMotionPreference } from "@/components/motion/motion-provider";
 import { cn } from "@/lib/utils";
+import { equipmentText } from "./equipment";
 import { MAX_FIGURES } from "./interior";
 import { computeBuildingLayout, type LayoutBuildingInput } from "./layout";
 import { PAYMENT_STATE, roomLabel, UTILITY_STATE, type PaymentState, type Room3D, type Room3DMeter, type UtilityState } from "./model";
@@ -378,6 +379,10 @@ export default function Building3DView({ buildings, rooms, matchIds, canManage, 
 
   // legend counts follow what is on screen (the focused tòa, else every tòa)
   const visibleRooms = React.useMemo(() => (focusId ? rooms.filter((r) => r.buildingId === focusId) : rooms), [rooms, focusId]);
+  const equipment = React.useMemo(() => {
+    const all = visibleRooms.flatMap((r) => r.assets);
+    return { any: all.length > 0, broken: all.some((a) => a.condition === "broken"), care: all.some((a) => a.condition === "needs_maintenance") };
+  }, [visibleRooms]);
   const legend = React.useMemo(() => {
     if (lens === "status") return KIND_ORDER.map((k) => ({ key: k, label: ROOM_KIND[k].label, color: KIND_COLOR[mood][k], count: visibleRooms.filter((r) => r.kind === k).length, icon: <KindIcon kind={k} /> }));
     if (lens === "utility") return UTILITY_ORDER.map((u) => ({ key: u, label: UTILITY_STATE[u].label, color: UTILITY_COLOR[mood][u], count: visibleRooms.filter((r) => r.utility.state === u).length, icon: <UtilityIcon state={u} /> }));
@@ -535,7 +540,12 @@ export default function Building3DView({ buildings, rooms, matchIds, canManage, 
           ))}
         </ul>
         {(slice !== null || exploded || roofLifted) && (wide || slice !== null) ? (
-          <p className="mt-1 text-[12px] text-muted-foreground-subtle">Mỗi hình người là một người đang ở (tối đa {MAX_FIGURES}). Đồ đạc chỉ để minh họa.</p>
+          <p className="mt-1 text-[12px] text-muted-foreground-subtle">
+            Mỗi hình người là một người đang ở (tối đa {MAX_FIGURES}). 
+            {equipment.any ? " Đồ đạc lấy từ thiết bị đã nhập, vị trí chỉ tương đối." : " Chưa nhập thiết bị nên phòng để trống: bấm vào phòng để thêm."}
+            {equipment.broken ? " Dấu ! đỏ: hỏng." : ""}
+            {equipment.care ? " Bi vàng: cần bảo trì." : ""}
+          </p>
         ) : null}
       </Glass>
 
@@ -616,6 +626,7 @@ function Tooltip({ room, lens, buildingName, campus }: { room: Room3D; lens: Len
         </>
       ) : null}
       <p className="mt-1 tabular-nums text-muted-foreground">{formatVND(room.rent)}/tháng</p>
+      <p className="mt-0.5 text-muted-foreground">{equipmentText(room.assets)}</p>
       {campus ? <p className="mt-1 text-secondary">Bấm để xem tòa này</p> : null}
     </Glass>
   );
@@ -671,7 +682,7 @@ function RoomList({
                             ROOM_KIND[r.kind].tile,
                             dim && "opacity-45",
                           )}
-                          aria-label={`${roomLabel(r.code)}, ${ROOM_KIND[r.kind].label}, ${PAYMENT_STATE[r.payment].label}${lens === "utility" ? `, điện nước: ${UTILITY_STATE[r.utility.state].label}` : ""}`}
+                          aria-label={`${roomLabel(r.code)}, ${ROOM_KIND[r.kind].label}, ${PAYMENT_STATE[r.payment].label}${lens === "utility" ? `, điện nước: ${UTILITY_STATE[r.utility.state].label}` : ""}, ${equipmentText(r.assets)}`}
                         >
                           <KindIcon kind={r.kind} className="size-3" />
                           <span className="truncate">{r.code}</span>
@@ -705,7 +716,7 @@ function Row({ icon: Icon, label, children }: { icon?: LucideIcon; label: string
   );
 }
 
-/** Handover equipment of the selected room, loaded when the drawer opens (the 3D model itself carries no asset data). */
+/** Handover equipment of the selected room, loaded when the drawer opens (the model only carries name, quantity and condition). */
 function DrawerAssets({ roomId, roomCode, canManage }: { roomId: string; roomCode: string; canManage: boolean }) {
   const [state, setState] = React.useState<{ assets: RoomAsset[]; available: boolean } | { error: string } | null>(null);
   React.useEffect(() => {

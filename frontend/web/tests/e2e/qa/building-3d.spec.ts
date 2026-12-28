@@ -78,9 +78,10 @@ test.describe("Rooms 3D view", () => {
     await expect(floors.getByRole("button", { name: "Tất cả" })).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("2");
     await expect(floors.getByRole("button", { name: "T2" })).toHaveAttribute("aria-pressed", "true");
-    // the chosen floor is open from above: say what the figures mean and that the furniture is not an inventory
+    // the chosen floor is open from above: say what the figures mean and that nothing was entered (the sample data has no equipment)
     const note = stage.getByText(/Mỗi hình người là một người đang ở/);
     await expect(note).toBeVisible();
+    await expect(note).toContainText("Chưa nhập thiết bị");
     await page.keyboard.press("0");
     await expect(note).toBeHidden();
     await expect(floors.getByRole("button", { name: "Tất cả" })).toHaveAttribute("aria-pressed", "true");

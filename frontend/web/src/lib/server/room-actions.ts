@@ -104,7 +104,8 @@ export async function listRoomAssetsAction(input: unknown): Promise<ActionResult
 }
 
 function refreshRoom(result: ActionResult<RoomAsset>): ActionResult<RoomAsset> {
-  if (result.ok) revalidatePath(`/dashboard/rooms/${result.data.room_id}`);
+  // the rooms page too: its 3D view draws the equipment
+  if (result.ok) [`/dashboard/rooms/${result.data.room_id}`, "/dashboard/rooms"].forEach((p) => revalidatePath(p));
   return result;
 }
 

@@ -56,6 +56,7 @@ import type {
   Room,
   RoomAsset,
   RoomDetail,
+  RoomEquipmentItem,
   RoomFilters,
   RoomListItem,
   TenantContract,
@@ -654,6 +655,17 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       if (!filters?.search) return items;
       const needle = searchKey(filters.search);
       return items.filter((r) => searchKey(`${r.code} ${r.currentTenantName ?? ""} ${r.buildingName}`).includes(needle));
+    },
+
+    async listRoomEquipment(ownerId) {
+      const rows = await manyAll<RoomEquipmentItem>(
+        () => db.from("room_assets").select("id, room_id, name, category, quantity, condition").eq("owner_id", ownerId).order("sort_order").order("id"),
+        "thiết bị phòng",
+      ).catch((e: unknown) => {
+        if (e instanceof DataSourceError && isSchemaMissing((e.cause ?? { code: e.code }) as { code?: string })) return [];
+        throw e;
+      });
+      return rows.map(({ room_id, name, category, quantity, condition }) => ({ room_id, name, category, quantity: num(quantity), condition }));
     },
 
     async getRoom(ownerId, roomId): Promise<RoomDetail | null> {

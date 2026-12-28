@@ -28,6 +28,7 @@ import type {
   Notification,
   OwnerAccountListItem,
   OwnerOverview,
+  RoomEquipmentItem,
   OwnerVerificationListItem,
   PaymentListItem,
   PaymentMatchQueueItem,
@@ -61,6 +62,8 @@ export interface SmartHostDataSource {
   listBuildings(ownerId: UUID, filters?: { propertyId?: UUID }): Promise<BuildingWithStats[]>;
   listRooms(ownerId: UUID, filters?: RoomFilters): Promise<RoomListItem[]>;
   getRoom(ownerId: UUID, roomId: UUID): Promise<RoomDetail | null>;
+  /** Handover equipment of every room the caller may see (light rows, for the 3D view); [] before that table exists. */
+  listRoomEquipment(ownerId: UUID): Promise<RoomEquipmentItem[]>;
   listTenants(
     ownerId: UUID,
     filters?: { search?: string; status?: TenantStatus },

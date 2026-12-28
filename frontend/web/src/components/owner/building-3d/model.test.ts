@@ -127,3 +127,12 @@ describe("utilityByRoom (Điện nước lens)", () => {
     expect(toRooms3D([room], [], NOW, input)[0]!.utility.state).toBe("alert");
   });
 });
+
+describe("room equipment", () => {
+  it("goes to its own room; a room without a list gets none", () => {
+    const item = { room_id: "r1", name: "Giường", category: "furniture" as const, quantity: 1, condition: "good" as const };
+    const [a, b] = toRooms3D([{ id: "r1", status: "available" }, { id: "r2", status: "available" }] as unknown as RoomListItem[], [], NOW, undefined, [item]);
+    expect(a!.assets).toEqual([{ name: "Giường", category: "furniture", quantity: 1, condition: "good" }]);
+    expect(b!.assets).toEqual([]);
+  });
+});

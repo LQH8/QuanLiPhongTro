@@ -19,7 +19,7 @@
  * readings with nothing odd → Bình thường (a rented room needs both meters); a rented room missing a meter → Chưa ghi;
  * else none.
  */
-import type { Invoice, InvoiceStatus, RoomListItem, RoomStatus } from "@smarthost/types";
+import type { Invoice, InvoiceStatus, RoomEquipmentItem, RoomListItem, RoomStatus } from "@smarthost/types";
 import {
   calcConsumption,
   displayInvoiceStatus,
@@ -32,6 +32,7 @@ import {
 } from "@smarthost/shared";
 import { ArrowDownToLine, CircleCheck, Clock, FilePlus2, Minus, PenLine, TrendingUp, TriangleAlert, type LucideIcon } from "lucide-react";
 import { roomKindOf, type RoomKind } from "../room-kind";
+import type { Room3DAsset } from "./equipment";
 
 export type PaymentState = "paid" | "pending" | "overdue" | "unbilled" | "none";
 
@@ -165,6 +166,8 @@ export interface Room3D {
   invoice: Room3DInvoice | null;
   /** Điện nước lens */
   utility: Room3DUtility;
+  /** handover equipment (room_assets): what the opened room contains */
+  assets: Room3DAsset[];
 }
 
 export function toRooms3D(
@@ -172,8 +175,12 @@ export function toRooms3D(
   invoices: readonly PaymentInvoice[],
   now: Date = new Date(),
   utility?: UtilityInput,
+  assets: readonly RoomEquipmentItem[] = [],
 ): Room3D[] {
   const utilities = utility ? utilityByRoom(rooms, utility) : null;
+  const equipment = new Map<string, Room3DAsset[]>();
+  for (const { room_id, name, category, quantity, condition } of assets)
+    (equipment.get(room_id) ?? equipment.set(room_id, []).get(room_id)!).push({ name, category, quantity, condition });
   const byRoom = new Map<string, PaymentInvoice[]>();
   for (const i of invoices) (byRoom.get(i.room_id) ?? byRoom.set(i.room_id, []).get(i.room_id)!).push(i);
   const period = periodOf(now);
@@ -205,6 +212,7 @@ export function toRooms3D(
           ? { id: shown.id, no: shown.invoice_no, period: shown.period, total: shown.total_amount, paid: shown.paid_amount, dueDate: shown.due_date, label: d.label, tone: d.tone }
           : null,
       utility: utilities?.get(r.id) ?? NO_UTILITY,
+      assets: equipment.get(r.id) ?? [],
     };
   });
 }

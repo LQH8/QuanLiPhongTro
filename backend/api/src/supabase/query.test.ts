@@ -24,6 +24,26 @@ function seedInvoices(db: FakeDb, n: number) {
   }));
 }
 
+describe("listRoomEquipment", () => {
+  const row = (i: number, over = {}) => ({ id: `a-${pad(i)}`, owner_id: OWNER, room_id: `r-${i % 300}`, name: "Giường", category: "furniture", quantity: "1", condition: "good", compensation_amount: 5, note: "riêng", sort_order: 0, ...over });
+
+  it("returns every row of this landlord only, without money or notes", async () => {
+    const db = new FakeDb();
+    db.tables.room_assets = [...Array.from({ length: 1500 }, (_, i) => row(i)), row(9999, { owner_id: "owner-2" })];
+    const rows = await createSupabaseDataSource(db.client()).listRoomEquipment(OWNER);
+    expect(rows).toHaveLength(1500);
+    expect(rows[0]).toEqual({ room_id: "r-0", name: "Giường", category: "furniture", quantity: 1, condition: "good" });
+  });
+
+  it("is empty when the table is not on this database yet, and still reports other errors", async () => {
+    const db = new FakeDb();
+    db.failNext = { table: "room_assets", error: { code: "PGRST205", message: "Could not find the table" } };
+    expect(await createSupabaseDataSource(db.client()).listRoomEquipment(OWNER)).toEqual([]);
+    db.failNext = { table: "room_assets", error: { code: "42501", message: "permission denied" } };
+    await expect(createSupabaseDataSource(db.client()).listRoomEquipment(OWNER)).rejects.toThrow();
+  });
+});
+
 describe("PostgREST row cap (db-max-rows = 1000)", () => {
   it("a plain select silently truncates — the bug manyAll fixes", async () => {
     const db = new FakeDb();
