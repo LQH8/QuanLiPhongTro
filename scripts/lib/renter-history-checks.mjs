@@ -72,7 +72,7 @@ export async function runRenterHistoryChecks(t) {
          values ($1, $2, 'water', date_trunc('month', current_date - $3::int)::date, $3::int, $3::int + 5)`,
         [owner, oldRoom, ago],
       );
-    const seen = (user) => asUser(user).then(() => one(`select string_agg(previous_value::int::text, ',') from public.utility_readings where room_id = $1`, [oldRoom]));
+    const seen = (user) => asUser(user).then(() => one(`select string_agg(previous_value::int::text, ',') from public.my_utility_readings() where room_id = $1`, [oldRoom]));
     assertEq(await seen(primary), "150", "former renter");
     assertEq(await seen(next), "20", "next renter");
   });

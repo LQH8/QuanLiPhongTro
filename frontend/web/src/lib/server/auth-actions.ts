@@ -17,10 +17,17 @@ import { RATE_LIMITS, hashKey, rateLimitAll } from "@/lib/observability/rate-lim
 import { getClientIp } from "@/lib/observability/request-context";
 import { logger } from "@/lib/observability/logger";
 import { forgetPushDevice } from "./push-device";
+import { isLeakedPassword } from "./leaked-password";
 
 function tooMany(retryAfterSeconds: number) {
   const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
   return fail("RATE_LIMITED", `Bạn thao tác quá nhiều lần. Vui lòng thử lại sau khoảng ${minutes} phút.`);
+}
+
+function leakedPassword() {
+  return fail("VALIDATION_ERROR", "Mật khẩu này không an toàn.", {
+    password: ["Mật khẩu này đã bị lộ trên mạng (ở trang web khác), hãy chọn mật khẩu khác"],
+  });
 }
 
 /** Demo only: choose a sample role. Refused outright when DATA_MODE is not "demo". */
@@ -95,6 +102,7 @@ export async function signUpAction(input: unknown): Promise<ActionResult<{ needs
   if (!supabase) return fail("NOT_CONFIGURED", "Hệ thống chưa kết nối Supabase Auth.");
 
   const { fullName, email, phone, password, accountType } = parsed.data;
+  if (await isLeakedPassword(password)) return leakedPassword();
   // The requested account type is stored as metadata; the DB trigger on auth.users decides which
   // role to grant (only OWNER or TENANT can be self-selected — never SUPER_ADMIN/MANAGER/STAFF).
   const { data, error } = await supabase.auth.signUp({
@@ -150,6 +158,7 @@ export async function resetPasswordAction(input: unknown): Promise<ActionResult<
   if (!data.user || jar.get(RECOVERY_COOKIE)?.value !== data.user.id) {
     return fail("UNAUTHENTICATED", "Liên kết đặt lại mật khẩu đã hết hạn. Hãy gửi liên kết mới.");
   }
+  if (await isLeakedPassword(parsed.data.password)) return leakedPassword();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
     if (error.code === "same_password") {

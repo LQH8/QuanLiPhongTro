@@ -174,7 +174,24 @@ describe("contracts of a renter (listTenantContracts)", () => {
   it("shows readings of a room only up to the month I left", async () => {
     const db = seed();
     db.tables.utility_readings = ["2026-07-01", "2026-08-01", "2026-09-01"].map((period, i) => ({ id: `u${i}`, room_id: "r-left", period, utility_type: "electricity", previous_value: 0, current_value: 1 }));
+    // a database without my_utility_readings (20270108000100)
+    db.rpcHandlers.my_utility_readings = () => ({ error: { code: "PGRST202", message: "function not found" } });
     const list = await createSupabaseDataSource(db.client()).listTenantUtilityReadings("u-1");
     expect(list.map((r) => r.period)).toEqual(["2026-08-01", "2026-07-01"]);
+  });
+
+  it("takes the renter's own share from the database, not the whole-month row", async () => {
+    const db = seed();
+    const row = { id: "u1", room_id: "r-left", period: "2026-08-01", utility_type: "electricity", previous_value: 100, current_value: 300, meter_reset: false };
+    db.tables.utility_readings = [row];
+    db.rpcHandlers.my_utility_readings = () => ({ data: [{ ...row, current_value: "180" }] });
+    const [r] = await createSupabaseDataSource(db.client()).listTenantUtilityReadings("u-1");
+    expect([r!.previous_value, r!.current_value]).toEqual([100, 180]);
+  });
+
+  it("reports a failing database instead of falling back to whole months", async () => {
+    const db = seed();
+    db.rpcHandlers.my_utility_readings = () => ({ error: { code: "57014", message: "timeout" } });
+    await expect(createSupabaseDataSource(db.client()).listTenantUtilityReadings("u-1")).rejects.toThrow();
   });
 });

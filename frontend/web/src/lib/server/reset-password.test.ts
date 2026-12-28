@@ -34,6 +34,9 @@ vi.mock("@/lib/observability/rate-limit", () => ({ RATE_LIMITS: {}, hashKey: () 
 vi.mock("@/lib/observability/request-context", () => ({ getClientIp: async () => "ip" }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { warn: vi.fn() } }));
 
+const leaked = vi.fn<(password: string) => Promise<boolean>>(async () => false);
+vi.mock("./leaked-password", () => ({ isLeakedPassword: (p: string) => leaked(p) }));
+
 import { GET } from "@/app/auth/confirm/route";
 import { RECOVERY_COOKIE } from "@/lib/auth/recovery";
 import { forgotPasswordAction, resetPasswordAction } from "./auth-actions";
@@ -51,6 +54,15 @@ beforeEach(() => {
 });
 
 describe("forgot password, end to end", () => {
+  it("refuses a password found in known leaks and keeps the link usable", async () => {
+    jar.set(RECOVERY_COOKIE, "u1");
+    leaked.mockResolvedValueOnce(true);
+    const r = await resetPasswordAction(good);
+    expect(r).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR", fieldErrors: { password: [expect.stringContaining("đã bị lộ")] } } });
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(jar.has(RECOVERY_COOKIE)).toBe(true);
+  });
+
   it("the email link points at the public site's /auth/confirm, not at the host that asked", async () => {
     expect((await forgotPasswordAction({ email: "a@b.vn" })).ok).toBe(true);
     expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("a@b.vn", { redirectTo: "https://homi.example/auth/confirm" });

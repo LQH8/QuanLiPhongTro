@@ -88,13 +88,13 @@ export async function runReviewFixChecks(t) {
         `insert into public.utility_readings (owner_id, room_id, utility_type, period, previous_value, current_value, recorded_by)
          values ($1, $2, 'electricity', $3::date, $4, $5, $1)`, [owner, room, `2026-${String(m).padStart(2, "0")}-01`, m * 100, m * 100 + 100]);
     }
-    const months = () => one(`select string_agg(to_char(period, 'MM'), ',' order by period) from public.utility_readings where room_id = $1`, [room]);
+    const months = (from = "utility_readings") => one(`select string_agg(to_char(period, 'MM'), ',' order by period) from public.${from} where room_id = $1`, [room]);
     await asUser(newRenter);
-    assertEq(await months(), "08,09,10", "new renter");
+    assertEq(await months("my_utility_readings()"), "08,09,10", "new renter");
     await asUser(owner);
     assertEq(await months(), "01,02,03,04,05,06,07,08,09,10", "owner still sees all");
     await asUser(oldRenter);
-    assertEq(await months(), "01,02,03,04,05,06", "a renter who left keeps their own months only (20261231000200)");
+    assertEq(await months("my_utility_readings()"), "01,02,03,04,05,06", "a renter who left keeps their own months only (20261231000200)");
     await asUser(U.ownerB);
     assertEq(await months(), null, "another owner");
   });

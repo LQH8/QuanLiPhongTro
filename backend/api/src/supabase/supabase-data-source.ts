@@ -430,6 +430,25 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     return { tenants, contracts, leftAt };
   }
   const livesIn = (c: RentalContract, leftAt: MyContracts["leftAt"]) => c.status === "active" && !leftAt.get(c.id);
+  /**
+   * The renter's own readings, newest first. In the month of a move the database cuts the row to this renter's share
+   * (my_utility_readings, 20270108000100); before that migration: whole months of their stay, straight from the table.
+   */
+  async function myReadings({ contracts, leftAt }: MyContracts): Promise<UtilityReading[]> {
+    if (contracts.length === 0) return [];
+    const rows = await manyAll<UtilityReading>(() => db.rpc("my_utility_readings").order("id"), "chỉ số").catch((e: unknown) => {
+      if (!(e instanceof DataSourceError && isSchemaMissing((e.cause ?? { code: e.code }) as { code?: string }))) throw e;
+      return manyAllIn<UtilityReading>(
+        contracts.map((c) => c.room_id),
+        (chunk) => db.from("utility_readings").select("*").in("room_id", chunk).order("id"),
+        "chỉ số",
+      );
+    });
+    return rows
+      .filter((r) => contracts.some((c) => c.room_id === r.room_id && r.period >= monthOf(c.start_date) && (livesIn(c, leftAt) || r.period <= (leftAt.get(c.id) ?? c.end_date))))
+      .map(normReading)
+      .sort((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
+  }
   type RoomNames = { room_id: string; room_code: string; property_name: string; building_name: string; floor_name: string | null };
   /** Names of rooms on ended contracts: their live rows are closed to a former renter (20261231000200; without it → blank). */
   async function myRoomNames(): Promise<Map<string, RoomNames>> {
@@ -1064,12 +1083,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
       ]);
       const latestReadings: TenantHome["latestReadings"] = {};
       if (active) {
-        const readings = (
-          await many<UtilityReading>(
-            db.from("utility_readings").select("*").eq("room_id", active.room_id).gte("period", monthOf(active.start_date)).order("period", { ascending: false }).limit(4),
-            "chỉ số",
-          )
-        ).map(normReading);
+        const readings = (await myReadings(mine)).filter((r) => r.room_id === active.room_id && r.period >= monthOf(active.start_date));
         const e = readings.find((r) => r.utility_type === "electricity");
         const w = readings.find((r) => r.utility_type === "water");
         if (e) latestReadings.electricity = e;
@@ -1143,18 +1157,7 @@ export function createSupabaseDataSource(client: SupabaseClient): SmartHostDataS
     },
 
     async listTenantUtilityReadings(userId) {
-      const { contracts, leftAt } = await myContracts(userId);
-      if (contracts.length === 0) return [];
-      const rows = await manyAllIn<UtilityReading>(
-        contracts.map((c) => c.room_id),
-        (chunk) => db.from("utility_readings").select("*").in("room_id", chunk).order("id"),
-        "chỉ số",
-      );
-      // RLS already limits this to the renter's own stay (20261230000100); same rule here for a database without it
-      return rows
-        .filter((r) => contracts.some((c) => c.room_id === r.room_id && r.period >= monthOf(c.start_date) && (livesIn(c, leftAt) || r.period <= (leftAt.get(c.id) ?? c.end_date))))
-        .map(normReading)
-        .sort((a, b) => b.period.localeCompare(a.period) || a.id.localeCompare(b.id));
+      return myReadings(await myContracts(userId));
     },
 
     async listTenantMaintenance(userId) {
