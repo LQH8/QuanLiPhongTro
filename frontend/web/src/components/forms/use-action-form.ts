@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { toast } from "sonner";
 import type { ActionResult } from "@smarthost/types";
+import { safeAction } from "@/lib/safe-action";
 
 /** Show an ActionResult to the user. Demo / not-configured results are warnings, not crashes. */
 export function toastResult<T>(result: ActionResult<T>, successMessage: string): boolean {
@@ -26,7 +27,7 @@ export function toastResult<T>(result: ActionResult<T>, successMessage: string):
 export function useActionForm<TInput extends FieldValues, TData>(
   schema: z.ZodType<unknown, TInput>,
   action: (input: TInput) => Promise<ActionResult<TData>>,
-  options: { defaultValues?: DefaultValues<TInput>; successMessage: string; onSuccess?: (data: TData) => void },
+  options: { defaultValues?: DefaultValues<TInput>; successMessage: string | ((data: TData) => string); onSuccess?: (data: TData) => void },
 ) {
   const form = useForm<TInput>({
     resolver: zodResolver(schema as never, undefined, { raw: true }) as unknown as Resolver<TInput>,
@@ -42,13 +43,15 @@ export function useActionForm<TInput extends FieldValues, TData>(
     (values) =>
       new Promise<void>((resolve) => {
         startTransition(async () => {
-          const result = await action(values);
+          const result = await safeAction(action(values));
           if (!result.ok && result.error.fieldErrors) {
             for (const [field, messages] of Object.entries(result.error.fieldErrors)) {
               if (messages[0]) form.setError(field as Path<TInput>, { message: messages[0] });
             }
           }
-          if (toastResult(result, options.successMessage) && result.ok) options.onSuccess?.(result.data);
+          const { successMessage } = options;
+          const message = typeof successMessage === "string" ? successMessage : result.ok ? successMessage(result.data) : "";
+          if (toastResult(result, message) && result.ok) options.onSuccess?.(result.data);
           resolve();
         });
       }),
@@ -62,6 +65,17 @@ export function useActionForm<TInput extends FieldValues, TData>(
   };
 
   return { form, onSubmit, pending, errorOf };
+}
+
+/**
+ * Edit actions take `{ <id>, data }` and the server reports field errors as "data.<field>". Strip the prefix so the
+ * errors land on the form's own fields (the form edits `data` only).
+ */
+export function unwrapDataErrors<T>(result: ActionResult<T>): ActionResult<T> {
+  if (result.ok || !result.error.fieldErrors) return result;
+  const fieldErrors: Record<string, string[]> = {};
+  for (const [key, messages] of Object.entries(result.error.fieldErrors)) fieldErrors[key.startsWith("data.") ? key.slice(5) : key] = messages;
+  return { ok: false, error: { ...result.error, fieldErrors } };
 }
 
 /** Optional-number register options: "" → null. */

@@ -1,24 +1,89 @@
-import { palette, radius, semanticColors, spacing, typography } from "@smarthost/config";
+import { brand, palette, radius, semanticColors, spacing, typography } from "@smarthost/config";
 import type { StatusTone } from "@smarthost/shared";
-import { StyleSheet, useColorScheme } from "react-native";
+import { Platform, StyleSheet, useColorScheme } from "react-native";
 import { fonts } from "./fonts";
 
 export { fonts, fontFiles } from "./fonts";
 
 export type ColorScheme = "light" | "dark";
 /**
- * Semantic roles from packages/config design-tokens.ts, plus three plate-world roles derived from the same scales:
- * `rule` (plate outline / table rules), `accentPressed`, `surfacePressed`. Screens and components use ONLY these colors.
+ * Semantic roles from packages/config design-tokens.ts, plus app-world roles derived from the same scales:
+ * `rule` (outlines / table rules), `accentPressed`, `surfacePressed`, the hero surface (teal card with the roof/window
+ * pattern), `shadow` (tinted, never black) and the 5 confetti hues. Screens and components use ONLY these colors.
  */
-export type ThemeColors = { [K in keyof (typeof semanticColors)["light"]]: string } & {
+type WorldRoles = {
   rule: string;
   accentPressed: string;
   surfacePressed: string;
+  /** hero card ground (solid deep teal — no gradient dependency on mobile) */
+  hero: string;
+  /** hero pattern strokes (roofs + windows), drawn at low opacity */
+  heroPattern: string;
+  heroForeground: string;
+  /** secondary text on the hero (AA on `hero`) */
+  heroMuted: string;
+  /** big buttons on the hero: white fill, deep teal label */
+  heroButton: string;
+  heroButtonForeground: string;
+  /** splash / onboarding ground */
+  splash: string;
+  shadow: string;
+  /** floating scan button */
+  scanFab: string;
+  scanFabForeground: string;
+  /** scrim behind sheets / camera overlay corners */
+  scrim: string;
+  confetti1: string;
+  confetti2: string;
+  confetti3: string;
+  confetti4: string;
+  confetti5: string;
 };
+export type ThemeColors = { [K in keyof (typeof semanticColors)["light"]]: string } & WorldRoles;
 
-const worldRoles: Record<ColorScheme, { rule: string; accentPressed: string; surfacePressed: string }> = {
-  light: { rule: palette.gray[300], accentPressed: palette.royal[700], surfacePressed: palette.gray[100] },
-  dark: { rule: palette.gray[700], accentPressed: palette.royal[600], surfacePressed: palette.navy[800] },
+const confetti = {
+  confetti1: palette.teal[400],
+  confetti2: palette.coral[500],
+  confetti3: palette.amber[400],
+  confetti4: palette.sky[400],
+  confetti5: palette.emerald[400],
+} as const;
+
+const worldRoles: Record<ColorScheme, WorldRoles> = {
+  light: {
+    rule: palette.gray[300],
+    accentPressed: palette.teal[800],
+    surfacePressed: palette.gray[100],
+    hero: palette.teal[700],
+    heroPattern: palette.teal[300],
+    heroForeground: palette.white,
+    heroMuted: palette.teal[100],
+    heroButton: palette.white,
+    heroButtonForeground: palette.teal[800],
+    splash: palette.ink[800],
+    shadow: palette.ink[800],
+    scanFab: palette.teal[700],
+    scanFabForeground: palette.white,
+    scrim: "rgba(6, 30, 28, 0.55)",
+    ...confetti,
+  },
+  dark: {
+    rule: palette.gray[700],
+    accentPressed: palette.teal[600],
+    surfacePressed: "#16282B",
+    hero: palette.teal[800],
+    heroPattern: palette.teal[400],
+    heroForeground: palette.white,
+    heroMuted: palette.teal[100],
+    heroButton: palette.teal[300],
+    heroButtonForeground: "#04201D",
+    splash: palette.ink[900],
+    shadow: "#000000",
+    scanFab: palette.teal[500],
+    scanFabForeground: "#04201D",
+    scrim: "rgba(0, 0, 0, 0.6)",
+    ...confetti,
+  },
 };
 
 /**
@@ -28,7 +93,7 @@ const worldRoles: Record<ColorScheme, { rule: string; accentPressed: string; sur
  */
 export const fixedColors = {
   qrBackground: palette.white,
-  qrForeground: palette.gray[900],
+  qrForeground: brand.qrInk, // pure black on white, same as the web VietQR
   mediaBackdrop: palette.gray[900],
   onMedia: palette.white,
 } as const;
@@ -46,6 +111,18 @@ export const plate = {
   padding: 16,
   hairline: StyleSheet.hairlineWidth,
 } as const;
+
+/** Soft, tinted elevation (shadow colour = deep pine, never pure black in light mode). */
+export function elevation(colors: ThemeColors, level: 1 | 2 | 3 = 1) {
+  const map = { 1: [0.06, 10, 2, 1], 2: [0.1, 18, 6, 4], 3: [0.18, 24, 10, 8] } as const;
+  const [opacity, r, y, android] = map[level];
+  return Platform.OS === "android"
+    ? { elevation: android, shadowColor: colors.shadow }
+    : { shadowColor: colors.shadow, shadowOpacity: opacity, shadowRadius: r, shadowOffset: { width: 0, height: y } };
+}
+
+/** Category hues (one meaning each, same as web): electricity coral, water sky. */
+export const UTILITY_TONE = { electricity: "coral", water: "sky" } as const;
 
 export const theme = { radius, spacing, typography, fonts, fixedColors, plate } as const;
 

@@ -1,4 +1,4 @@
-# UI AUDIT — SmartHost AI (Website)
+# UI AUDIT — Homi (Website)
 
 > Lượt 1 · 2026-12-08 · Công cụ: skill `impeccable` (audit) + detector chạy trên **trang đã render** qua Chrome DevTools (đăng nhập
 > demo từng vai trò), Playwright chụp 1280/768/390 px, review trực quan. Phạm vi: 19 trang đại diện (công khai, chủ nhà,

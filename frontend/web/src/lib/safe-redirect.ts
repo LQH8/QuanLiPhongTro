@@ -6,7 +6,9 @@
  * same one the browser and Next's router use — so tricks like `/\evil.example`, `/<TAB>/evil.example`,
  * `//evil.example`, `javascript:` or encoded variants cannot resolve to another origin.
  */
-export const SAFE_REDIRECT_PREFIXES = ["/dashboard", "/portal", "/admin", "/onboarding"] as const;
+// "/invitations": invitees sign in (or confirm a new account) and come back to accept — the page itself re-checks the
+// session and only lists invitations addressed to the caller's confirmed email.
+export const SAFE_REDIRECT_PREFIXES = ["/dashboard", "/portal", "/admin", "/onboarding", "/invitations"] as const;
 
 const CONTROL_CHARS = /[\u0000-\u001F\u007F\\]/;
 

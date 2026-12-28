@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { mutations } from "@smarthost/api-client";
 import type { MaintenanceRequestInput } from "@smarthost/schemas";
+import { MAINTENANCE_PHOTO_BUCKET, maintenancePhotoPath } from "@smarthost/shared";
 import type { ActionResult } from "@smarthost/types";
 import { isDemoMode } from "@/lib/env";
 import { demoReadOnly } from "@/lib/result";
-import { MAINTENANCE_PHOTO_BUCKET } from "@/lib/storage-keys";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -23,7 +23,7 @@ async function uploadPhotos(ownerId: string, roomId: string, photos: LocalPhoto[
   const paths: string[] = [];
   for (const photo of photos) {
     const ext = photo.mimeType === "image/png" ? "png" : photo.mimeType === "image/webp" ? "webp" : "jpg";
-    const path = `${ownerId}/${roomId}/${randomId()}.${ext}`;
+    const path = maintenancePhotoPath(ownerId, roomId, randomId(), ext);
     const body = await (await fetch(photo.uri)).arrayBuffer();
     const { error } = await supabase.storage.from(MAINTENANCE_PHOTO_BUCKET).upload(path, body, { contentType: photo.mimeType, upsert: false });
     if (error) throw new Error("UPLOAD_FAILED");

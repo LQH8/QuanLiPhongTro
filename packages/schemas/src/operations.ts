@@ -13,19 +13,30 @@ export type MaintenanceRequestInput = z.input<typeof maintenanceRequestInputSche
 
 export const maintenanceUpdateSchema = z.object({
   requestId: uuidSchema,
-  status: z.enum(["assigned", "in_progress", "resolved", "closed", "cancelled"]),
+  /** Every field is optional: only what is sent is changed (absent = keep the stored value). */
+  status: z.enum(["assigned", "in_progress", "resolved", "closed", "cancelled"]).optional(),
   assignedEmployeeId: uuidSchema.nullable().optional(),
   costAmount: amountSchema.nullable().optional(),
-  note: optionalText(1000),
+  /** null clears the note */
+  note: z.string().trim().max(1000, "Ghi chú tối đa 1000 ký tự").nullable().optional(),
 });
 
-export const employeeInviteSchema = z.object({
+const employeeFields = z.object({
   fullName: nonEmpty("Họ tên", 120),
-  email: emailSchema,
   phone: vnPhoneSchema.optional(),
   role: z.enum(["MANAGER", "STAFF"]),
-  propertyIds: z.array(uuidSchema).min(1, "Chọn ít nhất một khu trọ"),
+  /** STAFF only sees these properties; a MANAGER works on all of them, so the list may be empty */
+  propertyIds: z.array(uuidSchema),
 });
+const staffNeedsProperty = (v: { role: string; propertyIds: string[] }) => v.role === "MANAGER" || v.propertyIds.length > 0;
+const NEEDS_PROPERTY = { path: ["propertyIds"], message: "Chọn ít nhất một khu trọ" };
+
+export const employeeInviteSchema = employeeFields.extend({ email: emailSchema }).refine(staffNeedsProperty, NEEDS_PROPERTY);
+export const employeeUpdateSchema = employeeFields.extend({ employeeId: uuidSchema }).refine(staffNeedsProperty, NEEDS_PROPERTY);
+export type EmployeeUpdateInput = z.input<typeof employeeUpdateSchema>;
+export const employeeIdSchema = z.object({ employeeId: uuidSchema });
+export const invitedEmailSchema = z.object({ employeeId: uuidSchema, email: emailSchema });
+export type InvitedEmailInput = z.input<typeof invitedEmailSchema>;
 export type EmployeeInviteInput = z.input<typeof employeeInviteSchema>;
 
 export const ownerVerificationSchema = z.object({

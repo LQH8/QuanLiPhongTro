@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useMotionValueEvent, useScroll } from "motion/react";
 import { cn } from "@/lib/utils";
+import { ROOM_KIND, type RoomKindMeta } from "@/components/owner/room-kind";
 import { useReducedMotionPreference } from "./use-media-query";
 
 /* ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -101,13 +102,19 @@ export function OccupancyBuilding({ className }: { className?: string }) {
 /* ── Mini room map ──────────────────────────────────────────────────────────────────────────────────────── */
 type Kind = "vacant" | "rented" | "debt";
 const NEXT: Record<Kind, Kind> = { vacant: "rented", rented: "debt", debt: "vacant" };
-// Same colours + words as the owner's real "Sơ đồ phòng" (components/owner/room-map.tsx).
-const KIND: Record<Kind, { label: string; layer: string; text: string; dot: string }> = {
-  vacant: { label: "Trống", layer: "border-secondary/30 bg-secondary-soft", text: "text-secondary-hover", dot: "bg-secondary" },
-  rented: { label: "Đang thuê", layer: "border-success/35 bg-success-soft", text: "text-success-strong", dot: "bg-success" },
-  debt: { label: "Còn nợ", layer: "border-danger/35 bg-danger-soft", text: "text-danger-strong", dot: "bg-danger" },
+// Same colours + words as the owner's real "Sơ đồ phòng": one source, components/owner/room-kind.ts.
+const textOf = (tile: string) => tile.split(" ").filter((c) => c.startsWith("text-")).join(" ");
+const KIND: Record<Kind, { label: string; layer: string; text: string; dot: string; icon?: RoomKindMeta["icon"] }> = {
+  vacant: { label: ROOM_KIND.vacant.label, layer: ROOM_KIND.vacant.tile, text: textOf(ROOM_KIND.vacant.tile), dot: ROOM_KIND.vacant.dot },
+  rented: { label: ROOM_KIND.rented.label, layer: ROOM_KIND.rented.tile, text: textOf(ROOM_KIND.rented.tile), dot: ROOM_KIND.rented.dot },
+  debt: { label: ROOM_KIND.debt.label, layer: ROOM_KIND.debt.tile, text: textOf(ROOM_KIND.debt.tile), dot: ROOM_KIND.debt.dot, icon: ROOM_KIND.debt.icon },
 };
 const KINDS = Object.keys(KIND) as Kind[];
+
+function KindIcon({ kind }: { kind: Kind }) {
+  const Icon = KIND[kind].icon;
+  return Icon ? <Icon className="size-3.5 shrink-0" /> : null;
+}
 const START: Array<[string, Kind]> = [
   ["101", "rented"],
   ["102", "vacant"],
@@ -161,7 +168,8 @@ export function MiniRoomMap({ className }: { className?: string }) {
               <span aria-hidden className={cn("text-[15px] font-bold leading-tight", KIND[k].text)}>
                 {code}
               </span>
-              <span key={k} aria-hidden className={cn("animate-fade-in text-[13px] font-medium leading-tight", KIND[k].text)}>
+              <span key={k} aria-hidden className={cn("inline-flex animate-fade-in items-center gap-1 text-[13px] font-medium leading-tight", KIND[k].text)}>
+                <KindIcon kind={k} />
                 {KIND[k].label}
               </span>
             </button>

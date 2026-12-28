@@ -33,8 +33,10 @@ export function trackErrors(page: Page): string[] {
 
 /** Page rendered real content — not the route error boundary or 404. */
 export async function expectHealthyPage(page: Page) {
-  await expect(page.locator("main h1").first()).toBeVisible();
-  await expect(page.getByText(/Đã có lỗi xảy ra|Không tải được dữ liệu|This page could not be found/)).toHaveCount(0);
+  // Next 16 keeps recently visited routes mounted but hidden (<Activity>), so only the visible page counts
+  // generous timeout: the full suite runs 8 workers against one local server
+  await expect(page.locator("main h1").filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Đã có lỗi xảy ra|Không tải được dữ liệu|This page could not be found/).filter({ visible: true })).toHaveCount(0);
 }
 
 /** Opens the phone "Thêm" sheet. On desktop the sidebar already lists every section, so there is nothing to open. */
@@ -45,6 +47,8 @@ export async function openMoreMenu(page: Page) {
 
 /** Click a section in the app navigation: primary links directly, the rest through "Thêm". */
 export async function clickNav(page: Page, label: string) {
+  // the "Thêm" sheet of the previous step may still be sliding out, with its links in it
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const direct = page.getByRole("navigation").getByRole("link", { name: label, exact: true }).filter({ visible: true });
   if (await direct.count()) {
     await direct.first().click();

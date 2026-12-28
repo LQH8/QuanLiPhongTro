@@ -1,4 +1,4 @@
-# PRODUCTION MONITORING — SmartHost AI
+# PRODUCTION MONITORING — Homi
 
 > Phiên bản 1.0 · 2026-12-08 · Trạng thái: **thiết kế + điểm đo đã có trong code**; dashboard/cảnh báo trên Vercel/Supabase
 > **chưa cấu hình** (chưa có môi trường). Tên menu/tính năng của Vercel và Supabase: xác minh với tài liệu chính thức.
@@ -73,7 +73,7 @@ select count(*), max(now() - created_at) as oldest from public.notifications whe
 ## 4. Tác vụ bảo trì định kỳ
 | Tác vụ | Lịch | Cách chạy |
 |---|---|---|
-| `mark_overdue_invoices()` | hằng ngày 00:15 giờ VN | `GET /api/cron/mark-overdue` (Vercel Cron, `CRON_SECRET`) |
+| `activate_started_contracts()`, `purge_old_viewing_requests()` rồi `mark_overdue_invoices()` | hằng ngày 00:15 giờ VN (`frontend/web/vercel.json`: `15 17 * * *` UTC) | `GET /api/cron/mark-overdue` (Vercel Cron, `CRON_SECRET`); mỗi bước ghi một dòng `cron_runs` (`activate-contracts`, `purge-viewing-requests`, `mark-overdue`) |
 | `private.purge_telemetry(30)` | hằng ngày | pg_cron hoặc route cron mới (chưa tạo — task OPS-001) |
 | `private.purge_rate_limit_counters()` | mỗi giờ | pg_cron (chưa cấu hình — task OPS-001) |
 | Kiểm tra `pg_stat_statements` top 15 | hằng tuần | thủ công, ghi vào biên bản |

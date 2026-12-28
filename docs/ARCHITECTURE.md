@@ -1,4 +1,4 @@
-# ARCHITECTURE — SmartHost AI
+# ARCHITECTURE — Homi
 
 > Phiên bản 2.0 · 2026-12-07 · Quyết định kiến trúc chính thức. Thay đổi phải kèm ADR trong `docs/adr/`.
 
@@ -83,7 +83,7 @@ Next.js biên dịch qua `transpilePackages`, Metro bundle trực tiếp.
 | Route | Đối tượng | Nội dung |
 |---|---|---|
 | `/` | Khách | Landing: hero, tính năng, lợi ích, quy trình, bảng giá, FAQ, liên hệ |
-| `/login`, `/register`, `/forgot-password` | Khách | Supabase Auth (hoặc chọn vai trò ở chế độ demo) |
+| `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/confirm` | Khách | Supabase Auth (hoặc chọn vai trò ở chế độ demo) |
 | `/dashboard` + `/properties`, `/buildings`, `/rooms`, `/rooms/[id]`, `/tenants`, `/contracts`, `/utilities`, `/invoices`, `/invoices/[id]`, `/payments`, `/maintenance`, `/employees`, `/reports`, `/ai`, `/subscription`, `/settings` | OWNER / MANAGER / STAFF | Owner Dashboard (menu ẩn theo quyền) |
 | `/portal` + `/room`, `/contract`, `/invoices`, `/invoices/[id]`, `/payments`, `/utilities`, `/maintenance`, `/notifications`, `/profile` | TENANT | Tenant Portal |
 | `/admin` + `/accounts`, `/owners`, `/verifications`, `/plans`, `/transactions`, `/reports`, `/audit-logs`, `/settings` | SUPER_ADMIN | Admin Portal |

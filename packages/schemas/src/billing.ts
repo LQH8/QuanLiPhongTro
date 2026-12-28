@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EXPENSE_CATEGORIES } from "@smarthost/types";
 import { amountSchema, isoDateSchema, nonEmpty, optionalText, periodSchema, positiveAmountSchema, uuidSchema } from "./common";
 
 export const utilityReadingInputSchema = z
@@ -39,17 +40,69 @@ export const serviceInputSchema = z.object({
   unitPriceAmount: amountSchema,
 });
 
+/** Approve staff readings. `seenAt` = newest updated_at on the approver's screen: a value changed since then is left out. */
+export const confirmReadingsSchema = z.object({
+  readingIds: z.array(uuidSchema).min(1).max(500),
+  seenAt: z.string().datetime({ offset: true }),
+});
+
 export const generateInvoicesSchema = z.object({
   period: periodSchema,
   propertyId: uuidSchema.optional(),
+  /** only this contract (final invoice on move-out) */
+  contractId: uuidSchema.optional(),
+  /** false (default): a room whose meter has no reading for the period is left out and reported, not billed without it */
+  includeMissingReadings: z.boolean().optional(),
 });
 
 export const issueInvoiceSchema = z.object({ invoiceId: uuidSchema, dueDate: isoDateSchema });
+/** Issue many drafts at once; each due date comes from its own contract. */
+export const issueInvoicesSchema = z.object({ invoiceIds: z.array(uuidSchema).min(1).max(200) });
+/** Lines a person adds to a draft; rent, meters and services stay as generated. Totals are recomputed in the database. */
+const extraChargesSchema = z
+  .array(z.object({ description: nonEmpty("Nội dung khoản thu", 255), amount: positiveAmountSchema.refine((v) => v <= 1_000_000_000, "Số tiền quá lớn") }))
+  .max(10, "Tối đa 10 khoản thu thêm");
+
+export const draftInvoiceEditSchema = z.object({
+  invoiceId: uuidSchema,
+  extras: extraChargesSchema,
+  discountAmount: amountSchema.default(0),
+  discountReason: optionalText(255),
+});
+export type DraftInvoiceEditInput = z.input<typeof draftInvoiceEditSchema>;
+
+export const moveOutExtraSchema = z.object({ contractId: uuidSchema, period: periodSchema });
+/** Money that came up after the month's invoice was sent. `includeMeters`: electricity / water used until the move-out day. */
+export const supplementaryInvoiceSchema = z
+  .object({ contractId: uuidSchema, period: periodSchema, extras: extraChargesSchema.default([]), includeMeters: z.boolean().default(false) })
+  .refine((v) => v.includeMeters || v.extras.length > 0, { path: ["extras"], message: "Thêm ít nhất một khoản thu" });
+export type SupplementaryInvoiceInput = z.input<typeof supplementaryInvoiceSchema>;
+
+export const expenseInputSchema = z.object({
+  /** made by the form: a double submit records the cost once */
+  id: uuidSchema,
+  propertyId: uuidSchema.nullable(),
+  category: z.enum(EXPENSE_CATEGORIES),
+  amount: positiveAmountSchema.refine((v) => v <= 100_000_000_000, "Số tiền quá lớn"),
+  // compared with today in Vietnam
+  spentOn: isoDateSchema.refine((d) => d <= new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10), "Ngày chi không được sau hôm nay"),
+  note: optionalText(300),
+});
+export type ExpenseInput = z.input<typeof expenseInputSchema>;
+export const voidExpenseSchema = z.object({ expenseId: uuidSchema, reason: nonEmpty("Lý do xóa", 500) });
+
+export const planChangeSchema = z.object({ planCode: z.string().trim().min(1).max(50) });
+
 export const voidInvoiceSchema = z.object({ invoiceId: uuidSchema, reason: nonEmpty("Lý do hủy", 500) });
+
+/** Reversal = a compensating entry via reverse_payment(); the payment row is never deleted. */
+export const reversePaymentSchema = z.object({ paymentId: uuidSchema, reason: nonEmpty("Lý do đảo", 500) });
 
 export const cashPaymentSchema = z.object({
   invoiceId: uuidSchema,
   amount: positiveAmountSchema,
+  /** typed by a person: a transfer recorded here is never shown as matched by the bank */
+  method: z.enum(["cash", "bank_transfer"]).default("cash"),
   paidAt: z.string().datetime({ offset: true }),
   notes: optionalText(500),
   /** Client-generated UUID so a double-submit cannot record the payment twice. */

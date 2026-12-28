@@ -1,9 +1,9 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- SmartHost AI — LOCAL DEVELOPMENT SEED ONLY
+-- Homi — LOCAL DEVELOPMENT SEED ONLY
 -- Runs on `supabase db reset` (local stack / preview branches). NEVER run against production.
 -- Reference data that every environment needs (subscription plans) lives in migration 1100, not here.
 --
--- Dev logins (password for all: SmartHost@123):
+-- Dev logins (password for all: Homi@123):
 --   chunha.dev@smarthost.local     OWNER
 --   nguoithue.dev@smarthost.local  TENANT (linked to room A101)
 -- The auth.users / auth.identities column set follows current GoTrue — xác minh với phiên bản Supabase CLI.
@@ -32,10 +32,10 @@ begin
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at
   ) values
     (v_owner, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-     'chunha.dev@smarthost.local', extensions.crypt('SmartHost@123', extensions.gen_salt('bf')), now(),
+     'chunha.dev@smarthost.local', extensions.crypt('Homi@123', extensions.gen_salt('bf')), now(),
      '{"provider":"email","providers":["email"]}', '{"full_name":"Chủ nhà (dev)","account_type":"OWNER"}', now(), now()),
     (v_renter, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-     'nguoithue.dev@smarthost.local', extensions.crypt('SmartHost@123', extensions.gen_salt('bf')), now(),
+     'nguoithue.dev@smarthost.local', extensions.crypt('Homi@123', extensions.gen_salt('bf')), now(),
      '{"provider":"email","providers":["email"]}', '{"full_name":"Người thuê (dev)","account_type":"TENANT"}', now(), now());
 
   insert into auth.identities (id, user_id, provider_id, provider, identity_data, created_at, updated_at, last_sign_in_at)
@@ -90,7 +90,8 @@ begin
     jsonb_build_object('item_type', 'water', 'description', 'Tiền nước (300 → 306)', 'quantity', 6, 'unit_price_amount', 25000, 'amount', 150000),
     jsonb_build_object('item_type', 'service', 'description', 'Wi-Fi', 'quantity', 1, 'unit_price_amount', 100000, 'amount', 100000)
   ));
-  perform public.issue_invoice((v_invoice ->> 'invoice_id')::uuid, (v_period + interval '9 days')::date);
+  -- due date never in the past (issue_invoice rejects it): day 10 of the month, or 5 days from today after that
+  perform public.issue_invoice((v_invoice ->> 'invoice_id')::uuid, greatest((v_period + interval '9 days')::date, current_date + 5));
 
   perform set_config('request.jwt.claims', '', true);
 end;

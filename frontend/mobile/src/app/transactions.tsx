@@ -14,7 +14,7 @@ export default function Transactions() {
     <Screen refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
       <QueryView query={query}>
         {(payments) => {
-          if (payments.length === 0) return <EmptyState title="Chưa có giao dịch" />;
+          if (payments.length === 0) return <EmptyState title="Chưa có giao dịch" description="Khi bạn chuyển khoản theo mã QR, giao dịch sẽ hiện ở đây." />;
           // matched by the bank webhook (not a manual entry) and still confirmed
           const matched = payments.filter((p) => p.status === "confirmed" && p.webhook_event_id != null);
           const latest = matched.reduce<(typeof matched)[number] | null>((a, b) => (!a || b.paid_at > a.paid_at ? b : a), null);
@@ -44,18 +44,17 @@ export default function Transactions() {
                       </AppText>
                       {reversed ? (
                         <AppText variant="caption" tone="danger">
-                          Đã hoàn
+                          ↩ Đã đảo giao dịch (hoàn)
                         </AppText>
                       ) : isLatest ? (
                         <VerifiedBadge
-                          text={`Đã thu · khớp ngân hàng ${timeFormatter.format(new Date(p.paid_at))}`}
+                          tone="info"
+                          text={`Đã xác minh ngân hàng · ${timeFormatter.format(new Date(p.paid_at))}`}
                           accessibilityLabel={`Đã thu, khớp giao dịch ngân hàng lúc ${formatDateTime(p.paid_at)}`}
                           style={{ marginTop: 4 }}
                         />
                       ) : bankMatched ? (
-                        <AppText variant="caption" tone="success">
-                          Khớp ngân hàng
-                        </AppText>
+                        <VerifiedBadge tone="info" text="Đã xác minh ngân hàng" shine={false} style={{ marginTop: 4 }} />
                       ) : (
                         <AppText variant="caption" tone="muted">
                           {PAYMENT_METHOD_LABEL[p.method]}

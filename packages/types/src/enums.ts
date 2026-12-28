@@ -43,6 +43,21 @@ export type ReadingSource = (typeof READING_SOURCES)[number];
 export const SERVICE_PRICING_TYPES = ["fixed", "per_person", "metered"] as const;
 export type ServicePricingType = (typeof SERVICE_PRICING_TYPES)[number];
 
+/** Thiết bị bàn giao (room_assets) — tình trạng khi bàn giao / kiểm tra, dùng để đối chiếu lúc trả phòng. */
+export const ROOM_ASSET_CONDITIONS = ["good", "needs_maintenance", "broken"] as const;
+export type RoomAssetCondition = (typeof ROOM_ASSET_CONDITIONS)[number];
+
+/** Biên bản bàn giao (handover_reports). */
+export const HANDOVER_KINDS = ["move_in", "move_out"] as const;
+export type HandoverKind = (typeof HANDOVER_KINDS)[number];
+export const HANDOVER_STATUSES = ["draft", "completed"] as const;
+export type HandoverStatus = (typeof HANDOVER_STATUSES)[number];
+export const DEPOSIT_REFUND_METHODS = ["cash", "bank_transfer"] as const;
+export type DepositRefundMethod = (typeof DEPOSIT_REFUND_METHODS)[number];
+
+export const ROOM_ASSET_CATEGORIES = ["cooling", "water_heater", "furniture", "appliance", "kitchen", "electrical", "other"] as const;
+export type RoomAssetCategory = (typeof ROOM_ASSET_CATEGORIES)[number];
+
 export const INVOICE_STATUSES = [
   "draft",
   "issued",
@@ -52,6 +67,10 @@ export const INVOICE_STATUSES = [
   "void",
 ] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+/** `supplementary` = hóa đơn bổ sung sau khi hóa đơn tháng đã phát hành (20270104000100). */
+export const INVOICE_KINDS = ["monthly", "supplementary"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
 
 export const INVOICE_ITEM_TYPES = [
   "rent",
@@ -63,7 +82,8 @@ export const INVOICE_ITEM_TYPES = [
 ] as const;
 export type InvoiceItemType = (typeof INVOICE_ITEM_TYPES)[number];
 
-export const PAYMENT_METHODS = ["bank_transfer", "cash", "other"] as const;
+/** `deposit` = trừ vào tiền cọc khi quyết toán trả phòng — chỉ settle_deposit() tạo được. */
+export const PAYMENT_METHODS = ["bank_transfer", "cash", "other", "deposit"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_STATUSES = ["confirmed", "reversed"] as const;
@@ -78,6 +98,10 @@ export const WEBHOOK_MATCH_STATUSES = [
   "manual",
 ] as const;
 export type WebhookMatchStatus = (typeof WEBHOOK_MATCH_STATUSES)[number];
+
+/** Chi phí của chủ nhà (20270104000300). */
+export const EXPENSE_CATEGORIES = ["utilities", "internet", "repair", "cleaning", "salary", "lease", "tax", "other"] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export const MAINTENANCE_CATEGORIES = [
   "electric",
@@ -125,3 +149,36 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
 export const AI_MESSAGE_ROLES = ["user", "assistant", "tool"] as const;
 export type AiMessageRole = (typeof AI_MESSAGE_ROLES)[number];
+
+export const CONTRACT_REQUEST_TYPES = ["renewal", "move_out"] as const;
+export type ContractRequestType = (typeof CONTRACT_REQUEST_TYPES)[number];
+
+export const CONTRACT_REQUEST_STATUSES = ["pending", "accepted", "declined"] as const;
+export type ContractRequestStatus = (typeof CONTRACT_REQUEST_STATUSES)[number];
+
+export const CRON_RUN_STATUSES = ["running", "succeeded", "failed"] as const;
+export type CronRunStatus = (typeof CRON_RUN_STATUSES)[number];
+
+/** Văn bản pháp lý của một hợp đồng (20261228000100): bản hợp đồng, phụ lục gia hạn, thông báo chấm dứt. */
+export const CONTRACT_DOCUMENT_KINDS = ["contract", "renewal_annex", "termination_notice"] as const;
+export type ContractDocumentKind = (typeof CONTRACT_DOCUMENT_KINDS)[number];
+
+export const SIGNATURE_PARTIES = ["owner", "tenant"] as const;
+export type SignatureParty = (typeof SIGNATURE_PARTIES)[number];
+
+/** in_app = chủ/quản lý xác nhận bằng tài khoản; portal = người thuê chấp nhận trong cổng; paper = ký tay trên bản in. */
+export const SIGNATURE_METHODS = ["in_app", "portal", "paper"] as const;
+export type SignatureMethod = (typeof SIGNATURE_METHODS)[number];
+
+export const RENT_PAYMENT_METHODS = ["bank_transfer", "cash", "both"] as const;
+export type RentPaymentMethod = (typeof RENT_PAYMENT_METHODS)[number];
+
+/** Loại chấm dứt hợp đồng (Luật Nhà ở 2023 Đ.171–172, 20261228000200). */
+export const TERMINATION_TYPES = ["expired", "mutual", "tenant_unilateral", "owner_unilateral"] as const;
+export type TerminationType = (typeof TERMINATION_TYPES)[number];
+
+export const VIEWING_STATUSES = ["new", "confirmed", "done", "cancelled"] as const;
+export type ViewingStatus = (typeof VIEWING_STATUSES)[number];
+
+export const AMENDMENT_STATUSES = ["proposed", "accepted", "declined", "cancelled"] as const;
+export type AmendmentStatus = (typeof AMENDMENT_STATUSES)[number];

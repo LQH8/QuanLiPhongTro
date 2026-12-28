@@ -1,5 +1,5 @@
 import { formatDate } from "@smarthost/shared";
-import { AppText, InfoRow, Plate, QueryView, Screen, SectionHeader } from "@/components";
+import { AppText, IdConsentCard, InfoRow, Plate, QueryView, Screen, SectionHeader } from "@/components";
 import { useTenantHome } from "@/hooks/use-tenant";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -34,6 +34,8 @@ export default function Profile() {
               <AppText variant="caption" tone="muted">
                 Cần sửa? Liên hệ chủ nhà.
               </AppText>
+              <SectionHeader title="Quyền riêng tư" />
+              <IdConsentCard consentAt={home.tenant.id_consent_at} />
             </>
           ) : (
             <AppText variant="body" tone="muted">

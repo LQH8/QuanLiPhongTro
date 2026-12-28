@@ -1,141 +1,241 @@
 /*
  * Homi brand variables — the ONLY file in frontend/web that contains color values.
- * Every value mirrors packages/config/src/design-tokens.ts (brand / palette / semanticColors).
- * Components use Tailwind token classes (bg-primary, text-muted-foreground, …) mapped in globals.css.
- * Change a color in design-tokens.ts first, then mirror it here.
+ * Every value mirrors packages/config/src/design-tokens.ts (brand / palette / semanticColors), v4 "vibrant craft".
+ * Components use Tailwind token classes (bg-primary, text-coral-strong, bg-hero, …) mapped in globals.css.
+ * Change a color in design-tokens.ts first, then mirror it here (brand.test.ts guards the mirror).
  *
- * Usage rules (docs/BRAND_GUIDELINE.md):
- *   primary (navy)        = identity: sidebar, headings, logo, charts, neutral emphasis
- *   secondary / accent    = blue: actions, links, focus, selected controls ONLY
- *   brand (teal)          = Homi identity: logo window, brand moments, positive thresholds (never for buttons)
- *   *-strong              = semantic text on *-soft backgrounds (AA contrast), from the same token scales
+ * Roles (docs/BRAND_GUIDELINE.md):
+ *   primary (deep pine)   = identity: headings, logo strokes, neutral emphasis
+ *   secondary / accent    = teal: actions, links, focus, selected controls (fill = teal.700 for AA with white text)
+ *   brand (teal #0D9488)  = anchor: brand moments, hero surfaces, chart "collected"; brand-bright = mint highlight
+ *   status                = success emerald · warning amber · danger ruby · info sky
+ *   category              = coral (electricity, expiring soon) · info/sky (water)
+ *   *-strong              = text on *-soft backgrounds (AA)
  */
 
 :root {
-  /* surfaces & text — brand.background / surface / textPrimary / textSecondary / border */
-  --background: #f5f7fa;
+  /* surfaces & text — warm, teal-tinted (never flat grey) */
+  --background: #f4f8f7;
   --surface: #ffffff;
-  --surface-muted: #f1f5f9; /* palette.gray.100 */
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1; /* palette.gray.300 */
-  --foreground: #1e293b;
-  --muted-foreground: #64748b;
-  --muted-foreground-subtle: #475569; /* palette.gray.600 — secondary text on grey surfaces (AA) */
+  --surface-muted: #edf4f2; /* gray.100 */
+  --border: #dce7e4;
+  --border-strong: #b9ccc7; /* gray.300 */
+  --foreground: #10201e;
+  --muted-foreground: #5b6f6b;
+  --muted-foreground-subtle: #445753;
 
-  /* identity — brand.navy (palette.navy) */
-  --primary: #142b4a;
-  --primary-hover: #1e3a5f; /* navy.600 */
-  --primary-active: #0f223b; /* navy.800 */
+  /* identity — deep pine (palette.ink) */
+  --primary: #0e2a28;
+  --primary-hover: #133b37; /* ink.700 */
+  --primary-active: #081a19; /* ink.900 */
   --primary-foreground: #ffffff;
-  --primary-soft: #eef2f7; /* navy.50 */
+  --primary-soft: #eef5f4; /* ink.50 */
 
-  /* actions — brand.blue (palette.royal) */
-  --secondary: #2563eb;
-  --secondary-hover: #1d4ed8; /* royal.700 */
-  --secondary-active: #1e40af; /* royal.800 */
+  /* actions — teal.700 fill (white text 5.5:1), teal.800 hover */
+  --secondary: #0f766e;
+  --secondary-hover: #115e59; /* teal.800 */
+  --secondary-active: #134e4a; /* teal.900 */
   --secondary-foreground: #ffffff;
-  --secondary-soft: #eff6ff; /* royal.50 */
-  --accent: #2563eb;
+  --secondary-soft: #e6f6f3;
+  --accent: #0f766e;
   --accent-foreground: #ffffff;
-  --ring: #2563eb;
+  --ring: #0d9488;
 
-  /* Homi identity — brand.teal (palette.teal): logo window, brand highlights, "good" thresholds */
+  /* brand anchor */
   --brand: #0d9488;
   --brand-soft: #f0fdfa;
-  --brand-strong: #0f766e; /* teal.700 — text on brand-soft (AA) */
+  --brand-strong: #0f766e;
   --brand-foreground: #ffffff;
+  --brand-bright: #2dd4bf; /* mint */
+  --window: #fbbf24; /* the lit window in the H mark */
 
-  /* semantic — brand.success / warning / error / info */
-  --success: #16a34a;
-  --success-soft: #f0fdf4;
-  --success-strong: #15803d; /* green.700 */
-  --warning: #d97706;
+  /* status */
+  --success: #10b981;
+  --success-soft: #ecfdf5;
+  --success-strong: #047857;
+  --warning: #f59e0b;
   --warning-soft: #fffbeb;
-  --warning-strong: #b45309; /* amber.700 */
-  --danger: #dc2626;
-  --danger-hover: #b91c1c; /* red.600 */
-  --danger-active: #991b1b; /* red.700 */
-  --danger-soft: #fef2f2;
-  --danger-strong: #b91c1c;
+  --warning-strong: #b45309;
+  --danger: #e11d48;
+  --danger-hover: #be123c;
+  --danger-active: #9f1239;
+  --danger-soft: #fff1f3;
+  --danger-strong: #be123c;
   --danger-foreground: #ffffff;
-  --info: #2563eb;
-  --info-soft: #eff6ff;
-  --info-strong: #1d4ed8;
+  --info: #0284c7;
+  --info-soft: #f0f9ff;
+  --info-strong: #0369a1;
+  --coral: #f97316;
+  --coral-soft: #fff7ed;
+  --coral-strong: #c2410c;
   --on-strong: #ffffff; /* text on *-strong fills */
+  --qr-paper: #ffffff; /* QR codes always sit on white: scanners need the contrast, in both themes */
 
-  /* navy shell (sidebar, brand panels) */
-  --sidebar: #142b4a;
+  /* deep-pine shell (sidebar) with a mint sliding pill */
+  --sidebar: #0e2a28;
   --sidebar-strong: #ffffff;
-  --sidebar-foreground: #d6dfea; /* navy.100 */
-  --sidebar-muted: #7c95b3; /* navy.300 */
-  --sidebar-hover: #1e3a5f; /* navy.600 */
-  --sidebar-active: #2d4c72; /* navy.500 */
+  --sidebar-foreground: #d5e6e3; /* ink.100 */
+  --sidebar-muted: #7fb2aa; /* ink.300 */
+  --sidebar-hover: #133b37; /* ink.700 */
+  --sidebar-active: #1b4d48; /* ink.600 */
+  --sidebar-pill: #2dd4bf; /* mint indicator */
 
-  /* data viz — navy only, no extra hues */
-  --chart-1: #142b4a;
-  --chart-2: #7c95b3; /* navy.300 */
+  /* hero surfaces (Tổng doanh thu, Hóa đơn tháng này, VietQR) */
+  --hero-from: #0d9488;
+  --hero-via: #0f766e;
+  --hero-to: #115e59;
+  --hero-foreground: #ffffff;
+  --hero-muted: #ccfbf1; /* teal.100 on hero (AA) */
+  --hero-pattern: #2dd4bf;
 
-  --overlay: rgb(10 24 43 / 0.5); /* navy.900 */
-  --shadow-color: 20 43 74; /* brand.navy as RGB triplet */
+  /* data viz — teal anchor + companion hues, one meaning each */
+  --chart-1: #0d9488; /* collected */
+  --chart-2: #5eead4; /* invoiced (teal.300) — outlined with --chart-1 in bar charts so it survives a projector */
+  --chart-3: #f59e0b;
+  --chart-4: #0284c7;
+  --chart-5: #f97316;
+
+  /* confetti */
+  --confetti-1: #2dd4bf;
+  --confetti-2: #fbbf24;
+  --confetti-3: #fb7185;
+  --confetti-4: #38bdf8;
+  --confetti-5: #10b981;
+
+  --overlay: rgb(6 30 28 / 0.5);
+  --shadow-color: 14 42 40; /* deep pine — tinted shadows */
+  --shadow-brand: 13 148 136; /* teal glow under hero cards */
+  --shadow-tint: 15 118 110; /* long, soft teal-tinted card shadow */
+
+  /* canvas & surface layers (design-tokens.ts `surfaces`) — lofi chill: afternoon sun on cream paper */
+  --canvas: #f4efe6;
+  --canvas-sage: #eef3f0;
+  --canvas-sun: #fde68a; /* honey */
+  --canvas-peach: #fed7aa;
+  --canvas-leaf: #ccfbf1; /* mint */
+  --motif: #0e2a28;
+  --grain: #0e2a28;
+  --particle: #d97706; /* dust motes */
+  --window-glow: #fbbf24; /* lit townhouse windows */
+  --glass: #fffdf9;
+  --card: #fffdf9;
+  --edge: #042f2e;
+  --raised: #fffdf9;
+  --nav: #0e2a28;
+  --nav-muted: #5b6f6b;
+  --nav-foreground: #445753;
+  --nav-hover: #f3ecdf;
+  --nav-active: #f0fdfa;
+  --nav-pill: #0d9488;
+  --action-top: #0d8077;
+  --action-bottom: #0f766e;
+  --action-hover-top: #0f766e;
+  --action-hover-bottom: #115e59;
+  --action-foreground: #ffffff;
 }
 
 .dark {
-  --background: #0f172a;
-  --surface: #16213a;
-  --surface-muted: #0f223b;
-  --border: #334155;
-  --border-strong: #475569;
-  --foreground: #f1f5f9;
-  --muted-foreground: #94a3b8;
-  --muted-foreground-subtle: #94a3b8;
+  --background: #0b1416;
+  --surface: #111e21;
+  --surface-muted: #16282b;
+  --border: #22363a;
+  --border-strong: #2e474c;
+  --foreground: #e6f1ef;
+  --muted-foreground: #93a9a6;
+  --muted-foreground-subtle: #a9bdba;
 
-  --primary: #d6dfea;
-  --primary-hover: #adbed3;
-  --primary-active: #7c95b3;
-  --primary-foreground: #0a182b;
-  --primary-soft: #142b4a;
+  --primary: #e6f1ef;
+  --primary-hover: #d5e6e3;
+  --primary-active: #a9cbc6;
+  --primary-foreground: #0b1416;
+  --primary-soft: #13302d;
 
-  --secondary: #3b82f6;
-  --secondary-hover: #60a5fa;
-  --secondary-active: #93c5fd;
-  --secondary-foreground: #ffffff;
-  --secondary-soft: #14264a;
-  --accent: #60a5fa;
-  --accent-foreground: #0a182b;
-  --ring: #60a5fa;
+  --secondary: #14b8a6;
+  --secondary-hover: #2dd4bf;
+  --secondary-active: #5eead4;
+  --secondary-foreground: #04201d;
+  --secondary-soft: #0f2f2c;
+  --accent: #2dd4bf;
+  --accent-foreground: #04201d;
+  --ring: #2dd4bf;
 
   --brand: #2dd4bf;
-  --brand-soft: #0b2e2b;
+  --brand-soft: #0f2f2c;
   --brand-strong: #5eead4;
-  --brand-foreground: #0a182b;
+  --brand-foreground: #04201d;
+  --brand-bright: #5eead4;
+  --window: #fbbf24;
 
-  --success: #4ade80;
-  --success-soft: #0f2e1c;
-  --success-strong: #4ade80;
+  --success: #34d399;
+  --success-soft: #0e2c22;
+  --success-strong: #6ee7b7;
   --warning: #fbbf24;
-  --warning-soft: #33260a;
-  --warning-strong: #fbbf24;
-  --danger: #f87171;
-  --danger-hover: #fca5a5;
-  --danger-active: #fecaca;
-  --danger-soft: #3a1212;
-  --danger-strong: #f87171;
-  --danger-foreground: #0a182b;
-  --info: #60a5fa;
-  --info-soft: #14264a;
-  --info-strong: #60a5fa;
-  --on-strong: #0a182b;
+  --warning-soft: #2e2410;
+  --warning-strong: #fcd34d;
+  --danger: #fb7185;
+  --danger-hover: #fda4af;
+  --danger-active: #fecdd3;
+  --danger-soft: #35141c;
+  --danger-strong: #fda4af;
+  --danger-foreground: #1a0509;
+  --info: #38bdf8;
+  --info-soft: #0c2533;
+  --info-strong: #7dd3fc;
+  --coral: #fb923c;
+  --coral-soft: #33200f;
+  --coral-strong: #fdba74;
+  --on-strong: #0b1416;
+  --qr-paper: #ffffff;
 
-  --sidebar: #0a182b;
+  --sidebar: #081012;
   --sidebar-strong: #ffffff;
-  --sidebar-foreground: #d6dfea;
-  --sidebar-muted: #7c95b3;
-  --sidebar-hover: #0f223b;
-  --sidebar-active: #142b4a;
+  --sidebar-foreground: #d5e6e3;
+  --sidebar-muted: #7fb2aa;
+  --sidebar-hover: #0f1f21;
+  --sidebar-active: #133b37;
+  --sidebar-pill: #2dd4bf;
 
-  --chart-1: #d6dfea;
-  --chart-2: #4d6c91;
+  --hero-from: #0f766e;
+  --hero-via: #115e59;
+  --hero-to: #0e2a28;
+  --hero-foreground: #ffffff;
+  --hero-muted: #99f6e4;
+  --hero-pattern: #5eead4;
+
+  --chart-1: #2dd4bf;
+  --chart-2: #0d9488; /* invoiced: teal.600, 4:1 on the dark card (#1b4d48 was 1.6:1 — invisible on a projector) */
+  --chart-3: #fbbf24;
+  --chart-4: #38bdf8;
+  --chart-5: #fb923c;
 
   --overlay: rgb(0 0 0 / 0.6);
   --shadow-color: 0 0 0;
+  --shadow-brand: 45 212 191;
+  --shadow-tint: 0 0 0;
+
+  /* lofi chill night: warm rain, amber desk lamp, teal moonlight */
+  --canvas: #101a1d;
+  --canvas-sage: #101a1d;
+  --canvas-sun: #f59e0b; /* desk lamp */
+  --canvas-peach: #fb923c;
+  --canvas-leaf: #0d9488; /* moonlight */
+  --motif: #5eead4;
+  --grain: #ffffff;
+  --particle: #ccfbf1; /* rain streaks */
+  --window-glow: #f59e0b;
+  --glass: #142226;
+  --card: #18272b;
+  --edge: #99f6e4;
+  --raised: #1d2f34;
+  --nav: #ffffff;
+  --nav-muted: #7fb2aa;
+  --nav-foreground: #d5e6e3;
+  --nav-hover: #1b2e32;
+  --nav-active: #133b37;
+  --nav-pill: #5eead4;
+  --action-top: #2dd4bf;
+  --action-bottom: #14b8a6;
+  --action-hover-top: #5eead4;
+  --action-hover-bottom: #2dd4bf;
+  --action-foreground: #04201d;
 }

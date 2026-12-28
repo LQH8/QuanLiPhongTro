@@ -1,4 +1,4 @@
-# API_SPECIFICATION — SmartHost AI
+# API_SPECIFICATION — Homi
 
 > Phiên bản 2.0 · 2026-12-07. Nguồn sự thật: `backend/api/src/mutations/index.ts` (chữ ký),
 > `packages/schemas/src/*` (input), `packages/types/src/result.ts` (kết quả & mã lỗi).
@@ -41,23 +41,35 @@ DB function `raise exception 'CODE' using errcode='P0001'` → mã nghiệp vụ
 
 | Module | Mutation (`mutations.*`) | Input schema | Trả về | Quyền (capability) |
 |---|---|---|---|---|
-| Khu trọ | `createProperty`, `updateProperty`, `archiveProperty` | `propertyInputSchema` | `{ id }` | `property.manage` |
+| Khu trọ | `createProperty`, `updateProperty`, `archiveProperty` | `propertyInputSchema`; sửa: `propertyUpdateSchema` `{ propertyId, data }` | `{ id }` | `property.manage` |
 | Tòa nhà | `createBuilding` (tạo cả tầng) | `buildingInputSchema` | `{ id }` | `property.manage` |
-| Phòng | `createRoom`, `updateRoom`, `updateRoomStatus` | `roomInputSchema`, `roomStatusUpdateSchema` | `{ id }` | `room.manage` |
-| Người thuê | `createTenant`, `updateTenant` (server tiêm `hashIdNumber`) | `tenantInputSchema` | `{ id }` | `tenant.manage` |
+| Phòng | `createRoom`, `updateRoom` (không đổi tòa; tầng phải cùng tòa — FK `(building_id, floor_id)`), `updateRoomStatus` | `roomInputSchema`, `roomUpdateSchema` `{ roomId, data }`, `roomStatusUpdateSchema` | `{ id }` | `room.manage` |
+| Người thuê | `createTenant`, `updateTenant` (server tiêm `hashIdNumber`; để trống CCCD khi sửa = giữ nguyên) | `tenantInputSchema`, `tenantUpdateSchema` `{ tenantId, data }` | `{ id }` | `tenant.manage` |
+| | `inviteTenantAccount` (→ `invite_tenant_account()`; không gửi email, không tiết lộ email đã đăng ký hay chưa) | `tenantInviteSchema` `{ tenantId, email }` | `{ id, joinUrl }` (action web) | `tenant.manage` (DB: OWNER/MANAGER) |
+| Lời mời | `acceptTenantInvitation`, `acceptEmployeeInvite` — người được mời tự nhận, chỉ lời mời gửi tới email **đã xác nhận** của họ; đọc bằng `listMyInvitations` (`my_pending_invitations()`) | `invitationAcceptSchema` `{ kind, invitationId }` | `{ next }` (action web) | người đăng nhập |
 | Hợp đồng | `createContract`, `terminateContract` | `contractInputSchema`, `terminateContractSchema` | `{ id }` | `contract.manage` |
 | Điện nước | `upsertUtilityReading` | `utilityReadingInputSchema` | `{ id }` | `utility.record` |
 | Hóa đơn | `generateInvoices` | `generateInvoicesSchema` | `{ created, skipped }` | `invoice.manage` |
+| | `issueInvoices` | `issueInvoicesSchema` (≤ 200 id) | `{ issued, failed[] }`; hạn đóng theo `payment_due_days` từng hợp đồng | `invoice.manage` |
+| | `confirmReadings` | `confirmReadingsSchema` (≤ 500 id, `seenAt`) | `{ confirmed, changed }`; chỉ số sửa sau `seenAt` không được duyệt. `generateInvoices` bỏ qua phòng có chỉ số chưa duyệt và trả `unconfirmed[]` | `invoice.manage` |
+| | `restoreProperty` | id khu trọ | `{ id }`; `PLAN_LIMIT_REACHED` khi vượt gói | `property.manage` |
+| | `revokeRoomQrCodes` | `roomQrRevokeSchema` | `{ revoked }`; giữ lại mã `keepId` | `room.manage` |
 | | `issueInvoice`, `voidInvoice` | `issueInvoiceSchema`, `voidInvoiceSchema` | `{ id }` | `invoice.manage` |
 | Thanh toán | `recordCashPayment` (→ `apply_payment()`) | `cashPaymentSchema` (có `idempotencyKey`) | `{ id }` | `payment.record` |
-| Sửa chữa | `createMaintenanceRequest` (TENANT hoặc nhân sự) | `maintenanceRequestInputSchema` | `{ id }` | `portal.view` / `maintenance.manage` |
+| Sửa chữa | `createMaintenanceRequest` (TENANT hoặc nhân sự; tối đa 3 ảnh `photoPaths`, client tải lên bucket `maintenance-photos` trước khi gửi) | `maintenanceRequestInputSchema` | `{ id }` | `portal.view` / `maintenance.manage` |
 | | `updateMaintenanceRequest` | `maintenanceUpdateSchema` | `{ id }` | `maintenance.manage` |
-| Nhân viên | `inviteEmployee` | `employeeInviteSchema` | `{ id }` | `employee.manage` |
+| Nhân viên | `inviteEmployee` | `employeeInviteSchema` (STAFF bắt buộc chọn khu trọ, MANAGER thì không) | `{ id }` | `employee.manage` |
+| | `updateEmployee` (→ `update_employee()`), `cancelEmployeeInvite` (→ `cancel_employee_invite()`, chỉ lời mời chưa ai nhận) | `employeeUpdateSchema`, `employeeIdSchema` | `{ id }` | `employee.manage` (DB: OWNER) |
+| Dịch vụ của phòng | `saveRoomServices` (→ `save_room_services()`; gửi cả danh sách, giá để trống = theo bảng giá) | `roomServicesSchema` | `{ count }` | `room.manage` (DB: OWNER/MANAGER) |
 | Thông báo | `markNotificationRead` | `uuid` | `{ id }` | người nhận |
-| Xác minh | `submitOwnerVerification` | `ownerVerificationSchema` | `{ id }` | OWNER |
+| Xác minh | `submitOwnerVerification` (trình duyệt tải giấy tờ thẳng vào bucket riêng tư `verification-documents/{ownerId}/verification/…`, server kiểm tra lại tiền tố đường dẫn) | `ownerVerificationSchema` | `{ id }` | OWNER |
 | | `reviewOwnerVerification` | `reviewVerificationSchema` | `{ id }` | `admin.manage` |
 
-Auth (Supabase Auth, không qua mutations): đăng ký `signUpSchema`, đăng nhập `signInSchema`, quên mật khẩu `forgotPasswordSchema`.
+Web gọi các mutation trên qua Server Actions trong `frontend/web/src/lib/server/{owner,portal,admin,invitation}-actions.ts` (`guardedAction`: đăng nhập → quyền → Zod → `DEMO_READ_ONLY` ở chế độ demo → client RLS). Trang `/invitations` (mọi người đã đăng nhập) liệt kê và nhận lời mời.
+
+Auth (Supabase Auth, không qua mutations): đăng ký `signUpSchema`, đăng nhập `signInSchema`, quên mật khẩu `forgotPasswordSchema`, đặt mật khẩu mới `resetPasswordSchema`.
+Liên kết trong email đặt lại mật khẩu mở `/auth/confirm` (nhận `?code=` hoặc `?token_hash=&type=recovery`) rồi sang `/reset-password`. Cần khai báo
+`<SITE_URL>/auth/confirm` ở Supabase → Authentication → URL Configuration → Redirect URLs, và Site URL = `<SITE_URL>`.
 
 ## 3. Thao tác đọc
 Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared / Tenant / Admin) — xem
@@ -68,7 +80,11 @@ Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared /
 
 ### 4.1 `POST /api/webhooks/sepay`
 - Runtime Node.js; đọc raw body `await req.text()` trước khi parse.
-- Header: `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>` (xác minh với tài liệu SePay) — so sánh constant-time.
+- Header: `Authorization: Apikey <khóa>`. Có hai loại khóa:
+  - Khóa chung `SEPAY_WEBHOOK_API_KEY` của nền tảng (so sánh constant-time): nhận giao dịch của mọi tài khoản đã đăng ký.
+  - Khóa riêng chủ nhà tạo ở Cài đặt → Tự khớp chuyển khoản (tra theo SHA-256 qua `use_sepay_key`): chỉ tính cho tài khoản nhận tiền
+    và hóa đơn của chính họ. Giao dịch vào tài khoản khác trả 200 nhưng không lưu. `provider_event_id` = `own:<owner_id>:<id>`.
+  - Một giao dịch đến qua cả hai khóa chỉ tính một lần; bản sau ghi `ignored` / `DUPLICATE_DELIVERY`.
 - Body (xác minh với tài liệu SePay):
 ```json
 { "id": 92704, "gateway": "Vietcombank", "transactionDate": "2026-12-07 10:15:00", "accountNumber": "0011001234567",
@@ -87,11 +103,15 @@ Toàn bộ qua `SmartHostDataSource` (31 phương thức, nhóm Owner / Shared /
 | Endpoint | Lịch (giờ VN) | Việc |
 |---|---|---|
 | `GET /api/cron/generate-invoices` | 00:30 hằng ngày | Sinh hóa đơn cho hợp đồng có `billing_day` = hôm nay (idempotent) |
-| `GET /api/cron/mark-overdue` | 01:00 hằng ngày | `mark_overdue_invoices()` |
+| `GET /api/cron/mark-overdue` | 01:00 hằng ngày | `activate_started_contracts` → `purge_old_viewing_requests` → `mark_overdue_invoices()` → `remind_due_invoices()`; mỗi bước ghi một dòng `cron_runs`, bước phụ lỗi không chặn bước chính |
 Header bắt buộc `Authorization: Bearer <CRON_SECRET>`; sai → 401. Trả `{ ok, processed }`.
 
+`mark-overdue` còn có bước cuối `send-push`: gửi thông báo đẩy còn chờ.
+
+`POST /api/push/dispatch`: database gọi khi có thông báo mới. `Authorization: Bearer <PUSH_DISPATCH_SECRET>`; sai → 401, chưa cấu hình → 503, đúng → 202 rồi gửi sau khi trả lời. Xem `PUSH_NOTIFICATIONS.md`.
+
 ### 4.3 `/r/[token]` (trang công khai)
-Tra `room_qr_codes.token_hash = sha256(token)` còn hiệu lực → hiển thị tên khu, mã phòng, hướng dẫn; không lộ tên/SĐT người thuê.
+Gọi `room_qr_is_valid(sha256(token))`: mã không có thật, đã hủy hoặc của phòng ngừng sử dụng → “Mã QR không hợp lệ”. Trang không hiện phòng hay tên người; mọi nút đi qua đăng nhập. Không tra được (demo, lỗi DB) thì coi là hợp lệ.
 
 ## 5. Phiên bản & tương thích
 API nội bộ (server actions) không version. Nếu mở API công khai cho đối tác/mobile ngoài Supabase: tiền tố `/api/v1`,

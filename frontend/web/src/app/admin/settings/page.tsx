@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { IconTile } from "@/components/ui/icon-tile";
 import { AdminTitle } from "@/components/admin/admin-ui";
 import { adminContext } from "@/lib/page";
-import { serverEnv, isSupabaseConfigured } from "@/lib/env";
+import { aiKeyName, isAiConfigured, serverEnv, isSupabaseConfigured } from "@/lib/env";
 
 export const metadata = { title: "Cấu hình nền tảng" };
 
@@ -20,12 +20,24 @@ export default async function AdminSettingsPage() {
     ["Webhook SePay", Boolean(env.SEPAY_WEBHOOK_API_KEY), "SEPAY_WEBHOOK_API_KEY"],
     ["Cron secret", Boolean(env.CRON_SECRET), "CRON_SECRET"],
     ["Khóa mã hóa CCCD", Boolean(env.ID_NUMBER_HMAC_KEY), "ID_NUMBER_HMAC_KEY"],
-    ["Trợ lý AI", Boolean(env.ANTHROPIC_API_KEY), "ANTHROPIC_API_KEY"],
+    ["Trợ lý AI", isAiConfigured(env), aiKeyName(env)],
   ];
   const ready = checks.filter(([, ok]) => ok).length;
   return (
     <>
-      <AdminTitle title="Cấu hình" icon={Settings} tone="gray" sub={`${ready}/${checks.length} mục đã cấu hình · chỉ xem`} />
+      <AdminTitle title="Cấu hình nền tảng" icon={Settings} tone="navy" sub={`${ready}/${checks.length} mục đã cấu hình · chỉ xem`} />
+      <Card className="mb-5 p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="font-display text-lg font-bold text-primary">Mức sẵn sàng vận hành</p>
+          <p className="font-display text-[22px] font-extrabold tabular-nums">
+            {ready}/{checks.length}
+          </p>
+        </div>
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-surface-muted" aria-hidden>
+          <div className={ready === checks.length ? "h-full rounded-full bg-success" : "h-full rounded-full bg-warning"} style={{ width: `${Math.round((ready / checks.length) * 100)}%` }} />
+        </div>
+        <p className="mt-2 text-[14px] text-muted-foreground-subtle">Giá trị bí mật không bao giờ hiển thị ở đây — chỉ cho biết đã cấu hình hay chưa.</p>
+      </Card>
       <Card>
         <Stagger as="ul" className="divide-y divide-border">
           {checks.map(([label, ok, detail]) => (

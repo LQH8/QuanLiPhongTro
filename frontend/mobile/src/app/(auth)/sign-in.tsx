@@ -4,12 +4,14 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Pressable, StyleSheet, View } from "react-native";
 import { signInSchema, type SignInInput } from "@smarthost/schemas";
-import { AppText, Button, Card, haptics, LogoMark, Screen, TextField } from "@/components";
+import { AppText, Button, Card, haptics, HeroCard, LogoMark, Screen, TextField } from "@/components";
 import { isDemoMode, isSupabaseConfigured } from "@/lib/env";
 import { useAuth } from "@/providers/auth-provider";
+import { useTheme } from "@/theme";
 
 export default function SignIn() {
   const { signIn, signInDemo } = useAuth();
+  const { colors } = useTheme();
   const [formError, setFormError] = useState<string | null>(null);
   const { control, handleSubmit, formState } = useForm<SignInInput>({
     resolver: zodResolver(signInSchema),
@@ -28,20 +30,23 @@ export default function SignIn() {
 
   return (
     <Screen edges={["top", "left", "right", "bottom"]} keyboard>
-      <View style={styles.brand}>
+      <HeroCard style={styles.brand}>
         <View style={styles.wordmark}>
-          <LogoMark variant="draw" size={56} />
-          <AppText variant="title" tone="primary">
+          <LogoMark variant="draw" size={48} color={colors.heroForeground} />
+          <AppText variant="title" tone="hero">
             Homi
           </AppText>
         </View>
-        <AppText variant="display" tone="primary">
+        <AppText variant="display" tone="hero">
           Đăng nhập
         </AppText>
-      </View>
+        <AppText variant="body" tone="heroMuted">
+          Xem hóa đơn, trả tiền bằng QR và báo sửa chữa — tất cả trong một chỗ.
+        </AppText>
+      </HeroCard>
 
       {isDemoMode ? (
-        <Card>
+        <Card accent="amber">
           <AppText variant="heading">Bản demo</AppText>
           <AppText variant="body" tone="muted">
             Xem thử với dữ liệu mẫu.
@@ -130,7 +135,7 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  brand: { gap: 8, marginTop: 32, marginBottom: 12 },
+  brand: { gap: 8, marginTop: 16, marginBottom: 4, paddingVertical: 24 },
   wordmark: { flexDirection: "row", alignItems: "center", gap: 12 },
   form: { gap: 14 },
   footer: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 8 },

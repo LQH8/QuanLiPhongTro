@@ -1,4 +1,4 @@
-# SCALABILITY PLAN — SmartHost AI
+# SCALABILITY PLAN — Homi
 
 > Phiên bản 1.0 · 2026-12-08 · Mục tiêu: 1.000 người dùng đồng thời (nghiệm thu), mở rộng 5.000–10.000 khi nâng tài nguyên.
 > **Trạng thái: CHƯA KIỂM CHỨNG trên staging** — các con số dưới đây là mô hình tính toán để định cỡ và để đối chiếu với

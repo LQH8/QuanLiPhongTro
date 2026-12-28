@@ -52,7 +52,7 @@ Package dùng chung xuất TS source (`exports → ./src/index.ts`) — không c
 12. **Ngôn ngữ:** identifier, commit, tên file tiếng Anh; nội dung UI tiếng Việt.
 13. **Secrets:** chỉ ở env server; `NEXT_PUBLIC_*`/`EXPO_PUBLIC_*` coi như công khai. Biến: `NEXT_PUBLIC_SUPABASE_URL`,
     `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_DATA_MODE`, `SUPABASE_SECRET_KEY`, `SEPAY_WEBHOOK_API_KEY`, `CRON_SECRET`,
-    `ID_NUMBER_HMAC_KEY`, `ANTHROPIC_API_KEY`, `AI_MODEL_DEFAULT`, `OCR_ENGINE`; mobile: `EXPO_PUBLIC_SUPABASE_URL`,
+    `ID_NUMBER_HMAC_KEY`, `AI_PROVIDER` (gemini|anthropic), `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_MODEL_DEFAULT`, `OCR_ENGINE`; mobile: `EXPO_PUBLIC_SUPABASE_URL`,
     `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_DATA_MODE`.
 14. **CCCD:** chỉ lưu `id_number_hash` (HMAC-SHA256, `ID_NUMBER_HMAC_KEY`) + `id_number_last4`; cần `id_consent_at`; ảnh ở bucket private.
 

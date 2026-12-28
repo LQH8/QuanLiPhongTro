@@ -20,6 +20,7 @@ export const OWNER_NAV: NavItem[] = [
   { href: "/dashboard/tenants", label: "Khách thuê", icon: "Users", capability: "tenant.view", group: "Nhà & khách" },
   { href: "/dashboard/contracts", label: "Hợp đồng", icon: "FileSignature", capability: "contract.manage", group: "Nhà & khách" },
   { href: "/dashboard/maintenance", label: "Sửa chữa", icon: "Wrench", capability: "maintenance.view", primary: true, group: "Nhà & khách" },
+  { href: "/dashboard/vacancy", label: "Cho thuê phòng trống", icon: "CalendarCheck", capability: "property.manage", group: "Nhà & khách" },
   { href: "/dashboard/properties", label: "Khu nhà trọ", icon: "MapPinned", capability: "property.manage", group: "Quản lý" },
   { href: "/dashboard/buildings", label: "Tòa nhà", icon: "Building2", capability: "room.view", group: "Quản lý" },
   { href: "/dashboard/employees", label: "Nhân viên", icon: "UserCog", capability: "employee.manage", group: "Quản lý" },
@@ -34,6 +35,7 @@ export const PORTAL_NAV: NavItem[] = [
   { href: "/portal/invoices", label: "Hóa đơn", icon: "ReceiptText", primary: true },
   { href: "/portal/maintenance", label: "Sửa chữa", icon: "Wrench", primary: true },
   { href: "/portal/notifications", label: "Thông báo", icon: "Bell", primary: true },
+  { href: "/portal/assistant", label: "Trợ lý Homi", icon: "MessageSquare" },
   { href: "/portal/room", label: "Phòng của tôi", icon: "DoorOpen" },
   { href: "/portal/contract", label: "Hợp đồng", icon: "FileSignature" },
   { href: "/portal/payments", label: "Lịch sử trả tiền", icon: "Wallet" },
@@ -49,6 +51,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/accounts", label: "Tài khoản", icon: "Users" },
   { href: "/admin/plans", label: "Gói dịch vụ", icon: "BadgeCheck" },
   { href: "/admin/reports", label: "Báo cáo", icon: "ChartColumn" },
+  { href: "/admin/monitoring", label: "Theo dõi hệ thống", icon: "Activity" },
   { href: "/admin/audit-logs", label: "Nhật ký", icon: "ScrollText" },
   { href: "/admin/settings", label: "Cấu hình", icon: "Settings" },
 ];

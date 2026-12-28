@@ -1,4 +1,4 @@
-# LOGGING ARCHITECTURE — SmartHost AI
+# LOGGING ARCHITECTURE — Homi
 
 > Phiên bản 1.0 · 2026-12-08 · Trạng thái: **Implemented + unit tested**; ghi vào Supabase thật **chưa kiểm chứng** (chưa có project).
 > Liên quan: [PERFORMANCE_ARCHITECTURE.md](PERFORMANCE_ARCHITECTURE.md) · [PRODUCTION_MONITORING.md](PRODUCTION_MONITORING.md) · [SECURITY.md](SECURITY.md)

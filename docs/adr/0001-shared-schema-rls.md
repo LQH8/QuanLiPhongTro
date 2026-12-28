@@ -3,7 +3,7 @@
 **Ngày:** 2026-12-07 (sửa đổi từ bản dùng `org_id`) · **Trạng thái:** Accepted
 
 ## Bối cảnh
-SmartHost AI phục vụ nhiều chủ nhà (OWNER) trên một hệ thống. Dữ liệu của mỗi chủ nhà phải cách ly tuyệt đối;
+Homi phục vụ nhiều chủ nhà (OWNER) trên một hệ thống. Dữ liệu của mỗi chủ nhà phải cách ly tuyệt đối;
 người thuê (TENANT) chỉ thấy dữ liệu của chính mình. Đề bài liệt kê các bảng nghiệp vụ không có bảng "organization".
 
 ## Quyết định

@@ -22,12 +22,30 @@ test.describe("SUPER_ADMIN journey", () => {
     await reject.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    const submit = dialog.getByRole("button", { name: "Từ chối", exact: true });
+    const submit = dialog.getByRole("button", { name: "Từ chối hồ sơ", exact: true });
     await expect(submit, "cannot reject without a reason").toBeDisabled();
     await dialog.getByRole("textbox").first().fill("Ảnh giấy tờ bị mờ, vui lòng tải lại.");
     await expect(submit).toBeEnabled();
     await submit.click();
     await expect(page.getByText(/Bản demo chỉ để xem/)).toBeVisible();
+  });
+
+  test("accounts list managers and staff with their landlord; the log speaks plain words", async ({ page }) => {
+    const errors = trackErrors(page);
+    await loginAs(page, "SUPER_ADMIN");
+    await page.goto("/admin/accounts");
+    await page.getByRole("link", { name: /^Quản lý và nhân viên/ }).click();
+    const main = page.locator("main");
+    await expect(main.getByText("Lê Quốc Hưng").filter({ visible: true }).first()).toBeVisible();
+    await expect(main.getByText(/^Mọi khu \(\d+\)$/).filter({ visible: true }).first()).toBeVisible();
+    await expectHealthyPage(page);
+    await page.goto("/admin/audit-logs");
+    await expect(main.getByText("Chưa có nhật ký")).toBeVisible();
+    await page.getByRole("link", { name: "Mọi thay đổi" }).click();
+    await expect(main.getByText("Ghi nhận khoản thu").filter({ visible: true }).first()).toBeVisible();
+    await expect(main.getByText("payment.confirmed")).toHaveCount(0);
+    await expectHealthyPage(page);
+    expect(errors).toEqual([]);
   });
 
   test("plans show the three subscription tiers", async ({ page }) => {

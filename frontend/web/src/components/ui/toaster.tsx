@@ -22,7 +22,12 @@ export function Toaster() {
       richColors
       closeButton
       duration={5000}
-      toastOptions={{ classNames: { toast: "font-sans text-sm" } }}
+      toastOptions={{
+        classNames: {
+          toast: "font-sans text-[15px] rounded-2xl! border-border! shadow-pop! gap-3!",
+          title: "font-semibold",
+        },
+      }}
     />
   );
 }

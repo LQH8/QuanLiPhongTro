@@ -2,7 +2,7 @@
   "name": "smarthost-ai",
   "version": "0.1.0",
   "private": true,
-  "description": "SmartHost AI — Smart Rental Management System (web + mobile monorepo)",
+  "description": "Homi — Smart Rental Management System (web + mobile monorepo)",
   "workspaces": [
     "frontend/*",
     "backend/api",
@@ -12,7 +12,7 @@
     "dev:web": "npm run dev -w @smarthost/web",
     "dev:mobile": "npm run start -w @smarthost/mobile",
     "build:web": "npm run build -w @smarthost/web",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present && node scripts/encoding-check.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "db:validate": "node scripts/validate-migrations.mjs",
@@ -37,5 +37,13 @@
     "prettier": "^3",
     "vitest": "^5.1.2",
     "@electric-sql/pglite": "^0.6.1"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.28"
+    },
+    "react-native-svg": {
+      "css-select": "^7.0.0"
+    }
   }
 }

@@ -5,6 +5,7 @@ import { DEMO_IDS } from "@smarthost/api-client";
 import type { SignInInput, SignUpInput } from "@smarthost/schemas";
 import type { ActionResult } from "@smarthost/types";
 import { isDemoMode, isSupabaseConfigured } from "@/lib/env";
+import { forgetPushOnSignOut } from "@/lib/push";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
 import { supabase } from "@/lib/supabase";
 
@@ -28,7 +29,7 @@ interface AuthContextValue {
 
 const DEMO_USER: AuthUser = {
   id: DEMO_IDS.tenantUser,
-  email: "nguoithue.demo@smarthost.vn",
+  email: "nguoithue.demo@homi.example",
   fullName: "Trần Thu Hà",
   phone: "0987000201",
 };
@@ -59,7 +60,9 @@ function authError(message: string): ActionResult<never> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<Status>("loading");
+  // Without demo mode or a Supabase client there is nothing to wait for: start signed out
+  // (decided at init instead of a synchronous setState inside the effect).
+  const [status, setStatus] = useState<Status>(() => (!isDemoMode && !supabase ? "signedOut" : "loading"));
   const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
@@ -76,10 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         cancelled = true;
       };
     }
-    if (!supabase) {
-      setStatus("signedOut");
-      return;
-    }
+    if (!supabase) return;
     void supabase.auth.getSession().then(({ data }) => {
       if (cancelled) return;
       const u = fromSession(data.session);
@@ -124,7 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (isDemoMode) await AsyncStorage.removeItem(STORAGE_KEYS.demoSession);
-    else if (supabase) await supabase.auth.signOut();
+    else if (supabase) {
+      await forgetPushOnSignOut();
+      await supabase.auth.signOut();
+    }
     setUser(null);
     setStatus("signedOut");
   }, []);

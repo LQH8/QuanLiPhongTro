@@ -7,3 +7,7 @@ export * from "./progress-fill";
 export * from "./skeleton";
 export * from "./logo-mark";
 export * from "./shake";
+export * from "./confetti";
+export * from "./scan-beam";
+export * from "./shine";
+export * from "./thinking-dots";

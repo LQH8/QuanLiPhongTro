@@ -1,4 +1,4 @@
-# SECURITY RETEST REPORT — SmartHost AI
+# SECURITY RETEST REPORT — Homi
 
 > Kiểm thử lại vòng 2 (sau khắc phục) · 2026-12-08 · Môi trường: Windows 11, Node 22.17, PGlite (shim Supabase), web production build
 > `next start` **cục bộ** (`DATA_MODE=demo`, `ALLOW_DEMO_IN_PRODUCTION=1`), Playwright Chromium. Không có Supabase/Docker → GoTrue,

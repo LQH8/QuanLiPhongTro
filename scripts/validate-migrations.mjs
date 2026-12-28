@@ -17,6 +17,30 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { SHIM, createDb, migrationFiles, migrationsDir, readSql, seedFile, sessions } from "./lib/pglite-supabase.mjs";
+import { runPortalAdminChecks } from "./lib/portal-admin-checks.mjs";
+import { runOwnerOpsChecks } from "./lib/owner-ops-checks.mjs";
+import { runBillingIntegrityChecks } from "./lib/billing-integrity-checks.mjs";
+import { runRoomBatchChecks } from "./lib/room-batch-checks.mjs";
+import { runRoomLifecycleChecks } from "./lib/room-lifecycle-checks.mjs";
+import { runAuditFixChecks } from "./lib/audit-fix-checks.mjs";
+import { runBatch2Checks } from "./lib/batch2-checks.mjs";
+import { runAiUsageChecks } from "./lib/ai-usage-checks.mjs";
+import { runHandoverChecks } from "./lib/handover-checks.mjs";
+import { runContractLegalChecks } from "./lib/contract-legal-checks.mjs";
+import { runContractAmendmentChecks } from "./lib/contract-amendment-checks.mjs";
+import { runConsentResidenceChecks } from "./lib/consent-residence-checks.mjs";
+import { runVacancyListingChecks } from "./lib/vacancy-listing-checks.mjs";
+import { runStaffScopeChecks } from "./lib/staff-scope-checks.mjs";
+import { runRenterHistoryChecks } from "./lib/renter-history-checks.mjs";
+import { runQrWorkplaceChecks } from "./lib/qr-workplace-checks.mjs";
+import { runPushChecks } from "./lib/push-checks.mjs";
+import { runOwnerWorkflowChecks } from "./lib/owner-workflow-checks.mjs";
+import { runSupplementaryInvoiceChecks } from "./lib/supplementary-invoice-checks.mjs";
+import { runBatch3Checks } from "./lib/batch3-checks.mjs";
+import { runEmployeeSyncChecks } from "./lib/employee-sync-checks.mjs";
+import { runReadingShareChecks } from "./lib/reading-share-checks.mjs";
+import { runAdminVisibilityChecks } from "./lib/admin-visibility-checks.mjs";
+import { runReviewFixChecks } from "./lib/review-fix-checks.mjs";
 
 
 const db = createDb();
@@ -68,7 +92,7 @@ async function expectError(sql, params, needle) {
 }
 
 // ── run ─────────────────────────────────────────────────────────────────────
-log("SmartHost AI — migration validation (PGlite)");
+log("Homi — migration validation (PGlite)");
 await db.exec(SHIM);
 log("Applying migrations:");
 const files = await migrationFiles();
@@ -79,14 +103,15 @@ if (existsSync(seedFile)) {
 }
 
 log("Schema checks:");
-await check("32 public tables exist, all with RLS enabled", async () => {
+// 32 base tables + contract_requests, cron_runs (20261216000500/0800); other feature migrations may add more
+await check("34+ public tables exist, all with RLS enabled", async () => {
   const total = await one(`select count(*) from pg_tables where schemaname = 'public'`);
   const noRls = await one(
     `select string_agg(c.relname, ', ') from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
   );
   if (noRls) throw new Error(`tables without RLS: ${noRls}`);
-  assertEq(total, 32, "table count");
+  if (Number(total) < 34) throw new Error(`table count: expected at least 34, got ${total}`);
 });
 await check("3 subscription plans as reference data", async () => {
   assertEq(await one(`select count(*) from public.subscription_plans`), 3, "plans");
@@ -164,11 +189,8 @@ await check("owner inserts property, building+floors, rooms, tenant, bank accoun
     `insert into public.tenants (owner_id, full_name, phone) values ($1, 'Lê Văn Nam', '0987000202') returning id`,
     [U.ownerA],
   );
-  await db.query(
-    `insert into public.bank_accounts (owner_id, bank_bin, bank_code, bank_name, account_number, account_name, is_default)
-     values ($1, '970436', 'VCB', 'Vietcombank', '0011001234567', 'CHU A', true)`,
-    [U.ownerA],
-  );
+  // the app writes bank accounts only through save_bank_account() (direct writes revoked in 20261225000200)
+  await db.query(`select public.save_bank_account($1, '970436', 'VCB', 'Vietcombank', '0011001234567', 'CHU A', true)`, [U.ownerA]);
 });
 await check("room must belong to the building's property (composite FK)", async () => {
   await expectError(
@@ -444,7 +466,8 @@ await check("STAFF sees exactly the rows of rooms in assigned properties", async
     if (t === "rooms") return `id in ${rooms}`;
     if (t === "invoice_items") return `invoice_id in (select id from public.invoices where room_id in ${rooms})`;
     if (["rental_contracts", "utility_readings", "invoices", "maintenance_requests"].includes(t)) return `room_id in ${rooms}`;
-    if (t === "tenants" || t === "contract_tenants") return `owner_id = '${U.ownerA}'`; // all roles of the owner
+    if (t === "tenants") return "false"; // name + phone only, through tenant_contacts()
+    if (t === "contract_tenants") return `owner_id = '${U.ownerA}'`; // all roles of the owner
     return "false"; // payments + audit_logs: not visible to STAFF
   };
   const expected = await countsAs(null, assigned);
@@ -483,6 +506,38 @@ await check("anon cannot call the new access helpers", async () => {
   await expectError(`select private.accessible_owner_ids()`, [], "permission denied");
 });
 await asUser(U.staff);
+
+// renter portal + platform admin features (contract requests, ratings, owner lock, plans, monitoring, realtime)
+await runPortalAdminChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+
+// owner operations: manual SePay matching, contract renewal, employee lock, first-run setup writes
+await runOwnerOpsChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+
+// billing integrity fixes (final month after termination, reversal → queue, overpaid excess, 0 đ invoices, bank routing)
+await runBillingIntegrityChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+
+// bulk room creation + handover equipment (room_assets)
+await runRoomBatchChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+await runRoomLifecycleChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+await runAuditFixChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runBatch2Checks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runAiUsageChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runHandoverChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runContractLegalChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runContractAmendmentChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runConsentResidenceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runVacancyListingChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runReviewFixChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runStaffScopeChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runRenterHistoryChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runQrWorkplaceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runPushChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runOwnerWorkflowChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runSupplementaryInvoiceChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asServiceRole, asAnon, U, ctx, managerId });
+  await runBatch3Checks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asAnon });
+  await runEmployeeSyncChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asAnon });
+  await runAdminVisibilityChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asAnon });
+  await runReadingShareChecks({ db, log, one, check, assertEq, expectError, asUser, asSuperuser, asAnon });
 
 log("Seed data:");
 await asUser("22222222-2222-4222-8222-222222222222");

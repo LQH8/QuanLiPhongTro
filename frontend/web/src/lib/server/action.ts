@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import type { ActionResult, SessionUser } from "@smarthost/types";
-import { can, type Capability } from "@smarthost/shared";
+import { can, redactString, type Capability } from "@smarthost/shared";
 import { fail } from "@smarthost/api-client";
 import { isDemoMode } from "@/lib/env";
 import { getSessionUser } from "@/lib/auth/session";
@@ -48,7 +48,7 @@ export async function guardedAction<S extends z.ZodType, T>(
   try {
     return await run({ user, supabase }, opts.input as z.input<S>, parsed.data as z.output<S>);
   } catch (error) {
-    console.error("[action] unexpected error", error instanceof Error ? error.message : "unknown");
+    console.error("[action] unexpected error", error instanceof Error ? redactString(error.message, 300) : "unknown");
     return fail("INTERNAL_ERROR", "Đã có lỗi xảy ra. Vui lòng thử lại.");
   }
 }

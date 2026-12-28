@@ -39,11 +39,11 @@ for (const vp of VIEWPORTS) {
       if (vp.width >= 1024) {
         await expect(topNav).toBeVisible();
         await expect(topNav.getByRole("link", { name: "Hóa đơn", exact: true })).toBeVisible();
-        await expect(page.getByRole("button", { name: "Mở menu" })).toBeHidden();
+        await expect(page.getByRole("button", { name: "Thêm", exact: true })).toBeHidden();
       } else {
         await expect(topNav).toBeHidden();
-        await expect(page.getByRole("button", { name: "Mở menu" })).toBeInViewport();
-        await page.getByRole("button", { name: "Mở menu" }).click();
+        await expect(page.getByRole("button", { name: "Thêm", exact: true })).toBeInViewport();
+        await page.getByRole("button", { name: "Thêm", exact: true }).click();
         const sheet = page.getByRole("dialog");
         await sheet.getByRole("link", { name: "Điện nước", exact: true }).click();
         await expect(page).toHaveURL(/\/dashboard\/utilities$/);

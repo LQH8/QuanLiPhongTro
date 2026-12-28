@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 const TONE = {
   success: "border-success/35 bg-success-soft text-success-strong",
   info: "border-info/30 bg-info-soft text-info-strong",
+  brand: "border-brand/30 bg-brand-soft text-brand-strong",
   primary: "border-primary/20 bg-primary-soft text-primary",
 } as const;
 
@@ -22,17 +23,20 @@ export function VerifiedBadge({
   children,
   label,
   tone = "success",
+  shine = true,
   className,
 }: {
   children: React.ReactNode;
   /** full accessible sentence */
   label?: string;
   tone?: keyof typeof TONE;
+  /** soft shine sweeps across every few seconds (system-verified facts only: bank match, verified landlord) */
+  shine?: boolean;
   className?: string;
 }) {
   return (
     <span
-      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[13px] font-semibold", TONE[tone], className)}
+      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[13px] font-semibold", TONE[tone], shine && "shine", className)}
       {...(label ? { role: "img", "aria-label": label } : {})}
     >
       <CircleCheck className="size-4 shrink-0" aria-hidden />
@@ -69,8 +73,8 @@ export function Seal({
 /** Small text marker for bank-matched rows. */
 export function MatchedMarker({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 text-[13px] font-medium text-success-strong", className)}>
-      <CircleCheck className="size-3.5" aria-hidden /> Khớp ngân hàng
+    <span className={cn("shine inline-flex items-center gap-1 rounded-full bg-info-soft px-2 py-0.5 text-[13px] font-semibold text-info-strong", className)}>
+      <CircleCheck className="size-3.5" aria-hidden /> Đã xác minh ngân hàng
     </span>
   );
 }

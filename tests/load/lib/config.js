@@ -1,5 +1,5 @@
 /**
- * Shared configuration for every SmartHost k6 scenario.
+ * Shared configuration for every Homi k6 scenario.
  * All knobs come from environment variables (k6 `-e KEY=value` or the process env).
  */
 import exec from "k6/execution";

@@ -1,4 +1,4 @@
-# SECURITY HARDENING CHECKLIST — SmartHost AI
+# SECURITY HARDENING CHECKLIST — Homi
 
 > 2026-12-08 · Đối chiếu OWASP Top 10:**2025** và ASVS **5.0** theo tên danh mục mà nhóm kiểm thử nắm được —
 > **xác minh lại với owasp.org** (đặc biệt số thứ tự/tên danh mục 2025 và tên chương ASVS 5.0).

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, Text, View, type PressableProps, type ViewStyle } from "react-native";
-import { fonts, useTheme } from "@/theme";
+import { elevation, fonts, useTheme } from "@/theme";
 import { PressableScale, type HapticKind } from "./motion";
 
-type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "coral" | "hero";
 type Size = "md" | "lg" | "sm";
 
 export interface ButtonProps extends Omit<PressableProps, "children" | "style"> {
@@ -20,21 +20,23 @@ export interface ButtonProps extends Omit<PressableProps, "children" | "style"> 
 }
 
 /**
- * Rounded buttons: primary = filled blue (actions only), secondary = soft blue, outline = grey border,
- * ghost = blue text, danger = outline in the danger tone. Pressed, disabled and loading are explicit states.
- * Press = scale dip (spring, UI thread). Loading keeps the label in layout (invisible) so the width never jumps.
+ * Big, friendly buttons (44–56 pt): primary = deep teal fill with a tinted shadow, secondary = soft teal,
+ * outline = border, ghost = teal text, danger = ruby outline, coral = standout action, hero = white on the teal hero card.
+ * Press = scale dip 0.96 (spring, UI thread). Loading keeps the label in layout (invisible) so the width never jumps.
  */
 export function Button({ title, variant = "primary", size = "md", loading, icon, fullWidth, disabled, style, haptic, ...rest }: ButtonProps) {
-  const { colors, radius } = useTheme();
-  const look: Record<Variant, { bg: string; pressed: string; fg: string; border: string }> = {
-    primary: { bg: colors.accent, pressed: colors.accentPressed, fg: colors.accentForeground, border: colors.accent },
-    secondary: { bg: colors.infoSoft, pressed: colors.surfacePressed, fg: colors.infoStrong, border: colors.infoSoft },
+  const { colors } = useTheme();
+  const look: Record<Variant, { bg: string; pressed: string; fg: string; border: string; lifted?: boolean }> = {
+    primary: { bg: colors.accent, pressed: colors.accentPressed, fg: colors.accentForeground, border: colors.accent, lifted: true },
+    secondary: { bg: colors.brandSoft, pressed: colors.surfacePressed, fg: colors.brandStrong, border: colors.brandSoft },
     outline: { bg: colors.surface, pressed: colors.surfacePressed, fg: colors.text, border: colors.rule },
     ghost: { bg: "transparent", pressed: colors.surfacePressed, fg: colors.accent, border: "transparent" },
     danger: { bg: colors.surface, pressed: colors.dangerSoft, fg: colors.dangerStrong, border: colors.danger },
+    coral: { bg: colors.coralStrong, pressed: colors.coral, fg: colors.primaryForeground, border: colors.coralStrong, lifted: true },
+    hero: { bg: colors.heroButton, pressed: colors.brandSoft, fg: colors.heroButtonForeground, border: colors.heroButton, lifted: true },
   };
   const p = look[variant];
-  const height = size === "lg" ? 54 : size === "sm" ? 44 : 48;
+  const height = size === "lg" ? 56 : size === "sm" ? 44 : 48;
   const isDisabled = disabled || loading;
   return (
     <PressableScale
@@ -45,11 +47,12 @@ export function Button({ title, variant = "primary", size = "md", loading, icon,
       haptic={haptic}
       style={({ pressed }) => [
         styles.base,
+        p.lifted && !isDisabled ? elevation(colors, 2) : null,
         {
           minHeight: height,
           backgroundColor: pressed && !isDisabled ? p.pressed : p.bg,
           borderColor: p.border,
-          borderRadius: radius.md,
+          borderRadius: size === "lg" ? 18 : 14,
           // loading stays at full strength (it is progress, not "unavailable"); disabled is dimmed
           opacity: disabled && !loading ? 0.5 : 1,
         },
@@ -75,6 +78,6 @@ const styles = StyleSheet.create({
   full: { alignSelf: "stretch" },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   hidden: { opacity: 0 },
-  text: { fontFamily: fonts.semibold, lineHeight: 22 },
+  text: { fontFamily: fonts.bold, lineHeight: 22 },
   spinner: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
 });

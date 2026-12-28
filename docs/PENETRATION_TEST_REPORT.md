@@ -1,4 +1,4 @@
-# PENETRATION TEST REPORT — SmartHost AI (giai đoạn 1)
+# PENETRATION TEST REPORT — Homi (giai đoạn 1)
 
 > Red team giai đoạn 1 · 2026-12-08 · Phạm vi: [SECURITY_TEST_SCOPE.md](SECURITY_TEST_SCOPE.md) · Kế hoạch:
 > [PENETRATION_TEST_PLAN.md](PENETRATION_TEST_PLAN.md) · Chi tiết từng lỗ hổng: [VULNERABILITY_REGISTER.md](VULNERABILITY_REGISTER.md).

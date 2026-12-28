@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "smarthost",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F5F7FA",
+    "backgroundColor": "#F4F8F7",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "vn.smarthost.app",
@@ -16,7 +16,7 @@
     "android": {
       "package": "vn.smarthost.app",
       "adaptiveIcon": {
-        "backgroundColor": "#142B4A",
+        "backgroundColor": "#0D9488",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -32,7 +32,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#142B4A",
+          "backgroundColor": "#0E2A28",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -51,6 +51,14 @@
           "photosPermission": "Homi cần truy cập ảnh để bạn đính kèm hình ảnh sự cố khi gửi yêu cầu sửa chữa.",
           "cameraPermission": "Homi cần dùng camera để chụp ảnh sự cố.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#0D9488",
+          "defaultChannel": "default"
         }
       ]
     ],

@@ -1,4 +1,4 @@
-# DESIGN SYSTEM — SmartHost AI
+# DESIGN SYSTEM — Homi
 
 > **Cập nhật 2026-12-08 — UI v3 "quen như app Việt":** hệ thiết kế hiện hành ở [DESIGN.md](../DESIGN.md) và [design/UI_V3_BRIEF.md](design/UI_V3_BRIEF.md). Các mục dưới đây mô tả phong cách cũ ("trang tạp chí": nhãn mono in hoa, con dấu tròn, dấu góc, góc vuông); khi mâu thuẫn, DESIGN.md thắng.
 

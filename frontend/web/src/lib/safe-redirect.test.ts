@@ -17,6 +17,7 @@ describe("safeRedirectPath (SEC-003)", () => {
     "/login",
     "/",
     "/dashboardx",
+    "/invitationsx",
     "dashboard",
     "",
   ])("rejects %j", (next) => {
@@ -29,6 +30,7 @@ describe("safeRedirectPath (SEC-003)", () => {
     ["/portal/invoices/abc", "/portal/invoices/abc"],
     ["/admin", "/admin"],
     ["/dashboard/../admin", "/admin"],
+    ["/invitations", "/invitations"],
   ])("accepts %j", (next, expected) => {
     expect(safeRedirectPath(next, O)).toBe(expected);
   });

@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { AppText } from "./app-text";
 import { Plate } from "./card";
 import { MoneyText } from "./money-text";
-import { haptics, LogoMark } from "./motion";
+import { Confetti, haptics, LogoMark } from "./motion";
 
 /**
  * True once this screen has seen the invoice go from unpaid to paid (e.g. the tenant paid in the bank app and the
@@ -33,8 +33,8 @@ export interface PaidStateProps {
 }
 
 /**
- * Full-width, calm success state for a paid invoice: the Homi mark with the success window, a plain sentence and the
- * amount. The words carry the status; the mark only echoes it.
+ * Full-width success state for a paid invoice: the Homi mark with the success window + tick draw, a plain sentence and
+ * the amount. When it just happened: one confetti burst + success vibration. The words carry the status.
  */
 export function PaidState({ subtitle, amount, celebrate = false, children }: PaidStateProps) {
   useEffect(() => {
@@ -48,7 +48,7 @@ export function PaidState({ subtitle, amount, celebrate = false, children }: Pai
         accessibilityRole="summary"
         accessibilityLiveRegion="polite"
         accessibilityLabel={`Đã thanh toán đủ ${formatVND(amount)}${subtitle ? `, ${subtitle}` : ""}`}>
-        <LogoMark variant="success" size={72} animate={celebrate} />
+        <LogoMark variant="success" size={84} animate={celebrate} />
         <AppText variant="title" tone="success" align="center">
           Đã thanh toán đủ
         </AppText>
@@ -60,11 +60,12 @@ export function PaidState({ subtitle, amount, celebrate = false, children }: Pai
         <MoneyText amount={amount} variant="heading" align="center" />
       </View>
       {children}
+      <Confetti play={celebrate} />
     </Plate>
   );
 }
 
 const styles = StyleSheet.create({
-  plate: { alignSelf: "stretch", paddingVertical: 24, gap: 12 },
+  plate: { alignSelf: "stretch", paddingVertical: 28, gap: 12 },
   center: { alignItems: "center", gap: 8 },
 });

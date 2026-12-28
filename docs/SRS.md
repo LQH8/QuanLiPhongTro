@@ -1,4 +1,4 @@
-# SRS — Đặc tả yêu cầu phần mềm SmartHost AI
+# SRS — Đặc tả yêu cầu phần mềm Homi
 
 > Smart Rental Management System · Phiên bản 2.0 · 2026-12-07 · Trạng thái: Draft (cần ChatGPT/Codex review)
 > Hợp đồng dữ liệu: `packages/types/src/database.ts` · Thiết kế CSDL: [DATABASE_DESIGN.md](DATABASE_DESIGN.md)
@@ -6,7 +6,7 @@
 ## 1. Giới thiệu
 
 ### 1.1 Mục đích
-SmartHost AI là nền tảng SaaS quản lý nhà trọ thông minh gồm **Website** (Next.js) và **Mobile App** (Expo),
+Homi là nền tảng SaaS quản lý nhà trọ thông minh gồm **Website** (Next.js) và **Mobile App** (Expo),
 dùng chung một backend Supabase. Chủ nhà quản lý khu trọ, tòa nhà, phòng, người thuê, hợp đồng, điện nước,
 dịch vụ, hóa đơn, thanh toán, sửa chữa, nhân viên; người thuê xem hóa đơn, thanh toán QR và gửi yêu cầu sửa chữa.
 
@@ -32,7 +32,7 @@ dịch vụ, hóa đơn, thanh toán, sửa chữa, nhân viên; người thuê 
 |---|---|---|
 | `SUPER_ADMIN` | Quản trị nền tảng: tài khoản, xác minh chủ nhà, gói dịch vụ, nhật ký | `/admin/*` |
 | `OWNER` | Chủ nhà trọ, toàn quyền trên dữ liệu `owner_id` của mình | `/dashboard/*` |
-| `MANAGER` | Quản lý khu nhà, được OWNER mời; phạm vi theo `employee_assignments` | `/dashboard/*` (giới hạn) |
+| `MANAGER` | Quản lý, được OWNER mời; vận hành mọi khu trọ của chủ nhà, trừ nhân viên / gói dịch vụ / cài đặt | `/dashboard/*` (giới hạn) |
 | `STAFF` | Nhân viên: ghi chỉ số, xử lý sửa chữa, xem phòng/người thuê được gán | `/dashboard/*` (giới hạn) |
 | `TENANT` | Người thuê: chỉ thấy dữ liệu của chính mình | `/portal/*`, Mobile App |
 
@@ -96,7 +96,7 @@ state, phân quyền, test, tài liệu. Ký hiệu AC = tiêu chí nghiệm thu
 
 ### M11. Invoice Management
 - **US-11.1** Sinh hóa đơn kỳ cho mọi hợp đồng `active` (idempotent theo `(contract_id, period)`).
-  Công thức duy nhất ở `packages/shared/src/billing.ts`: tiền phòng (prorate theo ngày) + điện + nước + dịch vụ − giảm giá.
+  Công thức duy nhất ở `packages/shared/src/billing.ts`: tiền phòng (prorate theo ngày) + điện + nước + dịch vụ (dịch vụ cố định cũng tính theo số ngày ở khi ở không trọn tháng) − giảm giá. Đổi khách giữa tháng: điện nước chia theo chỉ số chốt khi trả phòng (`meter_handovers`).
 - **US-11.2** Vòng đời: `draft → issued → partially_paid → paid`; `issued/partially_paid → overdue` (job hằng ngày);
   `draft/issued → void` chỉ khi `paid_amount = 0`. Hóa đơn đã phát hành không sửa dòng tiền — hủy và lập lại.
 - **US-11.3** Mỗi hóa đơn phát hành có `payment_code` duy nhất.
@@ -146,7 +146,7 @@ state, phân quyền, test, tài liệu. Ký hiệu AC = tiêu chí nghiệm thu
 |---|---|
 | Hiệu năng | LCP < 2,5s trên 4G cho dashboard; webhook phản hồi < 1s; danh sách dùng phân trang |
 | Bảo mật | OWASP Top 10; RLS mọi bảng; secret chỉ ở server; storage riêng tư cho CCCD/giấy tờ; audit log bất biến |
-| Dữ liệu cá nhân | Tuân thủ Nghị định 13/2023/NĐ-CP và Luật Bảo vệ dữ liệu cá nhân 2025 (xác minh với tài liệu chính thức) |
+| Dữ liệu cá nhân | Tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP; chi tiết ở `docs/LEGAL_COMPLIANCE.md` |
 | Độ tin cậy | Thanh toán idempotent; bản ghi tài chính không DELETE; migration có kế hoạch rollback |
 | Khả dụng | Giao diện tiếng Việt; WCAG 2.2 AA; responsive desktop/tablet/mobile; Mobile App giao diện native riêng |
 | Bảo trì | TypeScript strict, không `any` tùy tiện; logic nghiệp vụ trong `packages/*` dùng chung web + mobile |

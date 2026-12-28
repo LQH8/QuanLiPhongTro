@@ -37,6 +37,18 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-strong: var(--brand-strong);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-bright: var(--brand-bright);
+  --color-window: var(--window);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-coral-strong: var(--coral-strong);
+  --color-sidebar-pill: var(--sidebar-pill);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-pattern: var(--hero-pattern);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-strong: var(--success-strong);
@@ -53,6 +65,7 @@
   --color-info-soft: var(--info-soft);
   --color-info-strong: var(--info-strong);
   --color-on-strong: var(--on-strong);
+  --color-qr-paper: var(--qr-paper);
   --color-sidebar: var(--sidebar);
   --color-sidebar-strong: var(--sidebar-strong);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -62,26 +75,53 @@
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-overlay: var(--overlay);
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-nav: var(--nav);
+  --color-nav-muted: var(--nav-muted);
+  --color-nav-foreground: var(--nav-foreground);
+  --color-nav-hover: var(--nav-hover);
+  --color-nav-active: var(--nav-active);
+  --color-nav-pill: var(--nav-pill);
 
   --font-sans: var(--font-brand-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-brand-display), var(--font-brand-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  /* Friendly, familiar geometry: soft corners, one gentle card shadow. */
+  /* Friendly geometry: soft corners; tinted (deep-pine) shadows that deepen on hover. */
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-2xl: 20px;
-  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.05), 0 2px 8px -2px rgb(var(--shadow-color) / 0.06);
-  --shadow-pop: 0 12px 32px -12px rgb(var(--shadow-color) / 0.28);
+  --radius-3xl: 28px;
+  /* layered, tinted: a crisp contact shadow + a soft ambient one + a long teal-tinted falloff (never one hard grey) */
+  --shadow-card:
+    0 1px 1px rgb(var(--shadow-color) / 0.04), 0 2px 6px -2px rgb(var(--shadow-color) / 0.07),
+    0 16px 32px -20px rgb(var(--shadow-tint) / 0.22);
+  --shadow-lift:
+    0 1px 2px rgb(var(--shadow-color) / 0.05), 0 6px 14px -6px rgb(var(--shadow-color) / 0.1),
+    0 24px 40px -22px rgb(var(--shadow-tint) / 0.3);
+  --shadow-pop: 0 18px 40px -14px rgb(var(--shadow-color) / 0.32);
+  --shadow-hero: 0 20px 44px -18px rgb(var(--shadow-brand) / 0.55), 0 2px 6px rgb(var(--shadow-color) / 0.10);
+  --shadow-button: 0 6px 16px -8px rgb(var(--shadow-brand) / 0.7);
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    background: var(--canvas);
+    color-scheme: light;
   }
+  /* native controls (checkbox, date picker icon, select popup, scrollbars) follow the theme */
+  html.dark {
+    color-scheme: dark;
+  }
+  /* html carries the flat canvas colour (overscroll, first paint); body stays transparent so the fixed
+     .app-canvas layer (z-index -1) is never painted over by a body background. */
   body {
-    background: var(--background);
+    background: transparent;
     color: var(--foreground);
     font-family: var(--font-sans);
   }
@@ -89,6 +129,11 @@
   h2,
   h3 {
     text-wrap: balance;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -118,12 +163,15 @@
   --dur-loader-pulse: 900ms;
   --dur-shimmer: 1400ms;
   --dur-highlight: 1200ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --dur-celebrate: 1600ms;
+  --dur-scan-sweep: 2200ms;
+  --dur-shine: 2600ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   --stagger-step: 40ms;
-  --press-scale: 0.97;
+  --press-scale: 0.96;
 }
 
 @theme inline {
@@ -143,6 +191,11 @@
   --animate-fade-down: fade-down var(--dur-fast) var(--ease-enter) both;
   --animate-scan: scan-line 1400ms var(--ease-standard) 1 forwards;
   --animate-loader: loader-pulse var(--dur-loader-pulse) ease-in-out infinite alternate;
+  --animate-scan-loop: scan-loop var(--dur-scan-sweep) ease-in-out infinite alternate;
+  --animate-shine: shine var(--dur-shine) var(--ease-standard) 600ms infinite;
+  --animate-pop-in: pop-in var(--dur-slow) var(--ease-emphasized) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-thinking: thinking 1.2s ease-in-out infinite;
 }
 
 @keyframes shimmer {
@@ -203,11 +256,56 @@
   to { transform: translateY(0); opacity: 1; }
 }
 @keyframes logo-window {
-  from { opacity: 0; filter: drop-shadow(0 0 0 var(--brand)); }
-  60% { opacity: 1; filter: drop-shadow(0 0 4px var(--brand)); }
-  to { opacity: 1; filter: drop-shadow(0 0 0 var(--brand)); }
+  from { opacity: 0; filter: drop-shadow(0 0 0 var(--window)); }
+  60% { opacity: 1; filter: drop-shadow(0 0 6px var(--window)); }
+  to { opacity: 1; filter: drop-shadow(0 0 2px var(--window)); }
 }
 
+@keyframes scan-loop {
+  from { transform: translateY(0); }
+  to { transform: translateY(var(--scan-distance, 220px)); }
+}
+/* verified badge: a soft band sweeps once every few seconds */
+@keyframes shine {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  35%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes thinking {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0px), var(--dy, 260px), 0) rotate(var(--rot, 540deg)); opacity: 0; }
+}
+@keyframes tick-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes canvas-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(22px, -16px, 0) rotate(0.6deg); }
+}
+@keyframes town-window {
+  0%, 55% { opacity: var(--town-on, 0.2); }
+  56%, 100% { opacity: 0; }
+}
+@keyframes weather-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--wx), var(--wy), 0); }
+}
+@keyframes btn-sheen {
+  to { transform: translateX(130%); }
+}
 @keyframes fade-down {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -265,15 +363,476 @@
     transform: scale(var(--press-scale));
   }
 
-  /* Card / tile hover lift: 2 px up + stronger shadow (hover-capable pointers only). */
+  /* Card / tile hover lift: 3 px up + deeper tinted shadow (hover-capable pointers only). */
   @media (hover: hover) {
     .motion-lift {
-      transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+      transition: transform var(--dur-base) var(--ease-standard), box-shadow var(--dur-base) var(--ease-standard);
     }
     .motion-lift:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-pop);
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-lift);
     }
+  }
+
+  /*
+   * Hero surface — the money moments (Tổng doanh thu, Hóa đơn tháng này, VietQR): deep teal gradient with a faint
+   * architectural pattern (roof lines + windows) and a teal-tinted shadow. Text uses text-hero-foreground / -muted.
+   */
+  .surface-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--hero-foreground);
+    background-color: var(--hero-via);
+    background-image:
+      radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.14), transparent 55%),
+      linear-gradient(135deg, var(--hero-from) 0%, var(--hero-via) 55%, var(--hero-to) 100%);
+    box-shadow: var(--shadow-hero);
+  }
+  .surface-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='96' viewBox='0 0 120 96'%3E%3Cg fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 44 34 22l26 22M16 38v34M52 38v34'/%3E%3Crect x='24' y='50' width='20' height='10' rx='2.5'/%3E%3Cpath d='M68 84l22-18 22 18'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 180px 144px;
+    background-position: right -24px top -12px;
+    mask-image: radial-gradient(70% 90% at 100% 0%, black 10%, transparent 75%);
+  }
+  /*
+   * ── Canvas ("lofi chill") ───────────────────────────────────────────────────────────────────────────────
+   * The root layout renders ONE <AppCanvas>: a position:fixed, inset:0, z-index:-1, pointer-events:none layer
+   * covering 100 % of the viewport — behind the sidebar, the top bar, the gutters beside the content and every
+   * card — so nothing needs its own page background (wrappers stay transparent). It stays still while the page
+   * scrolls and is never cut off by long pages or small screens.
+   *   base       var(--canvas): cream paper (light) / warm rainy night (dark)
+   *   wash       linear cream #F4EFE6 → sage #EEF3F0 (light) / flat warm charcoal #101A1D (dark, never #000)
+   *   pools      light "nắng sớm qua rèm cửa": mint tea top-left 38 %, honey top-right 24 %, peach along the bottom 20 %
+   *              dark "đêm mưa bàn học": teal moonlight top-left 13 %, amber desk lamp top-right 8 %
+   *   ::before   floor-plan / window-frame / roof motif at 4 % through a mask (never a dot grid)
+   *   ::after    film grain at 3 %
+   *   town       vivid pages only: a row of Vietnamese tube houses along the bottom edge, some windows lit warm
+   *   weather    dust motes drifting up through the sunbeam (light) / fine slanted rain (dark); two parallax
+   *              layers on vivid pages, one in workspaces; stepped transform-only animation; removed entirely
+   *              under reduced motion
+   * Workspaces (owner, portal, admin) get the calm default: pools at 90 % and the motif only near the top-right
+   * edge, so money tables never sit on a pattern. A page that renders <VividCanvas/> (a hidden
+   * [data-canvas="vivid"] marker: landing, auth, onboarding, invitations, /r/[token]) switches the same layer to
+   * full pools, an unmasked motif and three slowly drifting outline blocks. No filter/backdrop blur here.
+   */
+  .app-canvas {
+    --pool-scale: 0.9;
+    --pool-sun: 24%;
+    --pool-peach: 20%;
+    --pool-leaf: 38%;
+    --sun-at: 100% 0%;
+    --peach-at: 50% 100%;
+    --leaf-at: 0% 0%;
+    --motif-opacity: 0.04;
+    --grain-opacity: 0.03;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background-color: var(--canvas);
+    background-image:
+      radial-gradient(70% 64% at var(--leaf-at), color-mix(in oklab, var(--canvas-leaf) calc(var(--pool-leaf) * var(--pool-scale)), transparent), transparent 74%),
+      radial-gradient(62% 58% at var(--sun-at), color-mix(in oklab, var(--canvas-sun) calc(var(--pool-sun) * var(--pool-scale)), transparent), transparent 74%),
+      radial-gradient(80% 46% at var(--peach-at), color-mix(in oklab, var(--canvas-peach) calc(var(--pool-peach) * var(--pool-scale)), transparent), transparent 74%),
+      linear-gradient(180deg, var(--canvas), var(--canvas-sage));
+  }
+  html:has([data-canvas="vivid"]) .app-canvas {
+    --pool-scale: 1;
+  }
+  .dark .app-canvas {
+    --pool-sun: 8%;
+    --pool-peach: 0%;
+    --pool-leaf: 13%;
+  }
+  .app-canvas::before,
+  .app-canvas::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .app-canvas::before {
+    background-color: var(--motif);
+    opacity: var(--motif-opacity);
+    mask-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='200' viewBox='0 0 240 200'%3E%3Cg fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 108h88M16 104v8M104 104v8'/%3E%3Cpath d='M16 118h88v66H16zM62 118v66M16 152h16M42 152h20M42 152v-10M32 152a10 10 0 0 1 10-10'/%3E%3Crect x='148' y='22' width='44' height='52' rx='2'/%3E%3Cpath d='M170 22v52M148 46h44M144 78h52'/%3E%3Cpath d='M132 140l38-30 38 30M142 132v46h56v-46M162 178v-22h16v22'/%3E%3C/g%3E%3C/svg%3E"),
+      radial-gradient(60% 62% at 100% 0%, black, transparent 82%);
+    mask-size: 240px 200px, 100% 100%;
+    mask-repeat: repeat, no-repeat;
+    mask-composite: intersect;
+  }
+  html:has([data-canvas="vivid"]) .app-canvas::before {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='200' viewBox='0 0 240 200'%3E%3Cg fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 108h88M16 104v8M104 104v8'/%3E%3Cpath d='M16 118h88v66H16zM62 118v66M16 152h16M42 152h20M42 152v-10M32 152a10 10 0 0 1 10-10'/%3E%3Crect x='148' y='22' width='44' height='52' rx='2'/%3E%3Cpath d='M170 22v52M148 46h44M144 78h52'/%3E%3Cpath d='M132 140l38-30 38 30M142 132v46h56v-46M162 178v-22h16v22'/%3E%3C/g%3E%3C/svg%3E");
+    mask-size: 240px 200px;
+    mask-repeat: repeat;
+  }
+  .app-canvas::after {
+    background-color: var(--grain);
+    opacity: var(--grain-opacity);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    mask-size: 180px 180px;
+  }
+
+  /* Weather: a still, masked frame (the sunbeam / the window) holding two tiles that move by exactly one tile
+     per loop, so the motion is seamless. Light: dust rises up-right inside the beam. Dark: drizzle falls. */
+  .canvas-weather {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    mask-image: linear-gradient(128deg, black 0%, black 24%, transparent 78%);
+  }
+  .dark .canvas-weather {
+    mask-image: linear-gradient(to bottom, black 0%, black 40%, transparent 96%);
+  }
+  .canvas-weather-layer {
+    --tile: 320px;
+    --wx: var(--tile);
+    --wy: calc(var(--tile) * -1);
+    position: absolute;
+    inset: calc(var(--tile) * -1);
+    background-color: var(--particle);
+    opacity: 0.5;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cg fill='black'%3E%3Ccircle cx='24' cy='38' r='1.6'/%3E%3Ccircle cx='118' cy='92' r='1' fill-opacity='.6'/%3E%3Ccircle cx='206' cy='24' r='2' fill-opacity='.8'/%3E%3Ccircle cx='286' cy='130' r='1.2' fill-opacity='.5'/%3E%3Ccircle cx='64' cy='176' r='2.2' fill-opacity='.7'/%3E%3Ccircle cx='168' cy='214' r='1.4'/%3E%3Ccircle cx='248' cy='272' r='1' fill-opacity='.6'/%3E%3Ccircle cx='36' cy='292' r='1.3' fill-opacity='.8'/%3E%3Ccircle cx='144' cy='300' r='.9' fill-opacity='.5'/%3E%3Ccircle cx='300' cy='206' r='1.8' fill-opacity='.4'/%3E%3C/g%3E%3C/svg%3E");
+    mask-size: var(--tile) var(--tile);
+    will-change: transform;
+    /* Stepped on purpose (≈10 updates/s, 0.5 px each for dust; ≈12 fps for rain — the hand-drawn lofi cadence):
+       the compositor only redraws when the value changes, so the layer — and the glass blurred above it — costs
+       a fraction of a 60 fps loop (headless software rendering: 28 → 57 fps). */
+    animation: weather-drift 64s steps(640) infinite;
+  }
+  .canvas-weather-far {
+    --tile: 220px;
+    opacity: 0.32;
+    animation-duration: 96s;
+    animation-timing-function: steps(960);
+  }
+  .dark .canvas-weather-layer {
+    --tile: 240px;
+    --wx: 0px;
+    --wy: var(--tile);
+    opacity: 0.2;
+    animation-timing-function: steps(20);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cg fill='none' stroke='black' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M22 8l-4 30'/%3E%3Cpath d='M96 40l-3 22' stroke-opacity='.6'/%3E%3Cpath d='M170 4l-5 36' stroke-opacity='.8'/%3E%3Cpath d='M222 70l-3 24' stroke-opacity='.5'/%3E%3Cpath d='M52 104l-4 32' stroke-opacity='.9'/%3E%3Cpath d='M134 128l-3 22' stroke-opacity='.5'/%3E%3Cpath d='M200 150l-4 30' stroke-opacity='.7'/%3E%3Cpath d='M18 186l-3 24' stroke-opacity='.6'/%3E%3Cpath d='M108 196l-5 34' stroke-opacity='.8'/%3E%3Cpath d='M234 210l-3 20' stroke-opacity='.4'/%3E%3C/g%3E%3C/svg%3E");
+    animation-duration: 1.6s;
+  }
+  .dark .canvas-weather-far {
+    --tile: 170px;
+    opacity: 0.11;
+    animation-duration: 2.4s;
+    animation-timing-function: steps(30);
+  }
+  /* Workspaces: fainter motes — at 0.38 a mote resting beside a heading read as a stray "·" on a projector. */
+  html:not(:has([data-canvas="vivid"])) .canvas-weather-layer {
+    opacity: 0.2;
+  }
+  html:not(:has([data-canvas="vivid"])) .canvas-weather-far {
+    display: none; /* workspaces: one particle layer only */
+  }
+  html.dark:not(:has([data-canvas="vivid"])) .canvas-weather-layer {
+    opacity: 0.14;
+  }
+
+  /* Townhouse skyline (vivid pages): outlines in the motif colour, a few windows lit warm; two windows switch on
+     and off very slowly (stepped, off under reduced motion). */
+  .canvas-town {
+    display: none;
+    position: absolute;
+    inset: auto 0 0 0;
+    height: clamp(84px, 13vh, 132px);
+  }
+  html:has([data-canvas="vivid"]) .canvas-town {
+    display: block;
+  }
+  .canvas-town::before,
+  .canvas-town::after,
+  .canvas-town > span {
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask-size: auto 100%;
+    mask-repeat: repeat-x;
+    mask-position: left bottom;
+  }
+  .canvas-town::before {
+    background-color: var(--motif);
+    opacity: 0.05;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='160' viewBox='0 0 600 160'%3E%3Cg fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M0 160V44h90V14h80v36h90V24h80v12h90V8h80v38h90v114'/%3E%3Cpath d='M90 44v116M170 50v110M260 50v110M340 36v124M430 36v124M510 46v114'/%3E%3Cpath d='M4 92h82M96 70h70M96 116h70M176 96h80M266 66h70M266 110h70M346 80h80M436 56h70M436 100h70M516 90h80'/%3E%3Cpath d='M118 14l16-10 16 10M452 8l18-8 18 8'/%3E%3Cpath d='M36 160v-28h18v28M200 160v-30h22v30M374 160v-30h20v30M546 160v-28h18v28'/%3E%3C/g%3E%3Cg fill='none' stroke='black' stroke-width='1.2'%3E%3Crect x='18' y='56' width='18' height='22' rx='2'/%3E%3Crect x='54' y='56' width='18' height='22' rx='2'/%3E%3Crect x='110' y='80' width='18' height='24' rx='2'/%3E%3Crect x='138' y='80' width='18' height='24' rx='2'/%3E%3Crect x='190' y='62' width='20' height='24' rx='2'/%3E%3Crect x='224' y='62' width='20' height='24' rx='2'/%3E%3Crect x='280' y='76' width='18' height='24' rx='2'/%3E%3Crect x='308' y='76' width='18' height='24' rx='2'/%3E%3Crect x='362' y='48' width='20' height='24' rx='2'/%3E%3Crect x='396' y='96' width='20' height='24' rx='2'/%3E%3Crect x='450' y='66' width='18' height='24' rx='2'/%3E%3Crect x='478' y='110' width='18' height='24' rx='2'/%3E%3Crect x='530' y='58' width='18' height='24' rx='2'/%3E%3Crect x='560' y='100' width='18' height='24' rx='2'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .canvas-town::after {
+    background-color: var(--window-glow);
+    opacity: 0.2;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='160' viewBox='0 0 600 160'%3E%3Cg fill='black'%3E%3Crect x='54' y='56' width='18' height='22' rx='2'/%3E%3Crect x='138' y='80' width='18' height='24' rx='2'/%3E%3Crect x='190' y='62' width='20' height='24' rx='2'/%3E%3Crect x='362' y='48' width='20' height='24' rx='2'/%3E%3Crect x='478' y='110' width='18' height='24' rx='2'/%3E%3Crect x='530' y='58' width='18' height='24' rx='2'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .canvas-town > span {
+    --town-on: 0.2;
+    background-color: var(--window-glow);
+    opacity: var(--town-on);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='160' viewBox='0 0 600 160'%3E%3Cg fill='black'%3E%3Crect x='280' y='76' width='18' height='24' rx='2'/%3E%3Crect x='450' y='66' width='18' height='24' rx='2'/%3E%3C/g%3E%3C/svg%3E");
+    animation: town-window 9s steps(1) infinite;
+  }
+  .dark .canvas-town::before {
+    opacity: 0.07;
+  }
+  .dark .canvas-town::after {
+    opacity: 0.32;
+  }
+  .dark .canvas-town > span {
+    --town-on: 0.32;
+  }
+
+  /* Large outline blocks (house elevation, floor plan, window wall) drifting a few pixels — vivid pages only. */
+  .canvas-drift {
+    display: none;
+    position: absolute;
+    background-color: var(--motif);
+    opacity: 0.07;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+    will-change: transform;
+    animation: canvas-drift 22s steps(220) infinite alternate; /* stepped ≈10 updates/s: see .canvas-weather-layer */
+  }
+  html:has([data-canvas="vivid"]) .canvas-drift {
+    display: block;
+  }
+  .dark .canvas-drift {
+    opacity: 0.09;
+  }
+  .canvas-drift-house {
+    top: -3rem;
+    right: -4rem;
+    width: min(46vw, 560px);
+    aspect-ratio: 1.2;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 200'%3E%3Cg fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 92 120 16l100 76M40 78v108h160V78'/%3E%3Cpath d='M104 186v-48h32v48'/%3E%3Crect x='58' y='98' width='30' height='34' rx='2'/%3E%3Crect x='152' y='98' width='30' height='34' rx='2'/%3E%3Cpath d='M73 98v34M58 115h30M167 98v34M152 115h30'/%3E%3Ccircle cx='120' cy='60' r='10'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .canvas-drift-plan {
+    bottom: -4rem;
+    left: -3rem;
+    width: min(40vw, 480px);
+    aspect-ratio: 1.3;
+    animation-duration: 24s;
+    animation-delay: -6s;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 200'%3E%3Cg fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 10h240v180H10z'/%3E%3Cpath d='M100 10v70M100 110v80M10 120h60M100 120h150M180 120v70'/%3E%3Cpath d='M70 120v-24M70 120a24 24 0 0 0-24-24'/%3E%3Cpath d='M100 80a30 30 0 0 1 30 30'/%3E%3Cpath d='M140 6v8M200 6v8M140 10h60'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .canvas-drift-window {
+    top: 38%;
+    right: 6%;
+    width: min(18vw, 200px);
+    aspect-ratio: 0.8;
+    animation-duration: 20s;
+    animation-delay: -11s;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 100'%3E%3Cg fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='6' width='64' height='80' rx='3'/%3E%3Cpath d='M40 6v80M8 46h64M2 92h76'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* ── Surface layers ────────────────────────────────────────────────────────────────────────────────────── */
+  /* Sidebar, top bar, mobile tab bar: warm frosted glass (74 % light / 76 % dark, 12 px blur — fixed-size
+     elements only, never a scrolling list) with a hairline edge, so the canvas reads through them. */
+  .surface-glass {
+    background-color: color-mix(in oklab, var(--glass) 74%, transparent);
+    border-color: color-mix(in oklab, var(--edge) 9%, transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    backdrop-filter: blur(12px) saturate(1.2);
+  }
+  .dark .surface-glass {
+    background-color: color-mix(in oklab, var(--glass) 76%, transparent);
+    border-color: color-mix(in oklab, var(--edge) 10%, transparent);
+  }
+  /* Cards: near-opaque (92 % light / 90 % dark) so text and money stay crisp (every text token ≥ 4.5:1), still
+     lifted off the canvas by a tinted hairline and a layered shadow. VietQR stays on bg-qr-paper — solid white. */
+  .surface-card {
+    background-color: color-mix(in oklab, var(--card) 92%, transparent);
+    border: 1px solid color-mix(in oklab, var(--edge) 8%, transparent);
+    box-shadow: var(--shadow-card);
+  }
+  .dark .surface-card {
+    background-color: color-mix(in oklab, var(--card) 90%, transparent);
+    border-color: color-mix(in oklab, var(--edge) 9%, transparent);
+  }
+
+  /*
+   * ── Buttons ─────────────────────────────────────────────────────────────────────────────────────────────
+   * Used by <Button> (components/ui/button.tsx) through buttonVariants. One physical model for every variant:
+   * hover lifts 1 px (filled/secondary only), press sinks 1 px and scales to 0.975 (analog "tactile" key) and drops
+   * the shadow instantly, focus shows a solid 2 px ring with a 2 px gap. Icons inside get a uniform 1.8 stroke. Tones (--tone-*) colour the hover of
+   * quiet buttons by meaning: info = water/print, warning = payment reminders, coral = electricity, danger = delete.
+   */
+  .btn {
+    --press-scale: 0.975;
+    --highlight: rgb(255 253 245 / 0.3); /* warm cream inner top edge */
+    --tone-bg: var(--surface-muted);
+    --tone-fg: var(--foreground);
+    --sheen: rgb(255 250 235 / 0.38); /* warm light band */
+    letter-spacing: -0.01em;
+    transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+  .btn svg {
+    stroke-width: 1.8;
+  }
+  .btn:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .btn-tone-info { --tone-bg: var(--info-soft); --tone-fg: var(--info-strong); }
+  .btn-tone-warning { --tone-bg: var(--warning-soft); --tone-fg: var(--warning-strong); }
+  .btn-tone-coral { --tone-bg: var(--coral-soft); --tone-fg: var(--coral-strong); }
+  .btn-tone-danger { --tone-bg: var(--danger-soft); --tone-fg: var(--danger-strong); }
+
+  .btn-primary {
+    --glow: 0.45;
+    color: var(--action-foreground);
+    background-color: var(--action-bottom);
+    background-image: linear-gradient(180deg, var(--action-top), var(--action-bottom));
+    box-shadow: inset 0 1px 0 var(--highlight), 0 6px 18px -6px rgb(var(--shadow-brand) / var(--glow));
+  }
+  .dark .btn-primary {
+    --glow: 0.22;
+  }
+  .btn-secondary {
+    color: var(--foreground);
+    background-color: color-mix(in oklab, var(--raised) 84%, transparent);
+    border: 1px solid color-mix(in oklab, var(--edge) 10%, transparent);
+    /* paper button: thin "base" under the bottom edge */
+    box-shadow: 0 1px 0 color-mix(in oklab, var(--edge) 12%, transparent), 0 2px 4px -2px rgb(var(--shadow-color) / 0.08);
+  }
+  .dark .btn-secondary {
+    background-color: var(--raised);
+    border-color: color-mix(in oklab, var(--edge) 12%, transparent);
+  }
+  .btn-outline {
+    color: var(--foreground);
+    background-color: transparent;
+    border: 1px solid color-mix(in oklab, var(--edge) 18%, transparent);
+  }
+  .dark .btn-outline {
+    border-color: color-mix(in oklab, var(--edge) 20%, transparent);
+  }
+  .btn-ghost {
+    color: var(--foreground);
+    background-color: transparent;
+  }
+  .btn-danger {
+    color: var(--danger-foreground);
+    background-color: var(--danger);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 6px 16px -8px color-mix(in oklab, var(--danger) 70%, transparent);
+  }
+
+  @media (hover: hover) {
+    .btn-lift:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-image: linear-gradient(180deg, var(--action-hover-top), var(--action-hover-bottom));
+      box-shadow: inset 0 1px 0 var(--highlight), 0 10px 22px -8px rgb(var(--shadow-brand) / calc(var(--glow) + 0.05));
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background-color: color-mix(in oklab, var(--raised) 94%, var(--brand));
+      border-color: color-mix(in oklab, var(--edge) 18%, transparent);
+      box-shadow: var(--shadow-card);
+    }
+    .btn-outline:hover:not(:disabled),
+    .btn-ghost:hover:not(:disabled) {
+      background-color: var(--tone-bg);
+      color: var(--tone-fg);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background-color: var(--danger-hover);
+    }
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px) scale(var(--press-scale));
+    transition-duration: var(--dur-instant);
+  }
+  .btn-primary:active:not(:disabled) {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 2px 6px -3px rgb(var(--shadow-brand) / var(--glow));
+  }
+  .btn-secondary:active:not(:disabled) {
+    box-shadow: none;
+  }
+  .btn-danger:active:not(:disabled) {
+    background-color: var(--danger-active);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  }
+
+  /* Hero CTA sheen: one thin light band sweeps once on hover (650 ms). Off under reduced motion. */
+  .btn-sheen {
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .btn-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image: linear-gradient(105deg, transparent 38%, var(--sheen) 50%, transparent 62%);
+    transform: translateX(-130%);
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    .btn-sheen:hover:not(:disabled)::after {
+      animation: btn-sheen 650ms var(--ease-standard) 1 both;
+    }
+  }
+
+  /* Softer tinted hero (brand-soft) for secondary highlight cards. */
+  .surface-tint {
+    background-image: linear-gradient(160deg, var(--brand-soft), var(--surface) 70%);
+  }
+
+  /* Receipt edge: zig-zag teeth on the bottom of invoice "tickets". */
+  .receipt-edge {
+    --tooth: 10px;
+    mask-image:
+      linear-gradient(black, black),
+      conic-gradient(from -45deg at bottom, transparent 90deg, black 0) bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x;
+    mask-size: 100% calc(100% - var(--tooth) / 2), auto;
+    mask-repeat: no-repeat, repeat-x;
+    mask-position: top, bottom;
+    padding-bottom: calc(var(--tooth) / 2 + 1rem);
+  }
+
+  /* Verified shine: put on a relatively positioned pill. */
+  .shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .shine::after {
+    content: "";
+    position: absolute;
+    inset: -2px auto -2px 0;
+    width: 40%;
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+    animation: shine var(--dur-shine) var(--ease-standard) 600ms infinite;
+    pointer-events: none;
+  }
+  .dark .shine::after {
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.18), transparent);
+  }
+
+  /* Sliding pill indicator (nav, tabs, segmented controls): positioned by JS, glides on the spring curve. */
+  .pill-indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transition:
+      transform var(--dur-slow) var(--ease-emphasized),
+      width var(--dur-slow) var(--ease-emphasized),
+      height var(--dur-slow) var(--ease-emphasized),
+      opacity var(--dur-fast) var(--ease-standard);
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  /* Display type: headings and big figures. */
+  .font-display-tight {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 }
 
@@ -328,6 +887,20 @@ html.theme-reveal::view-transition-new(root) {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* buttons stop moving (no lift / press scale / sheen); the canvas drift freezes */
+  html:not([data-motion="full"]) .btn {
+    transform: none !important;
+  }
+  html:not([data-motion="full"]) .btn-sheen::after,
+  html:not([data-motion="full"]) .canvas-drift {
+    animation: none !important;
+  }
+  html:not([data-motion="full"]) .canvas-weather {
+    display: none !important;
+  }
+  html:not([data-motion="full"]) .canvas-town > span {
+    animation: none !important;
+  }
   html:not([data-motion="full"])::view-transition-group(*),
   html:not([data-motion="full"])::view-transition-old(*),
   html:not([data-motion="full"])::view-transition-new(*) {
@@ -343,6 +916,19 @@ html[data-motion="reduce"] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+html[data-motion="reduce"] .btn {
+  transform: none !important;
+}
+html[data-motion="reduce"] .btn-sheen::after,
+html[data-motion="reduce"] .canvas-drift {
+  animation: none !important;
+}
+html[data-motion="reduce"] .canvas-weather {
+  display: none !important;
+}
+html[data-motion="reduce"] .canvas-town > span {
+  animation: none !important;
+}
 html[data-motion="reduce"]::view-transition-group(*),
 html[data-motion="reduce"]::view-transition-old(*),
 html[data-motion="reduce"]::view-transition-new(*) {
@@ -351,7 +937,7 @@ html[data-motion="reduce"]::view-transition-new(*) {
 
 /* Browser surfaces carry the brand too (selection, caret, native controls). */
 ::selection {
-  background: var(--secondary-soft);
+  background: var(--brand-soft);
   color: var(--foreground);
 }
 :root {
@@ -371,8 +957,9 @@ p, li, dd { text-wrap: pretty; }
     font-weight: 500;
   }
   .display {
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 }

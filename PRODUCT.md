@@ -21,7 +21,7 @@ Other audiences (from the codebase): **tenants** (người thuê) who view their
 
 ## Product Purpose
 
-Homi (formerly SmartHost AI) replaces the landlord's notebook, spreadsheet and Zalo messages with one system: rooms, tenants, contracts, monthly utility readings, invoices, payment collection and repairs. Success = the month-end cycle (read meters → issue invoices → know who has paid) takes minutes instead of an evening, and tenants pay without the landlord chasing bank statements.
+Homi (formerly Homi) replaces the landlord's notebook, spreadsheet and Zalo messages with one system: rooms, tenants, contracts, monthly utility readings, invoices, payment collection and repairs. Success = the month-end cycle (read meters → issue invoices → know who has paid) takes minutes instead of an evening, and tenants pay without the landlord chasing bank statements.
 
 ## Positioning
 
